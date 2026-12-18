@@ -1,0 +1,146 @@
+# User Guide
+
+This guide is for the student using the OJT Duty Hours Tracker. The app is a web SPA: open the URL provided by your administrator (for local development, `http://localhost:5173`; for the bundled Docker stack, `http://localhost:8080`).
+
+## 1. Create an account and sign in
+
+1. Open the app and choose **Create account**.
+2. Enter your name, email, and a password of at least 8 characters containing letters and numbers. Confirm the password.
+3. After registering you are signed in automatically. New accounts start with the default policy: **486 required hours**, timezone **Asia/Manila**, **Monday–Friday** workdays, a **fixed 60-minute deductible break**, no overtime, no rounding.
+4. Use **Sign in** with your email/password on later visits. **Log out** is in the sidebar/profile menu; it ends the server session.
+
+If you see “Your session expired” (HTTP 419), refresh the page and try again. Sessions last 120 minutes by default.
+
+## 2. Profile and student details
+
+Open **Profile**:
+
+- **Account**: update your name and email; change your password (current password required; new password must differ, be at least 8 characters, and include letters and numbers).
+- **Student profile**: student number, school, course, company, supervisor name, contact number. These are display/report details only — the supervisor name does **not** grant approval rights in this version.
+
+Changes are saved to the server and confirmed with a toast. Empty optional fields are allowed.
+
+## 3. OJT settings (policy versions)
+
+Open **Settings**. This is where you describe your internship requirement and schedule. Saving changes **never rewrites past attendance** — the backend stores an immutable policy version and every duty session keeps the version it was recorded under.
+
+Fields:
+
+| Field | What it means |
+|---|---|
+| Required hours | Total internship hours (shown in minutes on the API). Default 486 h. |
+| Start date / target end date | Internship start and optional target finish date (informational). |
+| Workdays | Days you are scheduled to work (Mon–Sun). Used for the completion estimate. |
+| Shift start / shift end | Optional scheduled shift in your timezone. End earlier than start means an overnight shift. Used for the late flag and completion estimate. |
+| Timezone | IANA timezone for business dates, late detection, and displayed report times. |
+| Break policy | `fixed` (deduct a fixed break), `manual` (start/end breaks yourself), or `none` (no break deduction). |
+| Fixed break minutes | Minutes deducted per completed session when policy is `fixed` (default 60). |
+| Breaks deductible | If off, breaks are recorded but not subtracted from rendered time. |
+| Grace minutes | Allowed lateness before a session is flagged late. Never subtracted from hours. |
+| Rounding | `none`, `floor`, `nearest`, or `ceiling`, with an increment in minutes. Applied to net minutes after break deduction. |
+| Daily regular minutes | Threshold used to split regular vs overtime (default 480). |
+| Overtime enabled | If off, all rendered minutes count as regular. |
+
+When you press **Save**:
+
+- If nothing changed, the active version is kept.
+- If anything changed, a new version (v2, v3, …) is created and becomes active. The **History** area lists all versions. Existing sessions continue to calculate with their original version.
+
+## 4. Dashboard
+
+The Dashboard summarises your progress:
+
+- **Active session**: if you are timed in, shows the start time and a live elapsed clock (display only; the server decides final minutes). Use **Time out** from Attendance or here.
+- **Progress**: required, rendered, remaining, and excess minutes; regular vs overtime; completed session count, late sessions, self-corrected sessions; progress percentage. Remaining never goes below zero; over-target time appears as excess.
+- **Today**: rendered minutes and sessions completed today.
+- **Completion estimate**: available only when workdays and a shift duration (minus the fixed deductible break) are set. It lists its assumptions (policy version, scheduled minutes per day, no absences/overtime). If the target is already met, it says so.
+- **Recent records / recent activities**: quick links into History and Activities.
+
+Open sessions are **not** counted in rendered totals until you time out.
+
+## 5. Attendance (Time In / Time Out / breaks)
+
+Open **Attendance**:
+
+1. **Time In** creates a session with the server's current UTC time. You can only have one open session at a time; a second attempt returns a conflict message.
+2. If your policy uses **manual** breaks, use **Start break** / **End break** while the session is open. Time Out is blocked while a break is open. Breaks must be inside the session interval.
+3. **Time Out** closes the session. The server calculates gross, break, net, rendered, regular, and overtime minutes using the session's policy, then marks it completed.
+4. You may add **remarks** to a session.
+5. If you forgot to time in/out or the times are wrong, use **Request correction** on a completed session (see below).
+
+With the default `fixed` break policy, 60 minutes (or the whole session if shorter) are deducted automatically from each completed session; there are no break buttons.
+
+Buttons disable while a request is in flight to avoid duplicates. A conflict (409) means the server state changed (for example, you already timed in in another tab) — refresh to see the latest state.
+
+## 6. Corrections (self-review)
+
+Records are never silently edited. On a **completed** session:
+
+1. Choose **Request correction**.
+2. Enter the corrected time in, time out, and a required reason (at least 5 characters). For `manual` break policies you can also propose break intervals.
+3. The request is saved as **pending** and the original values are snapshotted.
+4. Open **Corrections** (or the session detail) and **Apply** or **Reject** the pending request. You can add optional review notes.
+5. Applying recomputes the session using its **original policy**, marks it **self-corrected**, resets verification to **unverified**, and writes audit entries. The original snapshot is kept.
+
+> **Important:** this version has no supervisor account. You are applying your own correction, and the UI labels it as **not supervisor-verified**. Do not treat self-corrected records as independently verified.
+
+## 7. History
+
+Open **History** to see all sessions, newest first. Filter by date range and status (`open` / `completed`), and page through results. Select a session to see:
+
+- the full calculation breakdown (gross, break, net, rendered, regular, overtime, late flag),
+- break intervals,
+- the policy version used,
+- correction requests and their status,
+- the audit trail for that record.
+
+## 8. Calendar
+
+Open **Calendar** to see a month view of rendered minutes and session counts per day. Days without sessions are blank. Use it to spot missing days or short sessions; use History/Corrections to fix them. Change months with the navigation controls.
+
+## 9. Daily activities
+
+Open **Activities** to log what you did each day:
+
+- Date, title (required), description (optional), and an optional duration in minutes (informational only — it never changes duty hours).
+- Optionally link the entry to one of your attendance sessions.
+- Edit or delete entries; each change is audited.
+
+Activities appear on the Dashboard and in the report's `activities_logged` count.
+
+## 10. Reports and exports
+
+Open **Reports**:
+
+1. Choose a **from** and **to** date (inclusive).
+2. Review the summary: sessions, gross/break/rendered/regular/overtime minutes, late and self-corrected counts, activities logged, and the per-session table (times shown in your policy timezone).
+3. **Export CSV** downloads a spreadsheet-friendly file (UTF-8 with BOM, quoted headers, totals row). **Export PDF** downloads an A4 landscape report with your student profile header.
+4. Only **completed** sessions are included; open sessions are skipped. Exports record an audit entry with the range and row count.
+
+If a download is blocked, allow downloads for the site and try again; the file is generated by the API on the same origin (or the configured API origin).
+
+## 11. Audit trail
+
+Open **Audit** to see your account's history: registrations/logins/logouts, profile and password changes, policy version creation, time in/out, breaks, remarks, corrections requested/applied/rejected, activity changes, and report exports. Each row shows the action, related record type/ID, before/after snapshots where applicable, IP, and timestamp. Audit rows are read-only and are retained even if related records are removed.
+
+## 12. Appearance and mobile use
+
+- Use the theme control in the header/sidebar to switch **light/dark**. The choice is stored in your browser and applied before the page paints.
+- The layout is responsive: the sidebar collapses to a mobile navigation bar, tables become scrollable, and forms stack on small screens.
+- Keyboard focus is visible; use Tab/Enter to operate controls. Charts and progress rings are decorative summaries — the numeric values are always shown.
+
+## 13. Common messages and what to do
+
+| Message / status | Meaning | Action |
+|---|---|---|
+| “Your session expired…” (419) | CSRF token/session expired or cookies blocked | Refresh, ensure cookies are allowed, sign in again |
+| “You already have an active duty session…” (409) | A session is already open (possibly another tab) | Time out the open session or refresh |
+| “There is no active duty session to time out.” (409) | Time Out pressed with no open session | Refresh the Attendance page |
+| “End your current break before timing out.” (409) | Break still open | End the break, then time out |
+| “Manual break tracking is not enabled…” (409) | Policy is `fixed`/`none` | No break buttons are needed; Time Out deducts the fixed break |
+| “This correction has already been reviewed.” (409) | Another tab applied/rejected it | Refresh the corrections list |
+| “Too many attempts…” (429/validation) | Login/registration or attendance rate limit | Wait about a minute and retry |
+| Validation error on a field (422) | Input outside allowed range/format | Correct the highlighted field |
+| Empty dashboard/report | No completed sessions in range | Time in/out or widen the date range |
+
+Data is real server data — the app never inserts demo attendance. If totals look wrong, check the session detail (policy version and calculation breakdown) and the audit trail before requesting a correction.

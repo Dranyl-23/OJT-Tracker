@@ -1,0 +1,145 @@
+# OJT Duty Hours Tracker
+
+A personal On-the-Job Training duty hours tracker: configure your internship requirement, record
+duty sessions (Time In / Time Out and breaks), monitor rendered hours against the target, log daily
+activities, review history and a monthly calendar, request and self-review corrections with a full
+audit trail, and export CSV/PDF reports.
+
+The repository is split into two independently runnable applications that communicate over HTTP:
+
+| Directory | What it is |
+|---|---|
+| `backend/` | API-only **Laravel 13** application (PHP ≥ 8.3, MySQL 8). Serves JSON under `/api/*` only, plus the Blade template used to render PDF reports. |
+| `frontend/` | Standalone **Vue 3 + Vite 8** single-page app (Pinia, Vue Router, Tailwind CSS 4, axios) with its own `package.json`, fonts and env files. |
+| `docs/` | Requirements, architecture, schema, API reference, security review, deployment/backup, user guide, test report. |
+| `scripts/` | Local dev launchers (PowerShell + POSIX shell). |
+| root | `docker-compose.yml` for the full stack, `.env.example` (Compose only), CI workflow, agent guide (`AGENTS.md`). |
+
+Authentication uses Laravel's session guard (cookies + CSRF). The SPA primes `XSRF-TOKEN` via
+`GET /api/csrf-cookie` and sends `withCredentials`; local dev uses credentialed CORS from
+`FRONTEND_URL`, and Docker Compose serves the SPA and `/api` from one nginx origin.
+
+## Highlights
+
+- **Authoritative server-side math** — every duration is integer minutes computed in
+  `backend/app/Services`; the frontend only formats and previews.
+- **Immutable, versioned policies** — saving Settings inserts a new `ojt_policies` version; each
+  attendance session keeps the policy it was recorded under. Defaults: 486 h (29,160 min),
+  `Asia/Manila`, Mon–Fri, fixed 60-min deductible break, 480-min daily regular, no overtime/rounding.
+- **Ownership-scoped records** — every row carries `user_id`; policies and scoped queries enforce it.
+- **Corrections with audit trail** — the owner proposes corrections on completed sessions; applying
+  recomputes with the original policy, sets `is_self_corrected`, resets `verification_status` to
+  `unverified`, and keeps both the original snapshot and audit rows. (Supervisor verification is
+  schema-ready but deferred — self-applied corrections are labelled **not supervisor-verified**.)
+- **Reports** — on-screen summary, CSV (UTF-8 BOM, quoted headers, totals row) and PDF (A4 landscape
+  with student profile header).
+- **UX** — responsive light/dark SPA with loading, empty, error, success and conflict states on
+  every data page. No demo or mock data is seeded in production (`DatabaseSeeder` is empty).
+
+## Prerequisites
+
+- PHP ≥ 8.3 with `pdo_mysql`, `mbstring`, `dom`, `xml`, `openssl`, `curl` (XAMPP works) and Composer 2
+- Node.js 20+ and npm
+- MySQL 8.x for running the app (tests use in-memory SQLite and need no server)
+- Docker Desktop/Engine + Compose plugin only if you want to use Docker Compose
+
+## Quick start (local development)
+
+Two processes, two origins: Vite on `http://localhost:5173`, API on `http://localhost:8000`.
+**Use `localhost` for both** (never mix `localhost` and `127.0.0.1`) so cookies stay same-site.
+
+```powershell
+# One-time setup — create the database in MySQL/XAMPP:
+#   CREATE DATABASE ojt_tracker CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+cd backend
+composer install
+Copy-Item .env.example .env     # bash: cp .env.example .env
+php artisan key:generate        # set DB_USERNAME / DB_PASSWORD in .env if needed
+php artisan migrate --force
+
+cd ..\frontend
+npm ci
+```
+
+Run (two terminals, from the repository root):
+
+```powershell
+# Terminal 1 — API on http://localhost:8000
+powershell -ExecutionPolicy Bypass -File scripts/dev-backend.ps1
+#   or POSIX: ./scripts/dev-backend.sh
+
+# Terminal 2 — SPA on http://localhost:5173
+powershell -ExecutionPolicy Bypass -File scripts/dev-frontend.ps1
+#   or POSIX: ./scripts/dev-frontend.sh
+```
+
+Open **http://localhost:5173** and register an account (the seeders are intentionally empty).
+`frontend/.env.development` points `VITE_API_BASE_URL` at `http://localhost:8000/api`; the backend
+allows that origin via `FRONTEND_URL` in `backend/.env`.
+
+## Tests, formatting and builds
+
+Run each from the stated directory.
+
+| Task | Command |
+|---|---|
+| Backend tests (PHPUnit on in-memory SQLite) | `cd backend && php artisan test` |
+| Backend code style | `cd backend && vendor/bin/pint` |
+| Backend route/config/view cache check | `cd backend && php artisan optimize` (then `php artisan optimize:clear` for dev) |
+| Frontend production build | `cd frontend && npm run build` (output in `frontend/dist`) |
+| Frontend preview with `/api` proxy | `cd frontend && npm run preview` → `http://localhost:4173` |
+
+Last verified state: **165 backend tests / 1664 assertions passing**, Pint clean, `php artisan
+optimize` succeeds, frontend build succeeds, and 71/71 HTTP smoke checks passed across the pre-split
+monolith (31), split dev (25) and same-origin preview (15) topologies. Details:
+[docs/08-test-report.md](docs/08-test-report.md).
+
+## Docker Compose (local/demo full stack)
+
+Runs MySQL 8.4, the Laravel API (`php:8.4-cli-alpine`, `artisan serve`, port not published) and
+nginx serving the built SPA plus an `/api` proxy on **http://localhost:8080**.
+
+```powershell
+Copy-Item .env.example .env     # bash: cp .env.example .env
+# Fill APP_KEY (php -r "echo 'base64:'.base64_encode(random_bytes(32)).PHP_EOL;"),
+# DB_PASSWORD and DB_ROOT_PASSWORD in the root .env.
+docker compose up --build -d
+docker compose ps
+```
+
+> **Not yet verified:** Docker was not installed on the machine where these files were authored.
+> `docker-compose.yml` parses cleanly and the same-origin flow was exercised with `npm run preview`,
+> but the images/nginx config have not actually been built or run. Treat the first
+> `docker compose up --build` as a deployment test. The Compose stack is plain HTTP on localhost;
+> see [docs/06-deployment-and-backup.md](docs/06-deployment-and-backup.md) for HTTPS, production
+> hardening and MySQL backup/restore.
+
+## Environment summary
+
+| File | Used by | Key variables |
+|---|---|---|
+| `backend/.env` (from `backend/.env.example`) | Local API | `APP_KEY`, `DB_*`, `FRONTEND_URL` (allowed SPA origins, comma-separated), `TRUSTED_PROXIES` (empty unless behind a proxy), session/cookie settings |
+| `frontend/.env.development` (committed) | Vite dev server | `VITE_API_BASE_URL=http://localhost:8000/api` |
+| `frontend/.env.production` (committed) | Production build | `VITE_API_BASE_URL=/api` (same-origin via nginx/preview proxy) |
+| root `.env` (from root `.env.example`) | Docker Compose only | `APP_PORT`, `APP_KEY`, `DB_*` credentials, `SESSION_*`, `FRONTEND_URL` |
+
+Secrets and real `.env` files are git-ignored. `VITE_*` values are inlined at build time — never put
+secrets there.
+
+## Documentation
+
+- [Requirements, assumptions and decisions](docs/01-requirements-and-assumptions.md)
+- [Architecture overview](docs/02-architecture.md) — split topology, auth/CORS/CSRF flow, domain services, policy versioning
+- [Database schema](docs/03-database-schema.md) — tables, indexes, lifecycle
+- [API reference](docs/04-api-reference.md) — endpoints, payloads, status codes, rate limits
+- [Security review](docs/05-security-review.md) — auth, cookies/CORS/CSRF, ownership, residual risks
+- [Deployment and backup](docs/06-deployment-and-backup.md) — local dev, Docker Compose, HTTPS, production checklist, backup/restore
+- [User guide](docs/07-user-guide.md) — how to use each page and common messages
+- [Test report](docs/08-test-report.md) — automated + smoke evidence, defects fixed, known gaps
+
+## Repository notes
+
+- CI (`.github/workflows/tests.yml`): `backend/` tests on PHP 8.3/8.4/8.5 plus a `frontend/` `npm ci && npm run build` job.
+- Laravel Boost is development-only and excluded from production installs (`composer install --no-dev`); see `backend/CLAUDE.md` for its guidelines.
+- Agent/contributor conventions are in [AGENTS.md](AGENTS.md).

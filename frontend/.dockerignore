@@ -1,0 +1,12 @@
+node_modules
+dist
+dist-ssr
+.vite
+.env.local
+.env.*.local
+.env.development
+*.log
+.DS_Store
+.git
+Dockerfile
+nginx.conf

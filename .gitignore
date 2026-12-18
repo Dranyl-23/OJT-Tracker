@@ -1,0 +1,48 @@
+# --- Dependencies and build output ---
+/backend/vendor/
+/frontend/node_modules/
+/frontend/dist/
+/frontend/.vite/
+/backend/public/build/
+/backend/public/hot
+/backend/public/fonts-manifest.dev.json
+/backend/public/storage/
+
+# --- PHPUnit / tooling caches ---
+.phpunit.result.cache
+/.phpunit.cache/
+/backend/.phpunit.result.cache
+/backend/.phpunit.cache/
+/backend/.phpactor.json
+_ide_helper.php
+auth.json
+
+# --- Environment files (secrets stay local) ---
+/.env
+/.env.backup
+/.env.local
+/.env.*.local
+/.env.production
+/backend/.env
+/backend/.env.backup
+/backend/.env.production
+/frontend/.env.local
+/frontend/.env.*.local
+# Committed, non-secret templates and build profiles:
+#   .env.example (Docker Compose), backend/.env.example,
+#   frontend/.env.example, frontend/.env.development, frontend/.env.production
+
+# --- Logs and OS/editor noise ---
+*.log
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+.fleet/
+.nova/
+.zed/
+.cursor/
+.codex/
+
+# --- Reference material kept out of the app repository ---
+/ojt-duty-hours-engineering-skills/

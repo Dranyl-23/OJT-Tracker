@@ -1,0 +1,157 @@
+<script setup>
+import { ref } from 'vue';
+import { RouterLink, useRouter } from 'vue-router';
+import { AlertCircle, Eye, EyeOff, Lock, Mail, UserRound } from '@lucide/vue';
+import Spinner from '@/components/Spinner.vue';
+import { errorMessage, fieldErrors } from '@/services/api';
+import { useAuthStore } from '@/stores/auth';
+import { useOjtStore } from '@/stores/ojt';
+import { useUiStore } from '@/stores/ui';
+
+const router = useRouter();
+const auth = useAuthStore();
+const ojt = useOjtStore();
+const ui = useUiStore();
+
+const form = ref({ name: '', email: '', password: '', password_confirmation: '' });
+const errors = ref({});
+const generalError = ref('');
+const submitting = ref(false);
+const showPassword = ref(false);
+
+async function submit() {
+    if (submitting.value) return;
+    submitting.value = true;
+    errors.value = {};
+    generalError.value = '';
+
+    try {
+        await auth.register({ ...form.value });
+        ojt.clear();
+        ui.success('Account created. Review your OJT settings so the defaults match your school.');
+        router.replace({ name: 'dashboard' });
+    } catch (error) {
+        errors.value = fieldErrors(error);
+        if (Object.keys(errors.value).length === 0) {
+            generalError.value = errorMessage(error, 'Unable to create your account. Please try again.');
+        }
+    } finally {
+        submitting.value = false;
+    }
+}
+</script>
+
+<template>
+    <div class="card card-pad sm:p-8">
+        <h1 class="text-xl font-bold tracking-tight">Create your account</h1>
+        <p class="muted mt-1">Start tracking your OJT duty hours with a personal, auditable record.</p>
+
+        <div
+            v-if="generalError"
+            class="mt-5 flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-3 text-sm text-rose-800 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-200"
+            role="alert"
+        >
+            <AlertCircle class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            <span>{{ generalError }}</span>
+        </div>
+
+        <form class="mt-6 space-y-4" novalidate @submit.prevent="submit">
+            <div>
+                <label for="register-name" class="label">Full name</label>
+                <div class="relative">
+                    <UserRound class="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+                    <input
+                        id="register-name"
+                        v-model.trim="form.name"
+                        type="text"
+                        name="name"
+                        autocomplete="name"
+                        required
+                        class="input pl-10"
+                        :class="{ 'input-error': errors.name }"
+                        placeholder="Juan Dela Cruz"
+                        :aria-invalid="Boolean(errors.name)"
+                    />
+                </div>
+                <p v-if="errors.name" class="field-error">{{ errors.name }}</p>
+            </div>
+
+            <div>
+                <label for="register-email" class="label">Email address</label>
+                <div class="relative">
+                    <Mail class="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+                    <input
+                        id="register-email"
+                        v-model.trim="form.email"
+                        type="email"
+                        name="email"
+                        autocomplete="email"
+                        required
+                        class="input pl-10"
+                        :class="{ 'input-error': errors.email }"
+                        placeholder="you@example.com"
+                        :aria-invalid="Boolean(errors.email)"
+                    />
+                </div>
+                <p v-if="errors.email" class="field-error">{{ errors.email }}</p>
+            </div>
+
+            <div class="grid gap-4 sm:grid-cols-2">
+                <div>
+                    <label for="register-password" class="label">Password</label>
+                    <div class="relative">
+                        <Lock class="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+                        <input
+                            id="register-password"
+                            v-model="form.password"
+                            :type="showPassword ? 'text' : 'password'"
+                            name="password"
+                            autocomplete="new-password"
+                            required
+                            class="input pr-10 pl-10"
+                            :class="{ 'input-error': errors.password }"
+                            placeholder="Min. 8 chars"
+                            :aria-invalid="Boolean(errors.password)"
+                        />
+                        <button
+                            type="button"
+                            class="absolute top-1/2 right-2 -translate-y-1/2 rounded-lg p-2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                            :aria-label="showPassword ? 'Hide password' : 'Show password'"
+                            @click="showPassword = !showPassword"
+                        >
+                            <EyeOff v-if="showPassword" class="size-4" aria-hidden="true" />
+                            <Eye v-else class="size-4" aria-hidden="true" />
+                        </button>
+                    </div>
+                </div>
+                <div>
+                    <label for="register-password-confirmation" class="label">Confirm password</label>
+                    <input
+                        id="register-password-confirmation"
+                        v-model="form.password_confirmation"
+                        :type="showPassword ? 'text' : 'password'"
+                        name="password_confirmation"
+                        autocomplete="new-password"
+                        required
+                        class="input"
+                        placeholder="Repeat password"
+                    />
+                </div>
+            </div>
+            <p v-if="errors.password" class="field-error">{{ errors.password }}</p>
+            <p v-else class="hint">Use at least 8 characters with both letters and numbers.</p>
+
+            <button type="submit" class="btn btn-primary w-full" :disabled="submitting">
+                <Spinner v-if="submitting" />
+                {{ submitting ? 'Creating account…' : 'Create account' }}
+            </button>
+        </form>
+
+        <p class="mt-6 text-center text-sm text-slate-500 dark:text-slate-400">
+            Already have an account?
+            <RouterLink :to="{ name: 'login' }" class="font-semibold text-indigo-600 hover:text-indigo-500 dark:text-indigo-400">
+                Sign in
+            </RouterLink>
+        </p>
+    </div>
+</template>

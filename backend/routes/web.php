@@ -1,0 +1,72 @@
+<?php
+
+use App\Http\Controllers\Api\ActivityLogController;
+use App\Http\Controllers\Api\AttendanceController;
+use App\Http\Controllers\Api\AuditLogController;
+use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\CalendarController;
+use App\Http\Controllers\Api\CorrectionController;
+use App\Http\Controllers\Api\CsrfCookieController;
+use App\Http\Controllers\Api\DashboardController;
+use App\Http\Controllers\Api\HealthController;
+use App\Http\Controllers\Api\ProfileController;
+use App\Http\Controllers\Api\ReportController;
+use App\Http\Controllers\Api\SettingsController;
+use Illuminate\Support\Facades\Route;
+
+/*
+|--------------------------------------------------------------------------
+| JSON API (session-authenticated; same-origin or CORS with credentials)
+|--------------------------------------------------------------------------
+| Session + CSRF middleware group is required, so these routes live in web.php.
+| The Vue SPA is a separate application in ../frontend.
+*/
+
+Route::prefix('api')->group(function () {
+    Route::get('/health', HealthController::class);
+
+    // Primes the XSRF-TOKEN cookie for the SPA before guest auth requests.
+    Route::get('/csrf-cookie', CsrfCookieController::class);
+
+    Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:6,1');
+    Route::post('/login', [AuthController::class, 'login']);
+
+    Route::middleware('auth')->group(function () {
+        Route::post('/logout', [AuthController::class, 'logout']);
+        Route::get('/me', [AuthController::class, 'me']);
+
+        Route::put('/profile', [ProfileController::class, 'update']);
+        Route::put('/profile/password', [ProfileController::class, 'updatePassword']);
+        Route::put('/profile/student', [ProfileController::class, 'updateStudentProfile']);
+
+        Route::get('/settings', [SettingsController::class, 'show']);
+        Route::put('/settings', [SettingsController::class, 'update']);
+        Route::get('/settings/history', [SettingsController::class, 'history']);
+
+        Route::get('/dashboard', [DashboardController::class, 'index']);
+
+        Route::get('/attendance/active', [AttendanceController::class, 'active']);
+        Route::post('/attendance/time-in', [AttendanceController::class, 'timeIn'])->middleware('throttle:30,1');
+        Route::post('/attendance/time-out', [AttendanceController::class, 'timeOut'])->middleware('throttle:30,1');
+        Route::get('/attendance', [AttendanceController::class, 'index']);
+        Route::patch('/attendance/breaks/{break}/end', [AttendanceController::class, 'endBreak'])->middleware('throttle:60,1');
+        Route::get('/attendance/{attendance}', [AttendanceController::class, 'show']);
+        Route::patch('/attendance/{attendance}/remarks', [AttendanceController::class, 'updateRemarks']);
+        Route::post('/attendance/{attendance}/breaks', [AttendanceController::class, 'startBreak'])->middleware('throttle:60,1');
+        Route::post('/attendance/{attendance}/corrections', [CorrectionController::class, 'store'])->middleware('throttle:20,1');
+
+        Route::get('/corrections', [CorrectionController::class, 'index']);
+        Route::post('/corrections/{correction}/apply', [CorrectionController::class, 'apply']);
+        Route::post('/corrections/{correction}/reject', [CorrectionController::class, 'reject']);
+
+        Route::get('/activities', [ActivityLogController::class, 'index']);
+        Route::post('/activities', [ActivityLogController::class, 'store']);
+        Route::put('/activities/{activity}', [ActivityLogController::class, 'update']);
+        Route::delete('/activities/{activity}', [ActivityLogController::class, 'destroy']);
+
+        Route::get('/calendar', [CalendarController::class, 'index']);
+        Route::get('/reports/summary', [ReportController::class, 'summary']);
+        Route::get('/reports/export', [ReportController::class, 'export']);
+        Route::get('/audit-logs', [AuditLogController::class, 'index']);
+    });
+});
