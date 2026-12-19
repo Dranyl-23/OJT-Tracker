@@ -6,7 +6,7 @@
 backend/    API-only Laravel 13 application (PHP >= 8.3; local PHP 8.5, MySQL 8)
 frontend/   Standalone Vue 3 + Vite 8 SPA (Pinia, Vue Router, Tailwind CSS 4, axios)
 docs/       Requirements, architecture, schema, API reference, security, deployment, user guide, test report
-scripts/    Local dev launchers (PowerShell + POSIX shell)
+scripts/    Local dev launchers (PowerShell + POSIX shell) and Compose backup/restore helpers (backup.sh, restore.sh)
 docker-compose.yml, backend/Dockerfile, backend/docker/entrypoint.sh, frontend/Dockerfile, frontend/nginx.conf
 ```
 
@@ -60,4 +60,5 @@ Use `localhost` for both apps in local dev (not `127.0.0.1`) so cookies stay sam
 - `docs/06-deployment-and-backup.md` — local dev, Docker Compose, nginx/HTTPS, backup/restore
 - `docs/07-user-guide.md` — how to use each page
 - `docs/08-test-report.md` — automated + smoke test evidence and known gaps
+- `docs/09-roadmap-and-improvements.md` — status tracker for backups, optimization, scaling, features, UX, and security
 - `README.md` — quick start and overview

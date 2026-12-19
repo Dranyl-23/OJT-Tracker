@@ -70,8 +70,10 @@ if [ "${DB_CONNECTION:-mysql}" = "mysql" ]; then
     wait_for_database
 fi
 
-echo "Running database migrations..."
-run_as_app php artisan migrate --force --no-interaction --ansi
+if [ "${ENTRYPOINT_ROLE:-web}" != "queue" ]; then
+    echo "Running database migrations..."
+    run_as_app php artisan migrate --force --no-interaction --ansi
+fi
 
 echo "Caching configuration, routes, views, and events..."
 run_as_app php artisan optimize --ansi

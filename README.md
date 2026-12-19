@@ -12,7 +12,7 @@ The repository is split into two independently runnable applications that commun
 | `backend/` | API-only **Laravel 13** application (PHP ≥ 8.3, MySQL 8). Serves JSON under `/api/*` only, plus the Blade template used to render PDF reports. |
 | `frontend/` | Standalone **Vue 3 + Vite 8** single-page app (Pinia, Vue Router, Tailwind CSS 4, GSAP, axios) with its own `package.json`, fonts and env files. |
 | `docs/` | Requirements, architecture, schema, API reference, security review, deployment/backup, user guide, test report. |
-| `scripts/` | Local dev launchers (PowerShell + POSIX shell). |
+| `scripts/` | Local dev launchers (`dev-backend.*`, `dev-frontend.*`) and production backup/restore helpers (`backup.sh`, `restore.sh`). |
 | root | `docker-compose.yml` for the full stack, `.env.example` (Compose only), CI workflow, agent guide (`AGENTS.md`). |
 
 Authentication uses Laravel's session guard (cookies + CSRF). The SPA primes `XSRF-TOKEN` via
@@ -91,17 +91,19 @@ Run each from the stated directory.
 | Frontend production build | `cd frontend && npm run build` (output in `frontend/dist`) |
 | Frontend preview with `/api` proxy | `cd frontend && npm run preview` → `http://localhost:4173` |
 
-Last verified state (2026-12-19): **171 backend tests / 1812 assertions passing**, Pint clean,
-`php artisan optimize` succeeds, frontend build succeeds, **112/112 HTTP smoke checks** passed
-across the pre-split monolith (31), split dev (25), same-origin preview (15) and the Docker Compose
-stack (41: nginx `:8080` → Laravel API → MySQL 8.4), and headless Chrome CDP verified avatar uploads, password reset, and toggleable email verification. Details:
-[docs/08-test-report.md](docs/08-test-report.md).
+Last verified state (2026-12-20): **174 backend tests / 1832 assertions passing**, Pint clean,
+`php artisan optimize` succeeds, `docker compose config -q` and POSIX shell syntax checks pass,
+plus **112/112 HTTP smoke checks** and headless Chrome CDP checks on the split and Compose stacks.
+Details: [docs/08-test-report.md](docs/08-test-report.md).
 
 ## Docker Compose (local/demo full stack)
 
-Runs MySQL 8.4, the Laravel API (`php:8.4-cli-alpine`, `artisan serve` with 4 workers, port not
-published) and nginx serving the built SPA plus an `/api` proxy on **http://localhost:8080**. The
-backend entrypoint waits for MySQL connectivity before running migrations.
+Runs MySQL 8.4, the Laravel API (`php:8.4-fpm-alpine` + internal nginx + OPcache + GD, port not
+published), a lightweight `queue` worker (`QUEUE_CONNECTION=database`), and nginx serving the built
+SPA plus an `/api` proxy on **http://localhost:8080** with `json-file` log rotation (`10m × 3`).
+The backend entrypoint waits for MySQL connectivity before running migrations, while `queue` waits
+for `backend` healthy. Use `./scripts/backup.sh` and `./scripts/restore.sh` for snapshot backups
+and scratch restore drills.
 
 ```powershell
 Copy-Item .env.example .env     # bash: cp .env.example .env
@@ -128,7 +130,7 @@ docker compose ps
 | `backend/.env` (from `backend/.env.example`) | Local API | `APP_KEY`, `DB_*`, `FRONTEND_URL` (allowed SPA origins, comma-separated), `TRUSTED_PROXIES`, `MAIL_*`, `AUTH_REQUIRE_EMAIL_VERIFICATION`, `AVATAR_DISK`, session/cookie settings |
 | `frontend/.env.development` (committed) | Vite dev server | `VITE_API_BASE_URL=http://localhost:8000/api` |
 | `frontend/.env.production` (committed) | Production build | `VITE_API_BASE_URL=/api` (same-origin via nginx/preview proxy) |
-| root `.env` (from root `.env.example`) | Docker Compose only | `APP_PORT`, `APP_KEY`, `DB_*` credentials, `SESSION_*`, `FRONTEND_URL`, `MAIL_*`, `AUTH_REQUIRE_EMAIL_VERIFICATION`, `AVATAR_DISK` |
+| root `.env` (from root `.env.example`) | Docker Compose only | `APP_PORT`, `APP_KEY`, `DB_*` credentials, `SESSION_*`, `FRONTEND_URL`, `QUEUE_CONNECTION`, `MAIL_*`, `AUTH_REQUIRE_EMAIL_VERIFICATION`, `AVATAR_DISK`, `BACKUP_*` |
 
 Secrets and real `.env` files are git-ignored. `VITE_*` values are inlined at build time — never put
 secrets there.
@@ -143,6 +145,7 @@ secrets there.
 - [Deployment and backup](docs/06-deployment-and-backup.md) — local dev, Docker Compose, HTTPS, production checklist, backup/restore
 - [User guide](docs/07-user-guide.md) — how to use each page and common messages
 - [Test report](docs/08-test-report.md) — automated + smoke evidence, defects fixed, known gaps
+- [Roadmap & improvements tracker](docs/09-roadmap-and-improvements.md) — checklist tracking backups, backend optimization, scaling, features, UX, and security
 
 ## Repository notes
 

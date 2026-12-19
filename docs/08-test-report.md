@@ -1,6 +1,6 @@
 # Test Report
 
-Date of final run: **2026-12-19** (Asia/Manila). This report covers the final `backend/` + `frontend/` split.
+Date of final run: **2026-12-20** (Asia/Manila). This report covers the final `backend/` + `frontend/` split.
 
 ## 1. Environment
 
@@ -31,8 +31,8 @@ php artisan test
 Result:
 
 ```
-Tests:    171 passed (1812 assertions)
-Duration: ~6.7s
+Tests:    174 passed (1832 assertions)
+Duration: ~11.0s
 ```
 
 All tests use in-memory SQLite and `RefreshDatabase`; no MySQL state is touched. `vendor/bin/pint` reports no style violations.
@@ -41,9 +41,10 @@ Test files and focus:
 
 | File | Area |
 |---|---|
+| `tests/Unit/AvatarImageServiceTest.php` | Aspect-preserving avatar bounds (`≤ 768×768`) and GD/non-GD optimization behavior |
 | `tests/Unit/DutyHoursCalculatorServiceTest.php` | Integer-minute math: fixed/manual/none breaks, deductible flag, rounding modes/increments, overtime on/off and daily threshold, late flag, overnight/UTC handling, edge cases |
 | `tests/Unit/OjtProgressServiceTest.php` | Required/rendered/remaining/excess, percentages, completion estimate availability, assumptions, already-met case |
-| `tests/Feature/AuthTest.php` | Register/login/logout/me, validation, password change, forgot/reset password (SPA URL, anti-enumeration, DB session revocation), toggleable email verification (`signed:relative`), profile/student profile, private avatar upload (5 MB max, MIME/magic-byte/dimensions validation, ownership/non-fillable checks, delete + audit), rate-limit and unauthenticated behaviour, backend no longer serves an SPA shell |
+| `tests/Feature/AuthTest.php` | Register/login/logout/me, validation, password change, forgot/reset password (SPA URL, anti-enumeration, DB session revocation), toggleable email verification (`signed:relative`), queued database notifications + `queue:work --once` delivery, profile/student profile, private avatar upload (5 MB max, MIME/magic-byte/dimensions validation, `?v=` cache headers, ownership/non-fillable checks, delete + audit), rate-limit and unauthenticated behaviour, backend no longer serves an SPA shell |
 | `tests/Feature/SettingsTest.php` | Default policy, version creation, no-op saves, history, validation bounds, policy snapshot isolation |
 | `tests/Feature/AttendanceTest.php` | Time in/out, duplicate/open-session protection, breaks, remarks, history filters, detail payload, cross-user access (403), pagination |
 | `tests/Feature/CorrectionTest.php` | Request/apply/reject, original snapshots, self-correction flags, recomputation with the original policy, conflict states, ownership |
@@ -52,7 +53,7 @@ Test files and focus:
 | `tests/Feature/AuditLogTest.php` | Audit actions, before/after payloads, ordering, owner scoping, immutability |
 | `tests/Feature/CrossOriginAuthTest.php` | Credentialed CORS preflight/response headers, untrusted origins, multi-origin matching, `/api/csrf-cookie`, stateful cross-origin login with `HttpOnly`/`SameSite=Lax` session cookie, trusted-proxy client IP (and untrusted peer ignored) |
 
-Earlier in the project (pre-split monolith) the suite stood at **156 tests / 1612 assertions**, all passing after fixing the issues listed in section 5. The split added `CrossOriginAuthTest` (9 tests / 52 assertions), replaced the obsolete SPA-shell test with `test_backend_no_longer_serves_the_spa_shell`, Compose validation added a registration-response `role` assertion in `AuthTest`, profile avatar support added 4 tests (`169 / 1747`), and public auth lifecycle flows added 2 comprehensive feature tests covering forgot/reset password, toggleable email verification, and custom warm-editorial email rendering with the embedded brand emblem, for a final total of **171 / 1812**.
+Earlier in the project (pre-split monolith) the suite stood at **156 tests / 1612 assertions**, all passing after fixing the issues listed in section 5. The split added `CrossOriginAuthTest` (9 tests / 52 assertions), replaced the obsolete SPA-shell test with `test_backend_no_longer_serves_the_spa_shell`, Compose validation added a registration-response `role` assertion in `AuthTest`, profile avatar support added 4 tests (`169 / 1747`), public auth lifecycle flows added 2 feature tests (`171 / 1812`), and the production hardening pass added `AvatarImageServiceTest` (2 unit tests) + database-queued notification delivery (`1` feature test) + avatar cache-header/optimization assertions for a final total of **174 / 1832**.
 
 ## 3. End-to-end smoke tests
 
@@ -125,6 +126,7 @@ Added a public GSAP-animated landing page at `/` (`LandingPage.vue`) and moved t
   - Responsive layout expansion & compaction: expanded `AppLayout` container to `max-w-[1680px]` (and `LandingPage` to `max-w-[1440px]`), compacted `.card-pad`, `.display-title`, `.stat-value`, `.th`/`.td`, `PageHeader`, and per-page vertical rhythm across all 9 app views; verified in headless Chrome across `1366×768` (`main` `1083px`), `1920×1080` (`main` `1637px`–`1652px` across Dashboard, History, Calendar, Settings, Profile; `LandingPage` `1440px`), `2560×1440` (`main` `1680px`), and `390×844` (`390px`) with zero horizontal overflow and `0` runtime errors (`npm run build` passed: `2347` modules, main JS `218.74 kB` / `80.35 kB` gzip, main CSS `82.76 kB` / `13.44 kB` gzip).
   - Route guards and links: guest `/dashboard` → `/login`, guest `/history` → `/login?redirect=/history`, AuthLayout `"Back to home"` pill and logo → `/`, guest 404 → `/` ("Back to home"), authenticated `/` → `"Open your dashboard"` / `"Dashboard"` CTA, and authenticated `/login` → `/dashboard`.
   - Public release readiness flows (2026-12-19): `cd backend && php artisan test` (**171 passed / 1,812 assertions**), `vendor/bin/pint --test`, `php artisan optimize`, and `cd frontend && npm run build` (**2,354 modules**, main JS **225.61 kB** / **82.39 kB** gzip, main CSS **86.88 kB** / **14.04 kB** gzip) all passed after final edits. Headless Chrome (CDP) against built `frontend/dist` + live Laravel API (`AUTH_REQUIRE_EMAIL_VERIFICATION=true`, `MAIL_MAILER=log`) verified registration redirecting to `/verify-email` notice, guard redirect blocking `/dashboard` until verified, parsing & clicking the real signed verification URL (`VerifyEmail`), `"Verified"` pill in Profile, `"Forgot password?"` on `/login`, parsing & visiting the real reset URL (`/reset-password?token=...`), resetting the password, signing in with the new password, `Password reset` and `Email verified` audit entries, custom HTML/text auth emails (`emails.auth` / `emails.auth_text` with embedded `brand-mark.png`, matching `#f4f1ea` paper + `#161513` ink + `#b34e1f` accent), zero horizontal overflow, and zero console/network errors.
+- Production hardening checks (2026-12-20): `cd backend && php artisan test` (**174 passed / 1,832 assertions**), `php vendor/bin/pint --test` passed, `php artisan optimize` + `config/route/view/event:clear` succeeded, `python -c "import yaml..."` validated `docker-compose.yml` and `.github/workflows/tests.yml`, `wsl docker compose config -q` validated the full Compose v2 schema (PHP-FPM + internal Nginx + OPcache + GD, `queue` worker, log rotation), and `wsl bash -n` passed syntax checks on `scripts/backup.sh`, `scripts/restore.sh`, `backend/docker/entrypoint.sh`, and `backend/docker/start-web.sh`. Live container image rebuild (`docker build`) was blocked locally in WSL2 by `docker.sock` group permissions, so the new PHP-FPM runtime and backup scripts run their first full live build on deploy.
 
 ## 5. Defects found and fixed during the project
 
@@ -152,7 +154,7 @@ Added a public GSAP-animated landing page at `/` (`LandingPage.vue`) and moved t
 
 **Well covered:** duration math matrix, policy version immutability, duplicate time-in protection, break state machine, correction audit/self-correction semantics, ownership isolation, report totals/CSV/PDF, dashboard/calendar aggregation, auth/session/CSRF/CORS, trusted proxy IP handling, and the Docker Compose stack (nginx SPA + `/api` proxy, MySQL 8.4, `www-data` workers, entrypoint DB-wait recovery, dump→scratch restore drill).
 
-**Partially covered / manual only:** the redesigned UI was verified in headless Chrome across desktop/mobile, light/dark, empty/error states and key modals (section 4), but the CDP verification scripts were disposable and no automated browser E2E (Playwright/Cypress) is checked into the repository; keyboard focus-ring styling was reviewed via CSS/markup rather than exhaustively scripted; Compose was validated with Docker Engine in WSL2 (not Docker Desktop on Windows) and was not load-tested; MySQL concurrency was exercised functionally but not load-tested; email flows (verification/reset) are out of scope; one restore drill completed but no scheduled backup automation or off-machine retention exists.
+**Partially covered / manual only:** the redesigned UI was verified in headless Chrome across desktop/mobile, light/dark, empty/error states and key modals (section 4), but the CDP verification scripts were disposable and no automated browser E2E (Playwright/Cypress) is checked into the repository; keyboard focus-ring styling was reviewed via CSS/markup rather than exhaustively scripted; Compose was validated with Docker Engine in WSL2 (not Docker Desktop on Windows) and was not load-tested; MySQL concurrency was exercised functionally but not load-tested; email verification/reset live SMTP delivery depends on provider credentials; backup and restore scripts (`scripts/backup.sh`, `scripts/restore.sh`) are in place, while cron/systemd scheduling and `BACKUP_RCLONE_REMOTE` setup remain host-specific.
 
 ## 7. Reproduce
 

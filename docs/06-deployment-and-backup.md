@@ -6,7 +6,7 @@
 |---|---|---|---|---|
 | Local dev | `php artisan serve --host=localhost --port=8000` | `npm run dev` (Vite `:5173`) | MySQL (XAMPP or similar) | `http://localhost:5173` → `http://localhost:8000/api` (CORS + credentials) |
 | Local production build preview | `php artisan serve` on `:8000` | `npm run preview` (Vite `:4173`, proxies `/api`) | MySQL | `http://localhost:4173` (same-origin `/api`) |
-| Docker Compose (local/demo) | `backend` container (`artisan serve :8000`, not published) | `frontend` nginx container (`:8080`) serving `dist` + proxying `/api` | `mysql:8.4` container + volume | `http://localhost:8080` (same-origin) |
+| Docker Compose (local/demo) | `backend` container (`php-fpm` + internal `nginx :8000`, not published) + `queue` worker | `frontend` nginx container (`:8080`) serving `dist` + proxying `/api` | `mysql:8.4` container + volume | `http://localhost:8080` (same-origin) |
 | Public production | php-fpm + nginx (or Laravel Cloud) | Static `dist` served by nginx/CDN with `/api` proxied to backend | Managed MySQL 8 | `https://app.example.com` (same origin strongly recommended) |
 
 Use **`localhost`** for both apps in local dev. Cookies ignore ports, so `localhost:5173` ↔ `localhost:8000` is same-site; mixing `localhost` and `127.0.0.1` breaks the session cookie.
@@ -75,7 +75,7 @@ Open **http://localhost:5173**. The backend serves `/api/*` only (visiting `http
 
 ```powershell
 # terminal 1 running backend, terminal 2 running Vite
-cd backend; php artisan test        # 171 tests (in-memory SQLite; no MySQL needed)
+cd backend; php artisan test        # 174 tests (in-memory SQLite; no MySQL needed)
 cd backend; vendor/bin/pint         # style check/fix
 cd frontend; npm run build          # production bundle in frontend/dist
 cd frontend; npm run preview        # http://localhost:4173 with /api proxied to :8000
@@ -96,7 +96,8 @@ Health check: `curl http://localhost:8000/api/health` → `{"status":"ok","datab
 | `TRUSTED_PROXIES` | Empty when the API is reached directly; comma-separated proxy IPs/CIDRs (or `*` only when the backend is unreachable except through the proxy) behind nginx/load balancers. Used for client IPs in audit logs and HTTPS detection. |
 | `AUTH_REQUIRE_EMAIL_VERIFICATION` | `false` by default (instant signup before mail is configured). Set `true` once `MAIL_MAILER=smtp` is live so new public sign-ups must verify their inbox before accessing `/api/dashboard` and domain routes. |
 | `AVATAR_DISK` | Private avatar disk (`local` default → `storage/app/private/avatars`; or `s3` for S3/Cloudflare R2 on ephemeral PaaS hosts when S3 driver + credentials are configured). |
-| `CACHE_STORE`, `QUEUE_CONNECTION`, `LOG_CHANNEL`, `LOG_LEVEL`, `MAIL_*` | Framework runtime and outbound email (`log` locally; configure `smtp` with blank `MAIL_SCHEME` for public password resets and email verification). No background queue worker is required by default (`QUEUE_CONNECTION=sync` in Compose). |
+| `CACHE_STORE`, `QUEUE_CONNECTION`, `LOG_CHANNEL`, `LOG_LEVEL`, `MAIL_*` | Framework runtime and outbound email (`log` + `QUEUE_CONNECTION=sync` for local two-terminal dev; Docker Compose defaults `QUEUE_CONNECTION=database` with a dedicated `queue` worker and supports `MAIL_MAILER=smtp` with blank `MAIL_SCHEME`). |
+| `BACKUP_DIR`, `BACKUP_RETENTION_DAYS`, `BACKUP_RCLONE_REMOTE` | Compose backup settings used by `scripts/backup.sh` (`./backups`, `14` days retention, and optional `rclone` off-site remote). |
 | `BOOST_ENABLED=false` | Optional extra guard in production (Boost is also absent after `composer install --no-dev`). |
 
 **Frontend (build-time)**
@@ -113,8 +114,8 @@ Vite inlines `VITE_*` variables at build time. Changing them requires a dev-serv
 
 Files:
 
-- `docker-compose.yml` — `mysql`, `backend`, `frontend` services, named `mysql_data` and `backend_storage` volumes (`backend_storage` persists `storage/app/private` profile photos), private `ojt` network; only the frontend port is published.
-- `backend/Dockerfile` + `backend/docker/entrypoint.sh` — multi-stage Composer build (no dev packages), `php:8.4-cli-alpine` + `pdo_mysql`, `pcntl` and `posix` (so `PHP_CLI_SERVER_WORKERS` is honoured), PHP upload limits (`upload_max_filesize=6M`, `post_max_size=8M`), runs as `www-data`.
+- `docker-compose.yml` — `mysql`, `backend`, `queue`, and `frontend` services, named `mysql_data` and `backend_storage` volumes (`backend_storage` persists `storage/app/private` profile photos), `json-file` log rotation (`10m × 3` per container), private `ojt` network; only the frontend port is published.
+- `backend/Dockerfile` + `backend/docker/*` — multi-stage Composer build (no dev packages), `php:8.4-fpm-alpine` + internal `nginx` (`ojt-start-web` on `:8000`), OPcache (`64M`, `validate_timestamps=0`), GD + EXIF extensions for server-side avatar resizing/re-encoding (`max 768×768` + metadata stripping), `pdo_mysql`, `pcntl`, `posix`, PHP upload limits (`upload_max_filesize=6M`, `post_max_size=8M`), runs unprivileged as `www-data`. `queue` shares the exact same image (`ENTRYPOINT_ROLE=queue`) to send queued verification/reset emails via `php artisan queue:work`.
 - `frontend/Dockerfile` + `frontend/nginx.conf` — `node:22-alpine` build (`npm ci`, `npm run build`), then `nginx:1.27-alpine` serving `dist` and proxying `/api/` (`client_max_body_size 6m`) to `backend:8000` with security headers.
 
 ### 4.1 First run
@@ -133,7 +134,7 @@ Open **http://localhost:8080** (change `APP_PORT` in `.env` to publish a differe
 Startup order and behaviour:
 
 1. `mysql` initialises the `ojt_tracker` database/user and becomes healthy via `mysqladmin ping`.
-2. `backend` starts once MySQL is healthy. Its entrypoint requires `APP_KEY`, prepares writable `storage`/`bootstrap/cache` for `www-data`, runs `php artisan package:discover`, waits for MySQL connectivity with a PDO retry loop (`DB_WAIT_ATTEMPTS`, default 60 attempts × 2s) before `php artisan migrate --force`, runs `php artisan optimize` (config/route/view/event caches), then starts `artisan serve --host=0.0.0.0 --port=8000` with `PHP_CLI_SERVER_WORKERS=4` (master + 4 workers). Composer is invoked with `--no-dev`, so Laravel Boost/Pint/PHPUnit are absent. The retry loop matters when the Docker daemon restarts containers without Compose ordering: the backend waits instead of crash-looping until MySQL is ready.
+2. `backend` starts once MySQL is healthy. Its entrypoint requires `APP_KEY`, prepares writable `storage`/`bootstrap/cache` for `www-data`, runs `php artisan package:discover`, waits for MySQL connectivity with a PDO retry loop (`DB_WAIT_ATTEMPTS`, default 60 attempts × 2s) before `php artisan migrate --force`, runs `php artisan optimize` (config/route/view/event caches), then starts `php-fpm` + internal `nginx` on `:8000` (`pm = dynamic`, `max_children = 6`, OPcache enabled). Composer is invoked with `--no-dev`, so Laravel Boost/Pint/PHPUnit are absent. `queue` starts once `backend` reports healthy (`ENTRYPOINT_ROLE=queue` skips migrations to avoid races) and processes queued auth emails cleanly.
 3. `frontend` starts once `GET /api/health` reports `{"status":"ok"}`. The SPA build uses `.env.production` (`VITE_API_BASE_URL=/api`) and nginx proxies `/api/` to the backend on the private network.
 
 ### 4.2 Operations
@@ -162,7 +163,7 @@ The bundled compose file listens on plain HTTP and is meant for localhost/demo u
 3. Configure outbound mail (`MAIL_MAILER=smtp`, leave `MAIL_SCHEME=` empty so Laravel picks `smtps` on `465` or STARTTLS on `587`, set `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS`) so Forgot Password links work, then set `AUTH_REQUIRE_EMAIL_VERIFICATION=true` when you want public sign-ups to verify their email address.
 4. Keep `APP_DEBUG=false`, `APP_ENV=production`, and a persistent `APP_KEY` stored in a secret manager. Losing/changing `APP_KEY` invalidates sessions (and encrypted session payloads).
 5. Add HSTS at the TLS edge. Review the CSP in `frontend/nginx.conf` if you add external assets.
-6. For higher traffic, replace `artisan serve` with php-fpm + nginx in the backend image (or deploy the backend to Laravel Cloud/PHP hosting). `artisan serve` is a development server; `PHP_CLI_SERVER_WORKERS=4` only helps light concurrency.
+6. For horizontal scaling across multiple nodes, externalize `mysql` to managed MySQL, switch `SESSION_DRIVER`/`CACHE_STORE`/`QUEUE_CONNECTION` to Redis, and set `AVATAR_DISK=s3` with object storage (`league/flysystem-aws-s3-v3`). Single-VPS deployments already run PHP-FPM + OPcache + async mail queues out of the box.
 7. Only expose the TLS edge; keep MySQL and the backend on the private network. `TRUSTED_PROXIES=*` in Compose is safe only while the backend is unpublished.
 
 ### 4.4 Non-Docker production sketch (php-fpm + nginx)
@@ -260,11 +261,37 @@ Verify after restore: log in, check Dashboard totals, History, Reports export, a
 
 **Restore drill evidence (2026-12-19, Compose):** the POSIX dump command above produced a 66 KB / 553-line dump ending in `-- Dump completed`. It was restored with the `mysql` client into a scratch `ojt_restore_drill` database. Exact `COUNT(*)` matched for 15 of 16 tables — all application tables matched (`users=1`, `ojt_policies=2`, `attendance_records=1`, `attendance_corrections=1`, `audit_logs=15`, `migrations=11`, and the empty tables); only `sessions` differed (47 in the dump vs 55 live) because new sessions were created after the dump. The scratch database was dropped afterwards.
 
+### Automated backup & restore scripts (`scripts/backup.sh`, `scripts/restore.sh`)
+
+For Linux / VPS Docker Compose hosts, run the bundled scripts from the repository root:
+
+```bash
+# Take a verified snapshot (MySQL gzip + backend_storage tar.gz + SHA256SUMS + retention pruning)
+./scripts/backup.sh
+
+# Verify archive checksums & readability without touching the DB
+./scripts/restore.sh backups/20261220-020000 --verify-only
+
+# Non-destructive restore drill into a scratch database
+./scripts/restore.sh backups/20261220-020000 --target-db ojt_restore_drill
+
+# Full live restore (stops frontend/queue/backend, restores DB + avatars, starts stack)
+./scripts/restore.sh backups/20261220-020000 --yes
+```
+
+Configure `BACKUP_DIR`, `BACKUP_RETENTION_DAYS` (default `14`), and optionally `BACKUP_RCLONE_REMOTE` (e.g. an encrypted `rclone` remote targeting Cloudflare R2, Azure Blob, or Backblaze B2) in the root `.env`. Example nightly cron job (`0 2 * * *` at 02:00 UTC / 10:00 Asia/Manila):
+
+```cron
+0 2 * * * /home/azureuser/OJT-Tracker/scripts/backup.sh --project-dir /home/azureuser/OJT-Tracker >> /home/azureuser/ojt-backup.log 2>&1
+```
+
+Still back up `.env` (especially `APP_KEY` and DB passwords) separately in a password manager/secret store — backups intentionally omit secrets.
+
 ### Recommended routine
 
-- Automated daily dump (Task Scheduler/cron/systemd timer) outside the web root; retain e.g. 7 daily + 4 weekly copies, encrypted at rest and stored off-machine (cloud storage bucket with versioning or an encrypted external drive). For a single-user tracker, a weekly manual dump is the minimum.
-- Run a restore drill into a scratch database periodically: `mysqldump ... | mysql scratch_db`, then compare counts. A backup that has never been restored is unverified (a first Compose drill was completed on 2026-12-19; see above).
-- Do not store backups in `backend/public` or any web-served directory.
+- Keep the automated daily dump enabled outside the web root with off-VPS sync (`BACKUP_RCLONE_REMOTE`).
+- Run `./scripts/restore.sh <latest-snapshot> --target-db ojt_restore_drill` periodically and drop the scratch DB afterwards. A backup that has never been restored is unverified (a first Compose drill was completed on 2026-12-19; see above).
+- Do not store backups in `backend/public` or any web-served directory (backups default to gitignored `./backups`).
 - If the app grows to require point-in-time recovery, enable MySQL binary logs and ship them; not configured here.
 
 ## 7. Monitoring and health

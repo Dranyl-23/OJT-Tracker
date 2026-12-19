@@ -21,27 +21,43 @@ COPY . .
 
 RUN composer dump-autoload --no-dev --optimize --no-interaction --no-scripts
 
-# --- Stage 2: API runtime (PHP 8.4 CLI, non-root) ----------------------------
-FROM php:8.4-cli-alpine
+# --- Stage 2: API runtime (PHP 8.4 FPM + Nginx + OPcache + GD, non-root) -----
+FROM php:8.4-fpm-alpine
 
 WORKDIR /var/www/html
 
-# pdo_mysql for MySQL; pcntl/posix let artisan serve honour
-# PHP_CLI_SERVER_WORKERS; su-exec drops privileges in the entrypoint.
-# mbstring, dom, xml, openssl, curl and pdo_sqlite are compiled into the
-# official php:8.4-cli-alpine image (dompdf + Laravel need them).
-RUN apk add --no-cache su-exec \
-    && docker-php-ext-install pdo_mysql pcntl posix \
-    && printf "upload_max_filesize = 6M\npost_max_size = 8M\n" > /usr/local/etc/php/conf.d/uploads.ini
+# Runtime libs for GD (JPEG/PNG/WebP resizing + metadata stripping), Nginx reverse
+# front-end to local php-fpm, and su-exec for dropping privileges cleanly.
+# dom/xml/mbstring/openssl/curl/pdo_sqlite are compiled into the base image.
+RUN apk add --no-cache \
+        nginx \
+        su-exec \
+        freetype \
+        libjpeg-turbo \
+        libpng \
+        libwebp \
+    && apk add --no-cache --virtual .build-deps \
+        $PHPIZE_DEPS \
+        freetype-dev \
+        libjpeg-turbo-dev \
+        libpng-dev \
+        libwebp-dev \
+    && docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp \
+    && docker-php-ext-install -j"$(nproc)" gd exif pdo_mysql opcache pcntl posix \
+    && apk del .build-deps
 
 COPY --from=vendor /app /var/www/html
 
+COPY docker/php.ini /usr/local/etc/php/conf.d/99-ojt.ini
+COPY docker/php-fpm.conf /usr/local/etc/php-fpm.d/zz-ojt.conf
+COPY docker/nginx.conf /etc/nginx/ojt-backend.conf
 COPY docker/entrypoint.sh /usr/local/bin/ojt-entrypoint
-RUN chmod +x /usr/local/bin/ojt-entrypoint
+COPY docker/start-web.sh /usr/local/bin/ojt-start-web
+
+RUN chmod 644 /etc/nginx/ojt-backend.conf \
+    && chmod +x /usr/local/bin/ojt-entrypoint /usr/local/bin/ojt-start-web
 
 EXPOSE 8000
 
 ENTRYPOINT ["ojt-entrypoint"]
-# Single-server local/demo runtime for Compose. For public production traffic
-# put php-fpm + nginx (or Laravel Cloud) in front; see docs/06-deployment-and-backup.md.
-CMD ["php", "artisan", "serve", "--host=0.0.0.0", "--port=8000"]
+CMD ["ojt-start-web"]

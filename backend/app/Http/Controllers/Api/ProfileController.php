@@ -12,6 +12,7 @@ use App\Http\Resources\UserResource;
 use App\Models\StudentProfile;
 use App\Models\User;
 use App\Services\AuditLogService;
+use App\Services\AvatarImageService;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -38,7 +39,10 @@ class ProfileController extends Controller
         'webp' => 'image/webp',
     ];
 
-    public function __construct(private readonly AuditLogService $audit) {}
+    public function __construct(
+        private readonly AuditLogService $audit,
+        private readonly AvatarImageService $avatarImages,
+    ) {}
 
     public function update(UpdateProfileRequest $request): UserResource
     {
@@ -116,11 +120,15 @@ class ProfileController extends Controller
         $mimeType = self::EXTENSION_MIMES[$extension] ?? null;
         abort_if($mimeType === null, 404, 'Profile photo not found.');
 
+        $cacheControl = $request->filled('v')
+            ? 'private, max-age=604800, immutable'
+            : 'private, no-cache';
+
         return $disk->response($path, null, [
             'Content-Type' => $mimeType,
             'Content-Disposition' => 'inline',
             'X-Content-Type-Options' => 'nosniff',
-            'Cache-Control' => 'private, max-age=86400',
+            'Cache-Control' => $cacheControl,
             'Content-Security-Policy' => "default-src 'none'; img-src 'self'; style-src 'none'; script-src 'none'",
         ]);
     }
@@ -132,21 +140,37 @@ class ProfileController extends Controller
         $file = $request->file('avatar');
         $realPath = $file?->getRealPath();
         $imageInfo = is_string($realPath) && $realPath !== '' ? @getimagesize($realPath) : false;
-        $typeMeta = is_array($imageInfo) ? (self::IMAGE_TYPE_META[$imageInfo[2] ?? 0] ?? null) : null;
+        $imageType = is_array($imageInfo) ? (int) ($imageInfo[2] ?? 0) : 0;
+        $typeMeta = self::IMAGE_TYPE_META[$imageType] ?? null;
 
         abort_if($typeMeta === null || $file === null, 422, 'Unsupported image format.');
 
         $disk = Storage::disk($this->avatarDisk());
         $filename = Str::uuid()->toString().'.'.$typeMeta['ext'];
-        $newPath = $disk->putFileAs("avatars/{$user->id}", $file, $filename);
+        $targetPath = "avatars/{$user->id}/{$filename}";
 
-        abort_if(! is_string($newPath) || $newPath === '', 500, 'Could not store profile photo.');
+        $optimized = $this->avatarImages->optimize(
+            $file,
+            $imageType,
+            (int) ($imageInfo[0] ?? 0),
+            (int) ($imageInfo[1] ?? 0),
+        );
+
+        if ($optimized !== null) {
+            $stored = $disk->put($targetPath, $optimized['contents']);
+            abort_if(! $stored, 500, 'Could not store profile photo.');
+            $newPath = $targetPath;
+            $bytes = $optimized['bytes'];
+        } else {
+            $newPath = $disk->putFileAs("avatars/{$user->id}", $file, $filename);
+            abort_if(! is_string($newPath) || $newPath === '', 500, 'Could not store profile photo.');
+            $bytes = $file->getSize() ?: 0;
+        }
 
         $oldPath = $user->avatar_path;
-        $bytes = $file->getSize() ?: 0;
 
         try {
-            DB::transaction(function () use ($user, $newPath, $oldPath, $typeMeta, $bytes): void {
+            DB::transaction(function () use ($user, $newPath, $oldPath, $typeMeta, $bytes, $optimized): void {
                 $user->avatar_path = $newPath;
                 $user->avatar_updated_at = now();
                 $user->save();
@@ -160,6 +184,7 @@ class ProfileController extends Controller
                         'has_avatar' => true,
                         'mime_type' => $typeMeta['mime'],
                         'bytes' => $bytes,
+                        'optimized' => $optimized !== null,
                     ],
                 );
             });

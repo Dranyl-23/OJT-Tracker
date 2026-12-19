@@ -1,19 +1,66 @@
-# Full-stack local/demo deployment: nginx (Vue SPA + /api proxy) -> Laravel API -> MySQL.
+# Full-stack deployment: nginx (Vue SPA + /api proxy) -> Laravel PHP-FPM API -> MySQL + Queue worker.
 #
 #   1. cp .env.example .env   and fill in APP_KEY, DB_PASSWORD, DB_ROOT_PASSWORD
-#   2. docker compose up --build
+#   2. docker compose up --build -d
 #   3. open http://localhost:8080
 #
 # The browser only talks to nginx on one origin, so the SPA calls /api/* on the
 # same origin and Laravel's session cookie + CSRF protection work without CORS.
-# See docs/06-deployment-and-backup.md for HTTPS and production notes.
+# See docs/06-deployment-and-backup.md for HTTPS, backups, and production notes.
 
 name: ojt-duty-hours-tracker
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+x-backend-env: &backend-env
+  APP_NAME: "OJT Duty Hours Tracker"
+  APP_ENV: production
+  APP_KEY: ${APP_KEY:?Set APP_KEY in the root .env}
+  APP_DEBUG: "false"
+  APP_URL: ${APP_URL:-http://localhost:8080}
+  FRONTEND_URL: ${FRONTEND_URL:-http://localhost:8080}
+  APP_LOCALE: en
+  APP_FALLBACK_LOCALE: en
+  LOG_CHANNEL: stderr
+  LOG_LEVEL: warning
+  DB_CONNECTION: mysql
+  DB_HOST: mysql
+  DB_PORT: "3306"
+  DB_DATABASE: ${DB_DATABASE:-ojt_tracker}
+  DB_USERNAME: ${DB_USERNAME:-ojt}
+  DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in the root .env}
+  SESSION_DRIVER: database
+  SESSION_LIFETIME: "120"
+  SESSION_ENCRYPT: "true"
+  SESSION_PATH: /
+  SESSION_DOMAIN: ${SESSION_DOMAIN:-null}
+  SESSION_SECURE_COOKIE: ${SESSION_SECURE_COOKIE:-false}
+  SESSION_SAME_SITE: ${SESSION_SAME_SITE:-lax}
+  AUTH_REQUIRE_EMAIL_VERIFICATION: ${AUTH_REQUIRE_EMAIL_VERIFICATION:-false}
+  CACHE_STORE: database
+  QUEUE_CONNECTION: ${QUEUE_CONNECTION:-database}
+  BROADCAST_CONNECTION: log
+  MAIL_MAILER: ${MAIL_MAILER:-log}
+  MAIL_SCHEME: ${MAIL_SCHEME:-}
+  MAIL_HOST: ${MAIL_HOST:-127.0.0.1}
+  MAIL_PORT: ${MAIL_PORT:-587}
+  MAIL_USERNAME: ${MAIL_USERNAME:-null}
+  MAIL_PASSWORD: ${MAIL_PASSWORD:-null}
+  MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-no-reply@example.com}
+  FILESYSTEM_DISK: local
+  AVATAR_DISK: ${AVATAR_DISK:-local}
+  # The backend port is not published; only the nginx frontend can reach it.
+  TRUSTED_PROXIES: ${TRUSTED_PROXIES:-*}
 
 services:
   mysql:
     image: mysql:8.4
     restart: unless-stopped
+    logging: *default-logging
     environment:
       MYSQL_DATABASE: ${DB_DATABASE:-ojt_tracker}
       MYSQL_USER: ${DB_USERNAME:-ojt}
@@ -34,51 +81,15 @@ services:
       - ojt
 
   backend:
+    image: ojt-duty-hours-tracker-backend
     build:
       context: ./backend
       dockerfile: Dockerfile
     restart: unless-stopped
+    logging: *default-logging
     environment:
-      APP_NAME: "OJT Duty Hours Tracker"
-      APP_ENV: production
-      APP_KEY: ${APP_KEY:?Set APP_KEY in the root .env}
-      APP_DEBUG: "false"
-      APP_URL: ${APP_URL:-http://localhost:8080}
-      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:8080}
-      APP_LOCALE: en
-      APP_FALLBACK_LOCALE: en
-      LOG_CHANNEL: stderr
-      LOG_LEVEL: warning
-      DB_CONNECTION: mysql
-      DB_HOST: mysql
-      DB_PORT: "3306"
-      DB_DATABASE: ${DB_DATABASE:-ojt_tracker}
-      DB_USERNAME: ${DB_USERNAME:-ojt}
-      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in the root .env}
-      SESSION_DRIVER: database
-      SESSION_LIFETIME: "120"
-      SESSION_ENCRYPT: "true"
-      SESSION_PATH: /
-      SESSION_DOMAIN: ${SESSION_DOMAIN:-null}
-      SESSION_SECURE_COOKIE: ${SESSION_SECURE_COOKIE:-false}
-      SESSION_SAME_SITE: ${SESSION_SAME_SITE:-lax}
-      AUTH_REQUIRE_EMAIL_VERIFICATION: ${AUTH_REQUIRE_EMAIL_VERIFICATION:-false}
-      CACHE_STORE: database
-      QUEUE_CONNECTION: sync
-      BROADCAST_CONNECTION: log
-      MAIL_MAILER: ${MAIL_MAILER:-log}
-      MAIL_SCHEME: ${MAIL_SCHEME:-}
-      MAIL_HOST: ${MAIL_HOST:-127.0.0.1}
-      MAIL_PORT: ${MAIL_PORT:-587}
-      MAIL_USERNAME: ${MAIL_USERNAME:-null}
-      MAIL_PASSWORD: ${MAIL_PASSWORD:-null}
-      MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-no-reply@example.com}
-      FILESYSTEM_DISK: local
-      AVATAR_DISK: ${AVATAR_DISK:-local}
-      # The backend port is not published; only the nginx frontend can reach it.
-      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-*}
-      # Multiple PHP workers for artisan serve under the healthcheck + SPA load.
-      PHP_CLI_SERVER_WORKERS: "4"
+      <<: *backend-env
+      ENTRYPOINT_ROLE: web
     depends_on:
       mysql:
         condition: service_healthy
@@ -95,11 +106,37 @@ services:
     networks:
       - ojt
 
+  queue:
+    image: ojt-duty-hours-tracker-backend
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    logging: *default-logging
+    command: ["php", "artisan", "queue:work", "database", "--sleep=3", "--tries=3", "--backoff=10", "--max-time=3600"]
+    environment:
+      <<: *backend-env
+      ENTRYPOINT_ROLE: queue
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "pgrep -f 'artisan queue:work' >/dev/null"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 15s
+    volumes:
+      - backend_storage:/var/www/html/storage/app/private
+    networks:
+      - ojt
+
   frontend:
     build:
       context: ./frontend
       dockerfile: Dockerfile
     restart: unless-stopped
+    logging: *default-logging
     ports:
       - "${APP_PORT:-8080}:80"
     depends_on:

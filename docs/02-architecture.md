@@ -18,11 +18,15 @@ Local development (two processes, two origins)
                                                                                      MySQL (InnoDB)
 
 Docker Compose / production-style (one public origin)
-┌──────────────────────────────────────────────┐        ┌──────────────────────────────┐       ┌─────────┐
-│ nginx  :8080                                 │        │ backend service  :8000       │       │ mysql   │
-│  /assets/*, /  → built SPA (frontend/dist)   │  /api  │ Laravel 13 API (artisan serve│──────▶│  8.4    │
-│  /api/*        → proxy_pass backend:8000     │ ─────▶ │ in the Compose image)        │       └─────────┘
-└──────────────────────────────────────────────┘        └──────────────────────────────┘
+┌──────────────────────────────────────────────┐        ┌────────────────────────────────┐       ┌─────────┐
+│ nginx  :8080                                 │        │ backend  :8000                 │       │ mysql   │
+│  /assets/*, /  → built SPA (frontend/dist)   │  /api  │ nginx → php-fpm 8.4 + OPcache  │──────▶│  8.4    │
+│  /api/*        → proxy_pass backend:8000     │ ─────▶ │ + GD (avatar optimization)     │       └────▲────┘
+└──────────────────────────────────────────────┘        └────────────────────────────────┘            │
+                                                        ┌────────────────────────────────┐            │
+                                                        │ queue worker (artisan queue)   │────────────┘
+                                                        │ async auth email delivery      │
+                                                        └────────────────────────────────┘
 ```
 
 ## 2. ADR-001: Separate `backend/` and `frontend/` apps, keeping session-cookie auth
@@ -224,5 +228,5 @@ frontend/
 | 2 Foundation | Auth, profile, student profile, versioned policy, policies, tests. |
 | 3 Attendance domain | Time In/Out, breaks, calculator, duplicate protection, corrections, audit, tests. |
 | 4 UX | All pages wired to the real API; loading/empty/error/success states. |
-| 5 Verification | PHPUnit unit + feature suites (171 tests / 1812 assertions), pre-split monolith smoke (31 checks), cross-origin split dev smoke (25), same-origin preview smoke (15), Docker Compose smoke (41), production build, and headless-Chrome verification passes (light/dark, desktop/mobile, empty/error states, landing/auth navigation, avatar upload & preview, password reset & email verification, branded emails). |
+| 5 Verification | PHPUnit unit + feature suites (174 tests / 1832 assertions), pre-split monolith smoke (31 checks), cross-origin split dev smoke (25), same-origin preview smoke (15), Docker Compose smoke (41), production build, and headless-Chrome verification passes (light/dark, desktop/mobile, empty/error states, landing/auth navigation, avatar upload & preview, password reset & email verification, branded emails). |
 | 6 Release | Split layout, CORS/CSRF config, trusted proxies, Docker Compose + nginx (validated in WSL2 Docker Engine), dev scripts, deployment/backup guide, security review, user guide, test report. |

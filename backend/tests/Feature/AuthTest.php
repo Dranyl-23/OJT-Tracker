@@ -6,8 +6,9 @@ use App\Models\AuditLog;
 use App\Models\OjtPolicy;
 use App\Models\StudentProfile;
 use App\Models\User;
-use Illuminate\Auth\Notifications\ResetPassword;
-use Illuminate\Auth\Notifications\VerifyEmail;
+use App\Notifications\QueuedResetPassword;
+use App\Notifications\QueuedVerifyEmail;
+use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -438,7 +439,11 @@ class AuthTest extends TestCase
             ->assertHeader('Content-Type', 'image/png')
             ->assertHeader('X-Content-Type-Options', 'nosniff')
             ->assertHeader('Content-Disposition', 'inline');
+        $this->assertStringContainsString('no-cache', (string) $served->headers->get('Cache-Control'));
         $this->assertStringContainsString("default-src 'none'", (string) $served->headers->get('Content-Security-Policy'));
+
+        $versioned = $this->get($firstUrl)->assertOk();
+        $this->assertStringContainsString('immutable', (string) $versioned->headers->get('Cache-Control'));
 
         $webpFile = UploadedFile::fake()->createWithContent(
             'portrait.webp',
@@ -485,7 +490,9 @@ class AuthTest extends TestCase
         $removedAudit = AuditLog::where('action', 'profile.avatar_removed')->sole();
         $this->assertSame(['has_avatar' => true], $removedAudit->before);
         $this->assertSame(['has_avatar' => false], $removedAudit->after);
-        $this->assertArrayNotHasKey('avatar_path', AuditLog::where('action', 'profile.avatar_updated')->latest('id')->first()->after);
+        $latestAvatarAudit = AuditLog::where('action', 'profile.avatar_updated')->latest('id')->first();
+        $this->assertArrayNotHasKey('avatar_path', $latestAvatarAudit->after);
+        $this->assertArrayHasKey('optimized', $latestAvatarAudit->after);
     }
 
     public function test_profile_avatar_rejects_svg_non_images_small_dimensions_and_oversized_files(): void
@@ -594,7 +601,7 @@ class AuthTest extends TestCase
             ->assertJsonStructure(['message']);
 
         $capturedToken = null;
-        Notification::assertSentTo($user, ResetPassword::class, function (ResetPassword $notification) use ($user, &$capturedToken): bool {
+        Notification::assertSentTo($user, QueuedResetPassword::class, function (QueuedResetPassword $notification) use ($user, &$capturedToken): bool {
             $capturedToken = $notification->token;
             $mail = $notification->toMail($user);
             $this->assertStringStartsWith('https://ojt.example.com/reset-password?', $mail->actionUrl);
@@ -687,7 +694,7 @@ class AuthTest extends TestCase
         $intern = User::findOrFail($verifiedReg->json('data.id'));
 
         $spaUrl = null;
-        Notification::assertSentTo($intern, VerifyEmail::class, function (VerifyEmail $notification) use ($intern, &$spaUrl): bool {
+        Notification::assertSentTo($intern, QueuedVerifyEmail::class, function (QueuedVerifyEmail $notification) use ($intern, &$spaUrl): bool {
             $spaUrl = $notification->toMail($intern)->actionUrl;
             $this->assertStringStartsWith('https://ojt.example.com/verify-email?', $spaUrl);
 
@@ -732,7 +739,7 @@ class AuthTest extends TestCase
         ])->assertOk()
             ->assertJsonPath('data.email_verified', false);
 
-        Notification::assertSentTo($intern->fresh(), VerifyEmail::class);
+        Notification::assertSentTo($intern->fresh(), QueuedVerifyEmail::class);
         $this->getJson('/api/dashboard')
             ->assertForbidden()
             ->assertJsonPath('code', 'email_not_verified');
@@ -740,10 +747,12 @@ class AuthTest extends TestCase
         // Resending verification works while unverified.
         Notification::fake();
         $this->postJson('/api/email/verification-notification')->assertOk();
-        Notification::assertSentTo($intern->fresh(), VerifyEmail::class);
+        Notification::assertSentTo($intern->fresh(), QueuedVerifyEmail::class);
 
         // Verify custom warm-editorial HTML + plain-text email templates render cleanly with inline brand mark.
-        $verifyHtml = (string) (new VerifyEmail)->toMail($intern->fresh())->render();
+        $verifyNotification = new QueuedVerifyEmail;
+        $this->assertInstanceOf(ShouldQueue::class, $verifyNotification);
+        $verifyHtml = (string) $verifyNotification->toMail($intern->fresh())->render();
         $this->assertStringContainsString('#f4f1ea', $verifyHtml);
         $this->assertStringContainsString('#161513', $verifyHtml);
         $this->assertStringContainsString('Verify your email.', $verifyHtml);
@@ -751,7 +760,9 @@ class AuthTest extends TestCase
         $this->assertStringContainsString('data:image/png;base64,', $verifyHtml);
         $this->assertStringNotContainsString('All rights reserved.', $verifyHtml);
 
-        $resetHtml = (string) (new ResetPassword('sample-reset-token'))->toMail($intern->fresh())->render();
+        $resetNotification = new QueuedResetPassword('sample-reset-token');
+        $this->assertInstanceOf(ShouldQueue::class, $resetNotification);
+        $resetHtml = (string) $resetNotification->toMail($intern->fresh())->render();
         $this->assertStringContainsString('Reset your password.', $resetHtml);
         $this->assertStringContainsString('sample-reset-token', $resetHtml);
         $this->assertStringContainsString('data:image/png;base64,', $resetHtml);
@@ -764,5 +775,46 @@ class AuthTest extends TestCase
             'mail.mailers.smtp.scheme' => '',
         ]);
         $this->assertNotNull(app('mail.manager')->mailer('smtp')->getSymfonyTransport());
+    }
+
+    public function test_auth_notifications_queue_onto_database_driver_and_deliver_via_worker(): void
+    {
+        config([
+            'queue.default' => 'database',
+            'mail.default' => 'array',
+            'auth.require_email_verification' => true,
+            'app.frontend_url' => 'https://ojt.example.com',
+        ]);
+
+        $transport = app('mailer')->getSymfonyTransport();
+        $transport->flush();
+
+        $this->postJson('/api/register', [
+            'name' => 'Queued Student',
+            'email' => 'queued@example.com',
+            'password' => 'secret123',
+            'password_confirmation' => 'secret123',
+        ])->assertCreated();
+
+        $this->postJson('/api/forgot-password', [
+            'email' => 'queued@example.com',
+        ])->assertOk();
+
+        // Both emails are queued asynchronously without blocking or sending synchronously.
+        $this->assertSame(2, DB::table('jobs')->count());
+        $this->assertCount(0, $transport->messages());
+
+        $this->artisan('queue:work', [
+            'connection' => 'database',
+            '--once' => true,
+        ])->assertSuccessful();
+
+        $this->artisan('queue:work', [
+            'connection' => 'database',
+            '--once' => true,
+        ])->assertSuccessful();
+
+        $this->assertSame(0, DB::table('jobs')->count());
+        $this->assertCount(2, $transport->messages());
     }
 }

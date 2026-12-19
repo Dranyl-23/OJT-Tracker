@@ -86,6 +86,7 @@ class AttendanceController extends Controller
         $attendance->load(['breaks', 'policy', 'corrections.reviewer']);
 
         $audits = AuditLog::query()
+            ->where('user_id', $request->user()->id)
             ->where('auditable_type', AttendanceRecord::class)
             ->where('auditable_id', $attendance->id)
             ->orderByDesc('id')
