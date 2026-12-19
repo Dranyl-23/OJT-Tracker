@@ -11,7 +11,6 @@ import {
     Download,
     GraduationCap,
     KeyRound,
-    Link2,
     RefreshCw,
     Save,
     ShieldCheck,
@@ -23,6 +22,7 @@ import {
 import AvatarPreviewModal from '@/components/AvatarPreviewModal.vue';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import ErrorState from '@/components/ErrorState.vue';
+import GoogleMark from '@/components/GoogleMark.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import SkeletonLoader from '@/components/SkeletonLoader.vue';
 import Spinner from '@/components/Spinner.vue';
@@ -1074,7 +1074,7 @@ onMounted(async () => {
                         <div>
                             <div class="flex items-center justify-between gap-2">
                                 <div class="flex items-center gap-2">
-                                    <Link2 class="size-4 text-sub" aria-hidden="true" />
+                                    <GoogleMark class="size-4" />
                                     <p class="text-sm font-medium text-fg">Google Sign-In</p>
                                 </div>
                                 <span
@@ -1099,9 +1099,10 @@ onMounted(async () => {
                             <a
                                 v-if="!auth.user?.google_connected && googleOAuthEnabled"
                                 :href="googleLinkHref"
-                                class="btn btn-secondary btn-sm"
+                                class="btn btn-secondary btn-sm gap-2"
                             >
-                                Connect Google account
+                                <GoogleMark class="size-3.5" />
+                                <span>Connect Google account</span>
                             </a>
                             <span v-else class="text-xs text-sub">
                                 {{ auth.user?.google_connected ? 'Active via Google OAuth' : 'Configured via server env' }}
