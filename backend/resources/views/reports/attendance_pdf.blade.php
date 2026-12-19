@@ -34,6 +34,7 @@
         <div>
             <h1>OJT Attendance Report</h1>
             <p class="muted">
+                @if (! empty($report['term_name'])){{ $report['term_name'] }} · @endif
                 {{ $user->name }}@if ($profile && $profile->student_no) · Student No. {{ $profile->student_no }}@endif
                 @if ($profile && $profile->school) · {{ $profile->school }}@endif
                 @if ($profile && $profile->company) · {{ $profile->company }}@endif

@@ -30,6 +30,8 @@ class User extends Authenticatable implements MustVerifyEmail
      */
     protected $attributes = [
         'role' => 'student',
+        'open_session_reminder_enabled' => true,
+        'open_session_reminder_minutes' => 30,
     ];
 
     /**
@@ -42,6 +44,8 @@ class User extends Authenticatable implements MustVerifyEmail
             'avatar_updated_at' => 'datetime',
             'password' => 'hashed',
             'role' => 'string',
+            'open_session_reminder_enabled' => 'boolean',
+            'open_session_reminder_minutes' => 'integer',
         ];
     }
 
@@ -59,6 +63,16 @@ class User extends Authenticatable implements MustVerifyEmail
     public function studentProfile(): HasOne
     {
         return $this->hasOne(StudentProfile::class);
+    }
+
+    public function terms(): HasMany
+    {
+        return $this->hasMany(OjtTerm::class);
+    }
+
+    public function calendarOverrides(): HasMany
+    {
+        return $this->hasMany(CalendarOverride::class);
     }
 
     public function policies(): HasMany

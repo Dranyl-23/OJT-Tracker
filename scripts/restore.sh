@@ -163,7 +163,7 @@ fi
 
 echo "[2/3] Stopping application traffic and restoring MySQL + private storage..."
 STOP_SERVICES=()
-for svc in frontend queue backend; do
+for svc in frontend scheduler queue backend; do
     if [[ -n "$(docker compose ps -q "$svc" 2>/dev/null || true)" ]]; then
         STOP_SERVICES+=("$svc")
     fi
@@ -187,6 +187,6 @@ docker run --rm -i -v "${VOLUME_NAME}:/target" alpine:3.21 sh -c \
     < "${BACKUP_PATH}/backend-storage.tar.gz"
 
 echo "[3/3] Starting application services..."
-docker compose up -d backend queue frontend
+docker compose up -d backend queue scheduler frontend
 
 echo "Live restore completed from ${BACKUP_PATH}."

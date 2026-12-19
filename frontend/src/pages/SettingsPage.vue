@@ -1,12 +1,25 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue';
-import { Check, History, Info, RotateCcw, Save, ShieldCheck } from '@lucide/vue';
+import {
+    Archive,
+    ArchiveRestore,
+    Check,
+    History,
+    Info,
+    Layers,
+    Pencil,
+    Plus,
+    RotateCcw,
+    Save,
+    ShieldCheck,
+} from '@lucide/vue';
 import ErrorState from '@/components/ErrorState.vue';
 import LoadingState from '@/components/LoadingState.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import Spinner from '@/components/Spinner.vue';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import UiDatePicker from '@/components/UiDatePicker.vue';
+import UiModal from '@/components/UiModal.vue';
 import UiRadioGroup from '@/components/UiRadioGroup.vue';
 import UiSelect from '@/components/UiSelect.vue';
 import UiTimePicker from '@/components/UiTimePicker.vue';
@@ -78,6 +91,22 @@ const error = ref('');
 const saving = ref(false);
 const formErrors = ref({});
 const resetConfirmOpen = ref(false);
+
+const termModalOpen = ref(false);
+const editingTerm = ref(null);
+const termSaving = ref(false);
+const termActingId = ref(null);
+const termErrors = ref({});
+const confirmArchiveTarget = ref(null);
+const termForm = reactive({
+    name: '',
+    code: '',
+    company: '',
+    supervisor_name: '',
+    required_hours: '486',
+    start_date: '',
+    make_active: true,
+});
 
 const form = reactive({
     required_hours: '',
@@ -163,6 +192,7 @@ async function load() {
     loading.value = true;
     error.value = '';
     try {
+        await ojt.fetchTerms(true);
         const response = await settingsApi.get();
         applySettings(response.data.data);
         fillForm(active.value);
@@ -170,6 +200,121 @@ async function load() {
         error.value = errorMessage(requestError, 'Unable to load your settings.');
     } finally {
         loading.value = false;
+    }
+}
+
+function openCreateTerm() {
+    editingTerm.value = null;
+    termErrors.value = {};
+    const nextNumber = ojt.terms.length + 1;
+    termForm.name = `Practicum ${nextNumber}`;
+    termForm.code = `OJT-${nextNumber}`;
+    termForm.company = '';
+    termForm.supervisor_name = '';
+    termForm.required_hours = active.value ? minutesToHoursInput(active.value.required_minutes) : '486';
+    termForm.start_date = active.value?.start_date || '';
+    termForm.make_active = true;
+    termModalOpen.value = true;
+}
+
+function openEditTerm(term) {
+    editingTerm.value = term;
+    termErrors.value = {};
+    termForm.name = term.name || '';
+    termForm.code = term.code || '';
+    termForm.company = term.company || '';
+    termForm.supervisor_name = term.supervisor_name || '';
+    termForm.make_active = Boolean(term.is_active);
+    termModalOpen.value = true;
+}
+
+async function saveTerm() {
+    if (termSaving.value) return;
+    termSaving.value = true;
+    termErrors.value = {};
+    try {
+        if (editingTerm.value) {
+            await ojt.updateTerm(editingTerm.value.id, {
+                name: termForm.name,
+                code: termForm.code || null,
+                company: termForm.company || null,
+                supervisor_name: termForm.supervisor_name || null,
+            });
+            ui.success('OJT term details updated.');
+        } else {
+            const payload = {
+                name: termForm.name,
+                code: termForm.code || null,
+                company: termForm.company || null,
+                supervisor_name: termForm.supervisor_name || null,
+                required_minutes: hoursToMinutes(termForm.required_hours || '486'),
+                make_active: Boolean(termForm.make_active),
+            };
+            if (termForm.start_date) {
+                payload.start_date = termForm.start_date;
+            }
+            const created = await ojt.createTerm(payload);
+            ui.success(`${created.name} created.`);
+        }
+        termModalOpen.value = false;
+        await load();
+    } catch (requestError) {
+        termErrors.value = fieldErrors(requestError);
+        if (Object.keys(termErrors.value).length === 0) {
+            ui.error(errorMessage(requestError, 'Unable to save OJT term.'));
+        }
+    } finally {
+        termSaving.value = false;
+    }
+}
+
+async function inspectTerm(term) {
+    if (Number(term.id) === Number(ojt.selectedTermId)) return;
+    await ojt.selectTerm(term.id);
+}
+
+async function makeTermActive(term) {
+    if (termActingId.value) return;
+    termActingId.value = term.id;
+    try {
+        await ojt.activateTerm(term.id);
+        ui.success(`${term.name} is now your active OJT term.`);
+        await load();
+    } catch (requestError) {
+        ui.error(errorMessage(requestError, 'Unable to switch active term.'));
+    } finally {
+        termActingId.value = null;
+    }
+}
+
+async function confirmArchive() {
+    if (!confirmArchiveTarget.value || termActingId.value) return;
+    const target = confirmArchiveTarget.value;
+    termActingId.value = target.id;
+    try {
+        await ojt.archiveTerm(target.id);
+        confirmArchiveTarget.value = null;
+        ui.success(`${target.name} archived. Records remain preserved read-only.`);
+        await load();
+    } catch (requestError) {
+        confirmArchiveTarget.value = null;
+        ui.error(errorMessage(requestError, 'Unable to archive this term.'));
+    } finally {
+        termActingId.value = null;
+    }
+}
+
+async function reopenSelectedTerm(term) {
+    if (termActingId.value) return;
+    termActingId.value = term.id;
+    try {
+        await ojt.reopenTerm(term.id);
+        ui.success(`${term.name} reopened.`);
+        await load();
+    } catch (requestError) {
+        ui.error(errorMessage(requestError, 'Unable to reopen this term.'));
+    } finally {
+        termActingId.value = null;
     }
 }
 
@@ -315,6 +460,117 @@ onMounted(load);
         </div>
 
         <div v-else-if="active" class="space-y-4 sm:space-y-5">
+            <!-- OJT Terms & Practicum Archiving -->
+            <section id="terms" class="card card-pad">
+                <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                    <div class="flex items-start gap-3">
+                        <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-surface text-fg">
+                            <Layers class="size-4" :stroke-width="1.75" aria-hidden="true" />
+                        </span>
+                        <div>
+                            <h2 class="card-title">OJT terms &amp; archiving</h2>
+                            <p class="mt-1 text-xs leading-relaxed text-sub">
+                                Keep separate practicums or internship placements isolated with their own policies, attendance logs, activities, and reports. Archived terms stay readable forever as read-only portfolios.
+                            </p>
+                        </div>
+                    </div>
+                    <button type="button" class="btn btn-primary btn-sm shrink-0 self-start" @click="openCreateTerm">
+                        <Plus class="size-4" aria-hidden="true" />
+                        New OJT term
+                    </button>
+                </div>
+
+                <div class="mt-5 grid gap-3 lg:grid-cols-2">
+                    <article
+                        v-for="term in ojt.terms"
+                        :key="term.id"
+                        class="flex flex-col justify-between gap-4 rounded-[18px] border p-4 transition"
+                        :class="
+                            Number(ojt.currentTerm?.id) === Number(term.id)
+                                ? 'border-fg bg-surface/50'
+                                : 'border-line bg-card'
+                        "
+                    >
+                        <div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <h3 class="text-sm font-medium text-fg">{{ term.name }}</h3>
+                                <span v-if="term.code" class="badge badge-slate">{{ term.code }}</span>
+                                <span v-if="term.is_archived" class="badge badge-amber">Archived</span>
+                                <span v-else-if="term.is_active" class="badge badge-emerald">Active term</span>
+                                <span v-else class="badge badge-sky">Open</span>
+                                <span
+                                    v-if="Number(ojt.currentTerm?.id) === Number(term.id)"
+                                    class="badge badge-indigo ml-auto"
+                                >
+                                    Viewing
+                                </span>
+                            </div>
+                            <p v-if="term.company || term.supervisor_name" class="mt-1.5 text-xs text-sub">
+                                {{ [term.company, term.supervisor_name].filter(Boolean).join(' · ') }}
+                            </p>
+                            <p class="mt-2.5 text-xs text-sub tabular-nums">
+                                <strong class="font-medium text-fg">
+                                    {{ minutesToHM(term.rendered_minutes ?? 0) }}
+                                </strong>
+                                <template v-if="term.required_minutes">
+                                    of {{ minutesToHM(term.required_minutes) }} required
+                                </template>
+                                <span class="text-mute">·</span>
+                                {{ term.sessions_count ?? 0 }} session{{ (term.sessions_count ?? 0) === 1 ? '' : 's' }}
+                            </p>
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-2 border-t border-line pt-3">
+                            <button
+                                v-if="Number(ojt.currentTerm?.id) !== Number(term.id)"
+                                type="button"
+                                class="btn btn-secondary btn-sm"
+                                @click="inspectTerm(term)"
+                            >
+                                Inspect
+                            </button>
+                            <button
+                                v-if="!term.is_archived && !term.is_active"
+                                type="button"
+                                class="btn btn-secondary btn-sm"
+                                :disabled="termActingId === term.id"
+                                @click="makeTermActive(term)"
+                            >
+                                Set active
+                            </button>
+                            <button
+                                type="button"
+                                class="btn btn-ghost btn-sm"
+                                @click="openEditTerm(term)"
+                            >
+                                <Pencil class="size-3.5" aria-hidden="true" />
+                                Edit
+                            </button>
+                            <button
+                                v-if="!term.is_archived"
+                                type="button"
+                                class="btn btn-ghost btn-sm ml-auto text-warning hover:bg-warning-soft"
+                                :disabled="termActingId === term.id"
+                                @click="confirmArchiveTarget = term"
+                            >
+                                <Archive class="size-3.5" aria-hidden="true" />
+                                Archive
+                            </button>
+                            <button
+                                v-else
+                                type="button"
+                                class="btn btn-secondary btn-sm ml-auto"
+                                :disabled="termActingId === term.id"
+                                @click="reopenSelectedTerm(term)"
+                            >
+                                <ArchiveRestore class="size-3.5" aria-hidden="true" />
+                                Reopen
+                            </button>
+                        </div>
+                    </article>
+                </div>
+            </section>
+
             <!-- How versioning works -->
             <div class="notice sm:text-[13px]">
                 <ShieldCheck class="mt-0.5 size-4 shrink-0 text-accent" :stroke-width="1.75" aria-hidden="true" />
@@ -647,10 +903,14 @@ onMounted(load);
                             </dl>
 
                             <div class="mt-6 flex flex-col gap-2.5 border-t border-line pt-5">
-                                <button type="submit" class="btn btn-primary w-full" :disabled="saving || loading">
+                                <button
+                                    type="submit"
+                                    class="btn btn-primary w-full"
+                                    :disabled="saving || loading || ojt.isViewingArchived"
+                                >
                                     <Spinner v-if="saving" />
                                     <Save v-else class="size-4" :stroke-width="1.75" aria-hidden="true" />
-                                    {{ saving ? 'Saving…' : 'Save as new policy version' }}
+                                    {{ ojt.isViewingArchived ? 'Archived term is read-only' : saving ? 'Saving…' : 'Save as new policy version' }}
                                 </button>
                                 <button type="button" class="btn btn-secondary w-full" :disabled="saving" @click="requestReset">
                                     <RotateCcw class="size-4" :stroke-width="1.75" aria-hidden="true" />
@@ -743,5 +1003,125 @@ onMounted(load);
             tone="danger"
             @confirm="confirmReset"
         />
+
+        <ConfirmDialog
+            :model-value="Boolean(confirmArchiveTarget)"
+            @update:model-value="(val) => { if (!val) confirmArchiveTarget = null; }"
+            title="Archive this OJT term?"
+            :message="
+                confirmArchiveTarget
+                    ? `${confirmArchiveTarget.name} will become read-only so its hours, calendar overrides, and reports remain preserved cleanly. You can reopen it later if needed.`
+                    : ''
+            "
+            confirm-label="Archive term"
+            tone="primary"
+            :loading="Boolean(termActingId)"
+            @confirm="confirmArchive"
+        />
+
+        <UiModal
+            v-model="termModalOpen"
+            :title="editingTerm ? 'Edit OJT term' : 'Create new OJT term'"
+            :subtitle="
+                editingTerm
+                    ? 'Update the label, company, or supervisor for this practicum term.'
+                    : 'Start a fresh practicum placement without mixing hours from previous terms.'
+            "
+        >
+            <form class="space-y-4" novalidate @submit.prevent="saveTerm">
+                <div class="grid gap-4 sm:grid-cols-2">
+                    <div>
+                        <label for="term-name" class="label">Term name</label>
+                        <input
+                            id="term-name"
+                            v-model.trim="termForm.name"
+                            type="text"
+                            maxlength="120"
+                            required
+                            class="input"
+                            :class="{ 'input-error': termErrors.name }"
+                            placeholder="e.g. Practicum 2"
+                        />
+                        <p v-if="termErrors.name" class="field-error">{{ termErrors.name }}</p>
+                    </div>
+                    <div>
+                        <label for="term-code" class="label">Code <span class="font-normal text-mute">optional</span></label>
+                        <input
+                            id="term-code"
+                            v-model.trim="termForm.code"
+                            type="text"
+                            maxlength="40"
+                            class="input"
+                            :class="{ 'input-error': termErrors.code }"
+                            placeholder="e.g. OJT-2"
+                        />
+                        <p v-if="termErrors.code" class="field-error">{{ termErrors.code }}</p>
+                    </div>
+                </div>
+
+                <div class="grid gap-4 sm:grid-cols-2">
+                    <div>
+                        <label for="term-company" class="label">Company / host <span class="font-normal text-mute">optional</span></label>
+                        <input
+                            id="term-company"
+                            v-model.trim="termForm.company"
+                            type="text"
+                            maxlength="160"
+                            class="input"
+                            placeholder="e.g. Acme Engineering"
+                        />
+                    </div>
+                    <div>
+                        <label for="term-supervisor" class="label">Supervisor <span class="font-normal text-mute">optional</span></label>
+                        <input
+                            id="term-supervisor"
+                            v-model.trim="termForm.supervisor_name"
+                            type="text"
+                            maxlength="160"
+                            class="input"
+                            placeholder="e.g. Maria Santos"
+                        />
+                    </div>
+                </div>
+
+                <template v-if="!editingTerm">
+                    <div class="grid gap-4 sm:grid-cols-2">
+                        <div>
+                            <label for="term-required-hours" class="label">Required hours</label>
+                            <input
+                                id="term-required-hours"
+                                v-model="termForm.required_hours"
+                                type="number"
+                                step="0.5"
+                                min="1"
+                                class="input"
+                                required
+                            />
+                        </div>
+                        <div>
+                            <label for="term-start-date" class="label">Start date</label>
+                            <UiDatePicker id="term-start-date" v-model="termForm.start_date" />
+                        </div>
+                    </div>
+                    <label class="flex cursor-pointer items-start gap-3 rounded-[16px] border border-line bg-surface/40 px-4 py-3 text-sm">
+                        <input v-model="termForm.make_active" type="checkbox" class="mt-0.5 size-4 rounded border-line" />
+                        <span>
+                            <span class="block font-medium text-fg">Switch to this term as active</span>
+                            <span class="mt-0.5 block text-xs text-sub">New Time In entries and daily logs will record under this term.</span>
+                        </span>
+                    </label>
+                </template>
+
+                <div class="flex flex-col-reverse gap-2 border-t border-line pt-4 sm:flex-row sm:justify-end">
+                    <button type="button" class="btn btn-secondary" :disabled="termSaving" @click="termModalOpen = false">
+                        Cancel
+                    </button>
+                    <button type="submit" class="btn btn-primary" :disabled="termSaving">
+                        <Spinner v-if="termSaving" />
+                        {{ editingTerm ? 'Save changes' : 'Create term' }}
+                    </button>
+                </div>
+            </form>
+        </UiModal>
     </div>
 </template>

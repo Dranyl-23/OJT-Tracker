@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 #[Fillable([
     'user_id',
+    'ojt_term_id',
     'attendance_record_id',
     'log_date',
     'title',
@@ -27,6 +28,11 @@ class ActivityLog extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function term(): BelongsTo
+    {
+        return $this->belongsTo(OjtTerm::class, 'ojt_term_id');
     }
 
     public function attendanceRecord(): BelongsTo

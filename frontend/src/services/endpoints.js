@@ -14,6 +14,14 @@ export function resolveApiAssetUrl(path) {
     return path.startsWith('/') ? `${baseUrl}${path}` : `${baseUrl}/${path}`;
 }
 
+export const configApi = {
+    get: () => api.get('/config'),
+};
+
+export const telemetryApi = {
+    reportClientError: (payload) => api.post('/client-errors', payload),
+};
+
 export const authApi = {
     me: () => api.get('/me'),
     login: (payload) => api.post('/login', payload),
@@ -27,12 +35,22 @@ export const authApi = {
     updateProfile: (payload) => api.put('/profile', payload),
     updatePassword: (payload) => api.put('/profile/password', payload),
     updateStudentProfile: (payload) => api.put('/profile/student', payload),
+    updateReminders: (payload) => api.put('/profile/reminders', payload),
     uploadAvatar: (file) => {
         const formData = new FormData();
         formData.append('avatar', file);
         return api.post('/profile/avatar', formData);
     },
     removeAvatar: () => api.delete('/profile/avatar'),
+};
+
+export const termsApi = {
+    list: () => api.get('/terms'),
+    create: (payload) => api.post('/terms', payload),
+    update: (id, payload) => api.put(`/terms/${id}`, payload),
+    activate: (id) => api.post(`/terms/${id}/activate`),
+    archive: (id) => api.post(`/terms/${id}/archive`),
+    reopen: (id) => api.post(`/terms/${id}/reopen`),
 };
 
 export const dashboardApi = {
@@ -72,6 +90,8 @@ export const activitiesApi = {
 
 export const calendarApi = {
     get: (month) => api.get('/calendar', { params: { month } }),
+    saveOverride: (payload) => api.put('/calendar/overrides', payload),
+    deleteOverride: (id) => api.delete(`/calendar/overrides/${id}`),
 };
 
 export const reportsApi = {

@@ -10,12 +10,10 @@ const auth = useAuthStore();
     <div class="relative flex min-h-screen items-center justify-center overflow-hidden bg-bg px-6 py-16 text-fg">
         <div class="pointer-events-none absolute inset-0" aria-hidden="true">
             <div
-                class="absolute -top-32 right-[8%] size-[440px] rounded-full opacity-70 blur-3xl"
-                style="background: radial-gradient(circle, var(--glow-warm), transparent 65%)"
+                class="glow-warm absolute -top-32 right-[8%] size-[440px] rounded-full opacity-70 blur-3xl"
             ></div>
             <div
-                class="absolute bottom-[-25%] left-[12%] size-[440px] rounded-full opacity-60 blur-3xl"
-                style="background: radial-gradient(circle, var(--glow-cool), transparent 65%)"
+                class="glow-cool absolute bottom-[-25%] left-[12%] size-[440px] rounded-full opacity-60 blur-3xl"
             ></div>
         </div>
 

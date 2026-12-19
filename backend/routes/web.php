@@ -5,6 +5,9 @@ use App\Http\Controllers\Api\AttendanceController;
 use App\Http\Controllers\Api\AuditLogController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CalendarController;
+use App\Http\Controllers\Api\CalendarOverrideController;
+use App\Http\Controllers\Api\ClientErrorController;
+use App\Http\Controllers\Api\ConfigController;
 use App\Http\Controllers\Api\CorrectionController;
 use App\Http\Controllers\Api\CsrfCookieController;
 use App\Http\Controllers\Api\DashboardController;
@@ -12,6 +15,7 @@ use App\Http\Controllers\Api\HealthController;
 use App\Http\Controllers\Api\ProfileController;
 use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\SettingsController;
+use App\Http\Controllers\Api\TermController;
 use App\Http\Middleware\EnsureEmailIsVerifiedWhenRequired;
 use Illuminate\Support\Facades\Route;
 
@@ -25,6 +29,8 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix('api')->group(function () {
     Route::get('/health', HealthController::class);
+    Route::get('/config', ConfigController::class);
+    Route::post('/client-errors', ClientErrorController::class)->middleware('throttle:15,1');
 
     // Primes the XSRF-TOKEN cookie for the SPA before guest auth requests.
     Route::get('/csrf-cookie', CsrfCookieController::class);
@@ -47,9 +53,17 @@ Route::prefix('api')->group(function () {
         Route::middleware(EnsureEmailIsVerifiedWhenRequired::class)->group(function () {
             Route::put('/profile/password', [ProfileController::class, 'updatePassword']);
             Route::put('/profile/student', [ProfileController::class, 'updateStudentProfile']);
+            Route::put('/profile/reminders', [ProfileController::class, 'updateReminders']);
             Route::get('/profile/avatar', [ProfileController::class, 'showAvatar']);
             Route::post('/profile/avatar', [ProfileController::class, 'updateAvatar'])->middleware('throttle:20,1');
             Route::delete('/profile/avatar', [ProfileController::class, 'destroyAvatar'])->middleware('throttle:20,1');
+
+            Route::get('/terms', [TermController::class, 'index']);
+            Route::post('/terms', [TermController::class, 'store']);
+            Route::put('/terms/{term}', [TermController::class, 'update']);
+            Route::post('/terms/{term}/activate', [TermController::class, 'activate']);
+            Route::post('/terms/{term}/archive', [TermController::class, 'archive']);
+            Route::post('/terms/{term}/reopen', [TermController::class, 'reopen']);
 
             Route::get('/settings', [SettingsController::class, 'show']);
             Route::put('/settings', [SettingsController::class, 'update']);
@@ -77,6 +91,8 @@ Route::prefix('api')->group(function () {
             Route::delete('/activities/{activity}', [ActivityLogController::class, 'destroy']);
 
             Route::get('/calendar', [CalendarController::class, 'index']);
+            Route::put('/calendar/overrides', [CalendarOverrideController::class, 'upsert']);
+            Route::delete('/calendar/overrides/{override}', [CalendarOverrideController::class, 'destroy']);
             Route::get('/reports/summary', [ReportController::class, 'summary']);
             Route::get('/reports/export', [ReportController::class, 'export']);
             Route::get('/audit-logs', [AuditLogController::class, 'index']);

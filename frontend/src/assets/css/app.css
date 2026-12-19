@@ -455,6 +455,55 @@
     .divider {
         @apply border-t border-line;
     }
+
+    .glow-warm {
+        background: radial-gradient(circle, var(--glow-warm), transparent 65%);
+    }
+
+    .glow-cool {
+        background: radial-gradient(circle, var(--glow-cool), transparent 65%);
+    }
+
+    .glow-green {
+        background: radial-gradient(circle, var(--glow-green), transparent 65%);
+    }
+
+    .spot-glow-warm {
+        background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 50%), var(--glow-warm), transparent 60%);
+    }
+
+    .spot-glow-cool {
+        background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 50%), var(--glow-cool), transparent 60%);
+    }
+
+    .spot-glow-warm-sm {
+        background: radial-gradient(360px circle at var(--mx, 50%) var(--my, 50%), var(--glow-warm), transparent 60%);
+    }
+
+    .spot-glow-cool-sm {
+        background: radial-gradient(360px circle at var(--mx, 50%) var(--my, 50%), var(--glow-cool), transparent 60%);
+    }
+
+    .spot-glow-green-sm {
+        background: radial-gradient(360px circle at var(--mx, 50%) var(--my, 50%), var(--glow-green), transparent 60%);
+    }
+
+    .spot-glow-green {
+        background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 50%), var(--glow-green), transparent 60%);
+    }
+
+    .hero-grid-bg {
+        background-image:
+            linear-gradient(var(--line) 1px, transparent 1px),
+            linear-gradient(90deg, var(--line) 1px, transparent 1px);
+        background-size: 64px 64px;
+        mask-image: radial-gradient(ellipse 70% 55% at 50% 30%, #000 20%, transparent 75%);
+        -webkit-mask-image: radial-gradient(ellipse 70% 55% at 50% 30%, #000 20%, transparent 75%);
+    }
+
+    .scroll-progress-initial {
+        transform: scaleX(0);
+    }
 }
 
 @layer utilities {

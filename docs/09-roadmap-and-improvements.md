@@ -18,9 +18,9 @@ Status legend:
 | 1. Automated Backups & Server Hygiene | 1 | 2 | 0 | Backup/restore scripts, off-site sync, secret separation, log rotation |
 | 2. Backend Optimization | 2 | 1 | 1 | PHP-FPM + OPcache, async queues, avatar compression/EXIF strip, dashboard summary caching |
 | 3. Scalability & Load Balancing | 0 | 0 | 3 | RAM vertical scale, external storage/Redis/MySQL, nginx & Cloudflare load balancing |
-| 4. Product & Domain Features | 0 | 0 | 4 | Supervisor portal, custom PH DTR PDFs, reminders/holidays/terms, OAuth + 2FA |
+| 4. Product & Domain Features | 1 | 0 | 3 | Supervisor portal, custom PH DTR PDFs, **reminders/holidays/terms**, OAuth + 2FA |
 | 5. UI/UX Enhancements | 0 | 0 | 3 | PWA, interactive analytics charts, saved filters & self-service account/data export |
-| 6. Security & Observability | 0 | 0 | 3 | Cloudflare Turnstile, external uptime + error tracking, strict CSP |
+| 6. Security & Observability | 1 | 2 | 0 | **Cloudflare Turnstile**, **uptime + error monitoring**, **strict CSP without `'unsafe-inline'`** |
 
 ---
 
@@ -76,8 +76,10 @@ Status legend:
   - Expand `users.role` (already defaults to `'student'`), `attendance_records.verification_status`, and `attendance_corrections.reviewed_by` into supervisor/adviser accounts or scoped review links so coordinators can verify DTR logs, sign off corrections, and inspect cohort progress.
 - `[ ]` **Customizable DTR & Narrative PDF Templates**
   - Add Philippine university/company-friendly DTR formats in `ReportController::export()`: 15-day cutoffs, AM/PM columns, supervisor sign-off blocks, and weekly narrative journal exports from `ActivityLog`.
-- `[ ]` **Open-Session Reminders, Holidays & Term Archiving**
-  - Add scheduled reminder emails for interns still clocked in past `shift_end`, holiday/suspended-workday overrides on `CalendarPage.vue`, and multi-term archiving (e.g., Practicum 1 vs. Practicum 2).
+- `[x]` **Open-Session Reminders, Holidays & Term Archiving**
+  - **Done (Open-Session Reminders):** Added `open_session_reminder_enabled` and `open_session_reminder_minutes` preferences on `users` (`PUT /api/profile/reminders`) plus `reminder_sent_at` on `attendance_records`. `SendOpenSessionReminders` (`php artisan ojt:send-open-session-reminders`) runs every 5 minutes via `backend/routes/console.php` and a dedicated Compose `scheduler` container (`php artisan schedule:work`), queuing `QueuedOpenSessionReminder` emails once per overdue open session without blocking HTTP requests. On the SPA, `DashboardPage.vue` and `AttendancePage.vue` surface a live overdue-session warning banner and optional Browser `Notification` alerts (`frontend/src/services/reminders.js`) alongside Profile toggles (`ProfilePage.vue`). Covered by `OpenSessionReminderTest`.
+  - **Done (Holidays & Suspended-Workday Overrides):** Added `calendar_overrides` (`holiday`, `suspended`, `leave`) per term (`PUT /api/calendar/overrides`, `DELETE /api/calendar/overrides/{override}`), surfaced interactive override pills and editing controls in `CalendarPage.vue`, and updated `OjtProgressService` so completion date projections automatically skip scheduled workdays covered by an excluded override (`holiday`, `suspended`, `leave`). Covered by `OjtProgressServiceTest` and `TermsAndHolidaysTest`.
+  - **Done (OJT Term Archiving):** Added `ojt_terms` scoping `ojt_policies`, `attendance_records`, `activity_logs`, and `calendar_overrides` (`GET/POST /api/terms`, `PUT /api/terms/{term}`, `POST /api/terms/{term}/{activate,archive,reopen}`), with automatic backfill into `OJT Term 1`. Switching terms via `AppLayout.vue` or managing/archiving terms on `SettingsPage.vue` (`#terms`) isolates data per practicum, stamps `term_name` onto PDF reports, blocks archiving when an open session exists (`409 term_has_open_session`), and keeps archived terms strictly read-only (`409 term_archived`). Covered by `TermsAndHolidaysTest`.
 - `[ ]` **Google Sign-In (OAuth) & Optional 2FA**
   - Add Google OAuth via Laravel Socialite for quick onboarding and optional TOTP two-factor authentication on `ProfilePage.vue`.
 
@@ -96,12 +98,14 @@ Status legend:
 
 ## 6. Security & Observability
 
-- `[ ]` **Bot Protection on Public Auth Forms**
-  - Add **Cloudflare Turnstile** verification to `/api/register`, `/api/forgot-password`, and `/api/reset-password` (complementing existing Laravel `throttle:6,1` limits) to protect Resend SMTP quota.
-- `[ ]` **Uptime & Error Monitoring**
-  - Configure Cloudflare Health Checks or UptimeRobot against `https://dutytracker.chainbudget.cc/api/health` (`status: ok`, DB check) and wire Sentry or GlitchTip for PHP/Vue exception alerting.
-- `[ ]` **Strict CSP Without `'unsafe-inline'`**
-  - Replace inline theme bootstrap script and inline style dependencies so `frontend/nginx.conf` can enforce nonce/hash-based `Content-Security-Policy` without `'unsafe-inline'`.
+- `[~]` **Bot Protection on Public Auth Forms (Cloudflare Turnstile)**
+  - **Done in repo:** Added `App\Services\TurnstileService` (fail-closed `https://challenges.cloudflare.com/turnstile/v0/siteverify` verification enforcing `success`, expected `action`, and optional `TURNSTILE_ALLOWED_HOSTNAMES`) wired into `/api/register`, `/api/forgot-password`, and `/api/reset-password`, exposed runtime config via `GET /api/config`, and integrated `TurnstileWidget.vue` into `RegisterPage.vue`, `ForgotPasswordPage.vue`, and `ResetPasswordPage.vue`. Covered by `SecurityAndMonitoringTest::test_turnstile_gates_register_forgot_password_and_reset_password`.
+  - **Remaining on host (`server-vps`):** Create a Cloudflare Turnstile widget for `dutytracker.chainbudget.cc` and set `TURNSTILE_ENABLED=true`, `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`, and `TURNSTILE_ALLOWED_HOSTNAMES=dutytracker.chainbudget.cc` in root `.env`, then re-run `docker compose up -d --wait backend`.
+- `[~]` **Uptime & Error Monitoring**
+  - **Done in repo:** Enhanced `GET /api/health` (`HealthController`) to verify both MySQL connectivity and private avatar storage readability/writability. Added `App\Services\ErrorMonitorService`, `App\Jobs\ReportExceptionJob`, Laravel exception reporting hook (`bootstrap/app.php`), and `POST /api/client-errors` (`ClientErrorController`, throttled `15/min`, wired into `frontend/src/services/errorMonitor.js`) supporting Sentry / GlitchTip envelope DSNs (`SENTRY_DSN`), alert emails (`ERROR_ALERT_EMAIL`), and webhooks (`ERROR_ALERT_WEBHOOK_URL`) with 15-minute cache-based deduplication. Covered by `SecurityAndMonitoringTest`.
+  - **Remaining on host / external:** Point an external uptime monitor (Cloudflare Health Checks or UptimeRobot) at `https://dutytracker.chainbudget.cc/api/health` and optionally configure `SENTRY_DSN` (Sentry cloud or GlitchTip), `ERROR_ALERT_EMAIL`, or `ERROR_ALERT_WEBHOOK_URL` in production `.env`.
+- `[x]` **Strict CSP Without `'unsafe-inline'`**
+  - **Done:** Extracted the pre-paint theme script from `frontend/index.html` into `frontend/public/theme-init.js`, replaced all static inline `style="..."` usages across Vue components/pages with CSS classes in `frontend/src/assets/css/app.css` and component styles, and tightened `Content-Security-Policy` in `frontend/nginx.conf` to `default-src 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-src 'self' https://challenges.cloudflare.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'`. Verified in headless Chrome (CDP) across guest and authenticated views with `0` CSP violations and `0` runtime errors.
 
 ---
 
@@ -110,3 +114,4 @@ Status legend:
 | Date | Changes Completed | Verification Evidence |
 |---|---|---|
 | 2026-12-20 | Completed **#1 Docker log rotation** + backup/restore automation scripts (`scripts/backup.sh`, `scripts/restore.sh`), **#2 PHP-FPM + internal Nginx + OPcache** (`backend/Dockerfile`), **#2 async database mail queue** (`queue` container + `QueuedVerifyEmail` / `QueuedResetPassword`), and **#2 server-side avatar resizing/EXIF stripping** (`AvatarImageService` + GD/EXIF + immutable `?v=` caching). | `174` PHPUnit tests / `1,832` assertions passing; `pint --test` clean; `php artisan optimize` clean; `docker compose config -q` & `bash -n` passing. See [08-test-report.md](08-test-report.md). |
+| 2026-12-20 | Completed **#4 Open-Session Reminders (`scheduler` + browser/banner alerts)**, **#4 Holiday/Suspended-Workday Overrides (`calendar_overrides`)**, **#4 Multi-Term Archiving (`ojt_terms`)**, **#6 Strict CSP without `'unsafe-inline'`** (`frontend/nginx.conf`, `theme-init.js`), and repo implementation for **#6 Cloudflare Turnstile** + **#6 Uptime (`/api/health`) & Error Monitoring (`SENTRY_DSN` / webhook / email via `/api/client-errors`)**. | `181` PHPUnit tests / `1,959` assertions passing; `pint --test` clean; `php artisan optimize` clean; `npm run build` clean (`2,358` modules); headless Chrome strict-CSP E2E (`0` CSP violations, `0` runtime errors, `0` HTTP 500s); `docker compose config -q` passing. See [08-test-report.md](08-test-report.md). |

@@ -35,4 +35,24 @@ return [
         ],
     ],
 
+    'turnstile' => [
+        'enabled' => env('TURNSTILE_ENABLED') !== null
+            ? filter_var(env('TURNSTILE_ENABLED'), FILTER_VALIDATE_BOOLEAN)
+            : (filled(env('TURNSTILE_SITE_KEY')) && filled(env('TURNSTILE_SECRET_KEY'))),
+        'site_key' => env('TURNSTILE_SITE_KEY', ''),
+        'secret_key' => env('TURNSTILE_SECRET_KEY', ''),
+        'allowed_hostnames' => array_values(array_filter(array_map(
+            'trim',
+            explode(',', (string) env('TURNSTILE_ALLOWED_HOSTNAMES', '')),
+        ))),
+    ],
+
+    'monitoring' => [
+        'sentry_dsn' => env('SENTRY_DSN', env('SENTRY_LARAVEL_DSN', '')),
+        'alert_email' => env('ERROR_ALERT_EMAIL', ''),
+        'webhook_url' => env('ERROR_ALERT_WEBHOOK_URL', ''),
+        'client_errors_enabled' => filter_var(env('CLIENT_ERROR_REPORTING_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
+        'environment' => env('APP_ENV', 'production'),
+    ],
+
 ];

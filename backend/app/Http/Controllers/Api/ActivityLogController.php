@@ -8,6 +8,7 @@ use App\Http\Resources\ActivityLogResource;
 use App\Models\ActivityLog;
 use App\Models\User;
 use App\Services\AuditLogService;
+use App\Services\OjtTermService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -15,7 +16,10 @@ use Illuminate\Http\Response;
 
 class ActivityLogController extends Controller
 {
-    public function __construct(private readonly AuditLogService $audit) {}
+    public function __construct(
+        private readonly AuditLogService $audit,
+        private readonly OjtTermService $terms,
+    ) {}
 
     public function index(Request $request): AnonymousResourceCollection
     {
@@ -25,8 +29,13 @@ class ActivityLogController extends Controller
             'per_page' => ['nullable', 'integer', 'min:5', 'max:50'],
         ]);
 
+        /** @var User $user */
+        $user = $request->user();
+        $term = $this->terms->resolveForRead($user, $request);
+
         $query = ActivityLog::query()
-            ->where('user_id', $request->user()->id)
+            ->where('user_id', $user->id)
+            ->when($term, fn ($q) => $q->where('ojt_term_id', $term->id))
             ->orderByDesc('log_date')
             ->orderByDesc('id');
 
@@ -47,8 +56,12 @@ class ActivityLogController extends Controller
     {
         /** @var User $user */
         $user = $request->user();
+        $term = $this->terms->resolveForWrite($user, $request);
 
-        $activity = $user->activityLogs()->create($request->validated());
+        $activity = $user->activityLogs()->create(array_merge(
+            $request->validated(),
+            ['ojt_term_id' => $term->id],
+        ));
 
         $this->audit->log($user, 'activity.created', $activity, null, $this->auditSnapshot($activity));
 
@@ -58,6 +71,9 @@ class ActivityLogController extends Controller
     public function update(SaveActivityRequest $request, ActivityLog $activity): JsonResponse
     {
         $this->authorize('update', $activity);
+        if ($activity->ojt_term_id) {
+            $this->terms->ensureWritable($activity->term);
+        }
 
         $before = $this->auditSnapshot($activity);
         $activity->update($request->validated());
@@ -70,6 +86,9 @@ class ActivityLogController extends Controller
     public function destroy(Request $request, ActivityLog $activity): Response
     {
         $this->authorize('delete', $activity);
+        if ($activity->ojt_term_id) {
+            $this->terms->ensureWritable($activity->term);
+        }
 
         $before = $this->auditSnapshot($activity);
         $this->audit->log($request->user(), 'activity.deleted', $activity, $before);

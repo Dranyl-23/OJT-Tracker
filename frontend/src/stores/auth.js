@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia';
 import { authApi } from '@/services/endpoints';
-import { ensureCsrfCookie } from '@/services/api';
+import { ensureCsrfCookie, setSelectedTermId } from '@/services/api';
 
 export const useAuthStore = defineStore('auth', {
     state: () => ({
@@ -28,6 +28,7 @@ export const useAuthStore = defineStore('auth', {
             }
         },
         async login(credentials) {
+            setSelectedTermId(null);
             await ensureCsrfCookie();
             const response = await authApi.login(credentials);
             this.user = response.data.data;
@@ -35,6 +36,7 @@ export const useAuthStore = defineStore('auth', {
             return this.user;
         },
         async register(payload) {
+            setSelectedTermId(null);
             await ensureCsrfCookie();
             const response = await authApi.register(payload);
             this.user = response.data.data;
@@ -61,12 +63,14 @@ export const useAuthStore = defineStore('auth', {
                 // Even if the session already expired, clear local state.
             }
             this.user = null;
+            setSelectedTermId(null);
         },
         setUser(user) {
             this.user = user;
         },
         clear() {
             this.user = null;
+            setSelectedTermId(null);
         },
     },
 });

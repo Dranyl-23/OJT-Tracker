@@ -16,6 +16,35 @@ const api = axios.create({
     },
 });
 
+const TERM_STORAGE_KEY = 'ojt-selected-term-id';
+
+let selectedTermId = (() => {
+    try {
+        const raw = localStorage.getItem(TERM_STORAGE_KEY);
+        return raw && /^\d+$/.test(raw) ? Number(raw) : null;
+    } catch {
+        return null;
+    }
+})();
+
+export function getSelectedTermId() {
+    return selectedTermId;
+}
+
+export function setSelectedTermId(id) {
+    const parsed = id !== null && id !== undefined && /^\d+$/.test(String(id)) ? Number(id) : null;
+    selectedTermId = parsed && parsed > 0 ? parsed : null;
+    try {
+        if (selectedTermId) {
+            localStorage.setItem(TERM_STORAGE_KEY, String(selectedTermId));
+        } else {
+            localStorage.removeItem(TERM_STORAGE_KEY);
+        }
+    } catch {
+        // Storage may be unavailable; in-memory term selection still applies.
+    }
+}
+
 let csrfCookieRequest = null;
 
 function hasXsrfCookie() {
@@ -35,6 +64,13 @@ export async function ensureCsrfCookie() {
 
     await csrfCookieRequest;
 }
+
+api.interceptors.request.use((config) => {
+    if (selectedTermId && !config.headers['X-OJT-Term']) {
+        config.headers['X-OJT-Term'] = String(selectedTermId);
+    }
+    return config;
+});
 
 api.interceptors.response.use(
     (response) => response,

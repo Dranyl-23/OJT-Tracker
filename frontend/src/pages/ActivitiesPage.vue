@@ -176,7 +176,7 @@ onMounted(() => {
             title="Daily activities"
             subtitle="Document what you worked on each day. Logs never add or change duty hours."
         >
-            <button type="button" class="btn btn-primary" @click="openCreate">
+            <button type="button" class="btn btn-primary" :disabled="ojt.isViewingArchived" @click="openCreate">
                 <Plus class="size-4" aria-hidden="true" />
                 Log activity
             </button>
@@ -235,7 +235,7 @@ onMounted(() => {
                                 {{ activity.description }}
                             </p>
                         </div>
-                        <div class="flex shrink-0 items-center gap-1.5">
+                        <div v-if="!ojt.isViewingArchived" class="flex shrink-0 items-center gap-1.5">
                             <button
                                 type="button"
                                 class="btn btn-ghost btn-sm"

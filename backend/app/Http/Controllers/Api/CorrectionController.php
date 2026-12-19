@@ -11,18 +11,30 @@ use App\Models\AttendanceCorrection;
 use App\Models\AttendanceRecord;
 use App\Models\User;
 use App\Services\AttendanceCorrectionService;
+use App\Services\OjtTermService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
 class CorrectionController extends Controller
 {
-    public function __construct(private readonly AttendanceCorrectionService $corrections) {}
+    public function __construct(
+        private readonly AttendanceCorrectionService $corrections,
+        private readonly OjtTermService $terms,
+    ) {}
 
     public function index(Request $request): AnonymousResourceCollection
     {
+        /** @var User $user */
+        $user = $request->user();
+        $term = $this->terms->resolveForRead($user, $request);
+
         $corrections = AttendanceCorrection::query()
-            ->where('user_id', $request->user()->id)
+            ->where('user_id', $user->id)
+            ->when($term, fn ($q) => $q->whereHas(
+                'attendanceRecord',
+                fn ($inner) => $inner->where('ojt_term_id', $term->id),
+            ))
             ->with(['reviewer', 'attendanceRecord'])
             ->orderByDesc('id')
             ->paginate(10);

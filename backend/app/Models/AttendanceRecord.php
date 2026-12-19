@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable([
     'user_id',
+    'ojt_term_id',
     'ojt_policy_id',
     'attendance_date',
     'time_in_at',
@@ -25,6 +26,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'is_self_corrected',
     'verification_status',
     'remarks',
+    'reminder_sent_at',
 ])]
 class AttendanceRecord extends Model
 {
@@ -46,12 +48,18 @@ class AttendanceRecord extends Model
             'overtime_minutes' => 'integer',
             'is_late' => 'boolean',
             'is_self_corrected' => 'boolean',
+            'reminder_sent_at' => 'immutable_datetime',
         ];
     }
 
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function term(): BelongsTo
+    {
+        return $this->belongsTo(OjtTerm::class, 'ojt_term_id');
     }
 
     public function policy(): BelongsTo

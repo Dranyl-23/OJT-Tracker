@@ -196,6 +196,23 @@ class OjtProgressServiceTest extends TestCase
         $this->assertSame('2026-01-05', $estimate['projected_date']);
     }
 
+    public function test_projection_skips_excluded_holiday_and_suspension_dates(): void
+    {
+        // Friday Jan 2, 2026. Next Mon Jan 5 is a holiday, Tue Jan 6 is suspended → Jan 7 & Jan 8 count.
+        $this->freeze('2026-01-02 10:00:00');
+
+        $estimate = $this->progress->estimate($this->policy(), 840, [
+            '2026-01-05' => 'Special Non-Working Holiday',
+            '2026-01-06' => 'Weather Suspension',
+        ]);
+
+        $this->assertTrue($estimate['available']);
+        $this->assertSame(2, $estimate['workdays_needed']);
+        $this->assertSame(2, $estimate['skipped_overrides']);
+        $this->assertSame('2026-01-08', $estimate['projected_date']);
+        $this->assertStringContainsString('Skips 2 marked holiday', $estimate['assumptions'][3]);
+    }
+
     private function freeze(string $utcDateTime): void
     {
         $now = CarbonImmutable::parse($utcDateTime, 'UTC');

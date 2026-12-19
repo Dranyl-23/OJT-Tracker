@@ -13,6 +13,8 @@ All timestamps are stored in UTC. Business dates and display times are derived i
 | role | varchar(20) default `student` | reserved for future supervisor role |
 | avatar_path | varchar(255) null | private `local` disk path (`avatars/{user_id}/{uuid}.{ext}`); never exposed or fillable |
 | avatar_updated_at | timestamp null | timestamp of latest avatar upload |
+| open_session_reminder_enabled | boolean default true | email reminder toggle when still clocked in past shift_end |
+| open_session_reminder_minutes | unsigned smallint default 30 | delay minutes after shift_end before sending reminder |
 | remember_token | varchar(100) null | |
 | created_at / updated_at | timestamp | |
 
@@ -29,12 +31,28 @@ All timestamps are stored in UTC. Business dates and display times are derived i
 | contact_number | varchar(40) null | |
 | created_at / updated_at | timestamp | |
 
+## ojt_terms
+| Column | Type | Notes |
+|---|---|---|
+| id | bigint PK | |
+| user_id | FK users, cascade | owner |
+| name | varchar(120) | e.g. `OJT Term 1`, `Practicum 2` |
+| code | varchar(40) null | optional term code (`TERM-1`, `OJT-2`) |
+| company | varchar(160) null | optional placement override |
+| supervisor_name | varchar(160) null | display only |
+| is_active | boolean default true | default term used when `term_id`/`X-OJT-Term` is omitted |
+| archived_at | timestamp null | non-null = archived, read-only |
+| created_at / updated_at | timestamp | |
+
+Indexes: `(user_id, archived_at)`, `(user_id, is_active)`.
+
 ## ojt_policies (immutable, versioned)
 | Column | Type | Notes |
 |---|---|---|
 | id | bigint PK | |
 | user_id | FK users, cascade | |
-| version | unsigned int | unique `(user_id, version)` |
+| ojt_term_id | FK ojt_terms null, cascade | isolates settings versions per term |
+| version | unsigned int | monotonically numbered per user (`(ojt_term_id, version)` indexed) |
 | required_minutes | unsigned int | default 29160 (486 h) |
 | start_date | date | |
 | target_end_date | date null | informational |
@@ -59,6 +77,7 @@ Index: `(user_id, version desc)`. Active policy = highest version for the user.
 |---|---|---|
 | id | bigint PK | |
 | user_id | FK users, cascade | owner |
+| ojt_term_id | FK ojt_terms null, cascade | scopes attendance to a practicum term |
 | ojt_policy_id | FK ojt_policies, restrict | calculation snapshot |
 | attendance_date | date | business date at Time In (policy timezone) |
 | time_in_at | timestamp | server generated (UTC) |
@@ -74,9 +93,10 @@ Index: `(user_id, version desc)`. Active policy = highest version for the user.
 | is_self_corrected | boolean default false | owner-applied correction |
 | verification_status | varchar(12) default `unverified` | `unverified` \| `pending` \| `verified` \| `rejected` |
 | remarks | text null | |
+| reminder_sent_at | timestamp null | stamped atomically when open-session reminder is queued |
 | created_at / updated_at | timestamp | |
 
-Indexes: `(user_id, attendance_date)`, `(user_id, status)`, `(ojt_policy_id)`.
+Indexes: `(user_id, attendance_date)`, `(user_id, status)`, `(user_id, ojt_term_id, attendance_date)`, `(status, reminder_sent_at)`, `(ojt_policy_id)`.
 Invariant: at most one `status = open` row per user, enforced by a `SELECT … FOR UPDATE` lock on the user row inside a transaction (portable across MySQL and the SQLite test driver) plus the service-level check.
 
 ## attendance_breaks
@@ -95,6 +115,7 @@ Index `(attendance_record_id)`. Service validates ordering, containment, and non
 |---|---|---|
 | id | bigint PK | |
 | user_id | FK cascade | |
+| ojt_term_id | FK ojt_terms null, cascade | scopes logs per term |
 | attendance_record_id | FK null, nullOnDelete | optional link |
 | log_date | date | business date |
 | title | varchar(160) | |
@@ -102,7 +123,21 @@ Index `(attendance_record_id)`. Service validates ordering, containment, and non
 | duration_minutes | unsigned int null | informational only, never counted as duty |
 | created_at / updated_at | timestamp | |
 
-Index `(user_id, log_date)`.
+Index `(user_id, log_date)` and `(user_id, ojt_term_id, log_date)`.
+
+## calendar_overrides
+| Column | Type | Notes |
+|---|---|---|
+| id | bigint PK | |
+| user_id | FK users, cascade | owner |
+| ojt_term_id | FK ojt_terms, cascade | term scope |
+| override_date | date | unique per `(ojt_term_id, override_date)` |
+| type | varchar(20) | `holiday` \| `suspended` \| `leave` |
+| label | varchar(120) | shown on calendar cell & audit trail |
+| notes | varchar(500) null | optional detail |
+| created_at / updated_at | timestamp | |
+
+Index `(user_id, ojt_term_id, override_date)`. Skipped by `OjtProgressService` when projecting completion dates.
 
 ## attendance_corrections
 | Column | Type | Notes |
@@ -149,10 +184,11 @@ The default Laravel migrations also create `sessions` (database session driver),
 
 ```
 users 1─1 student_profiles
-users 1─N ojt_policies
-users 1─N attendance_records 1─N attendance_breaks
+users 1─N ojt_terms ─┬─ 1─N ojt_policies
+                     ├─ 1─N attendance_records 1─N attendance_breaks
+                     ├─ 1─N activity_logs N─1 attendance_records (nullable)
+                     └─ 1─N calendar_overrides
 attendance_records 1─N attendance_corrections
-users 1─N activity_logs N─1 attendance_records (nullable)
 users 1─N audit_logs (actor + owner context)
 ```
 

@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 #[Fillable([
     'user_id',
+    'ojt_term_id',
     'version',
     'required_minutes',
     'start_date',
@@ -51,5 +52,10 @@ class OjtPolicy extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function term(): BelongsTo
+    {
+        return $this->belongsTo(OjtTerm::class, 'ojt_term_id');
     }
 }

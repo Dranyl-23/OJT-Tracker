@@ -14,19 +14,7 @@
             content="OJT Duty Hours Tracker — a calm, dependable log of internship duty time with server-calculated rendered hours."
         />
         <title>OJT Duty Hours Tracker</title>
-        <script>
-            (function () {
-                try {
-                    var theme = localStorage.getItem('ojt-theme');
-                    var dark = theme === 'dark' || (!theme && window.matchMedia('(prefers-color-scheme: dark)').matches);
-                    if (dark) {
-                        document.documentElement.classList.add('dark');
-                    }
-                    document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
-                    document.documentElement.style.backgroundColor = dark ? '#000000' : '#f4f1ea';
-                } catch (e) {}
-            })();
-        </script>
+        <script src="/theme-init.js"></script>
     </head>
     <body class="min-h-screen bg-bg font-sans text-fg antialiased">
         <div id="app"></div>

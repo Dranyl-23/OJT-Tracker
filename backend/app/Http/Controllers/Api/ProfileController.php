@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Profile\UpdateAvatarRequest;
 use App\Http\Requests\Profile\UpdatePasswordRequest;
 use App\Http\Requests\Profile\UpdateProfileRequest;
+use App\Http\Requests\Profile\UpdateReminderPreferencesRequest;
 use App\Http\Requests\Profile\UpdateStudentProfileRequest;
 use App\Http\Resources\StudentProfileResource;
 use App\Http\Resources\UserResource;
@@ -102,6 +103,30 @@ class ProfileController extends Controller
         $this->audit->log($user, 'profile.student_updated', $profile, $before, $validated);
 
         return response()->json(['data' => new StudentProfileResource($profile)]);
+    }
+
+    public function updateReminders(UpdateReminderPreferencesRequest $request): UserResource
+    {
+        /** @var User $user */
+        $user = $request->user();
+        $validated = $request->validated();
+        $before = [
+            'open_session_reminder_enabled' => (bool) $user->open_session_reminder_enabled,
+            'open_session_reminder_minutes' => (int) ($user->open_session_reminder_minutes ?? 30),
+        ];
+
+        $user->open_session_reminder_enabled = (bool) $validated['open_session_reminder_enabled'];
+        $user->open_session_reminder_minutes = (int) $validated['open_session_reminder_minutes'];
+
+        if ($user->isDirty()) {
+            $user->save();
+            $this->audit->log($user, 'profile.reminders_updated', $user, $before, [
+                'open_session_reminder_enabled' => $user->open_session_reminder_enabled,
+                'open_session_reminder_minutes' => $user->open_session_reminder_minutes,
+            ]);
+        }
+
+        return new UserResource($user->load('studentProfile'));
     }
 
     public function showAvatar(Request $request): StreamedResponse

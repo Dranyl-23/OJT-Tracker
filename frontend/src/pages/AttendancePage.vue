@@ -1,6 +1,6 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
-import { Coffee, Info, Play, Square, Timer } from '@lucide/vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { BellRing, Coffee, Info, Play, Square, Timer } from '@lucide/vue';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import ErrorState from '@/components/ErrorState.vue';
@@ -8,6 +8,7 @@ import LoadingState from '@/components/LoadingState.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import { attendanceApi } from '@/services/endpoints';
 import { errorMessage } from '@/services/api';
+import { isSessionOverdue, maybeNotifyOverdueSession } from '@/services/reminders';
 import { useOjtStore } from '@/stores/ojt';
 import { useUiStore } from '@/stores/ui';
 import {
@@ -36,6 +37,13 @@ const policy = computed(() => ojt.policy);
 const active = computed(() => session.value);
 const openBreak = computed(() => active.value?.breaks?.find((item) => item.is_open) || null);
 const manualBreaks = computed(() => policy.value?.break_policy === 'manual');
+const sessionOverdue = computed(() => isSessionOverdue(active.value, now.value));
+
+watch([active, sessionOverdue], ([session, overdue]) => {
+    if (session && overdue && session.shift_end_at) {
+        maybeNotifyOverdueSession(session, formatTime(session.shift_end_at, tz.value));
+    }
+});
 
 const elapsedSeconds = computed(() => {
     if (!active.value) return 0;
@@ -151,8 +159,7 @@ onBeforeUnmount(() => {
             <!-- Active session / Time in -->
             <section class="card relative overflow-hidden">
                 <div
-                    class="pointer-events-none absolute -top-28 -right-20 size-80 rounded-full opacity-80 blur-3xl"
-                    style="background: radial-gradient(circle, var(--glow-warm), transparent 65%)"
+                    class="glow-warm pointer-events-none absolute -top-28 -right-20 size-80 rounded-full opacity-80 blur-3xl"
                     aria-hidden="true"
                 ></div>
 
@@ -187,6 +194,19 @@ onBeforeUnmount(() => {
                                 This clock is a display preview. Rendered minutes are calculated and stored by the
                                 server on time out.
                             </p>
+
+                            <div
+                                v-if="sessionOverdue"
+                                class="mt-4 flex max-w-xl items-start gap-2.5 rounded-[14px] border border-warning/35 bg-warning-soft/80 px-3.5 py-2.5 text-xs leading-relaxed text-fg"
+                                role="status"
+                            >
+                                <BellRing class="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
+                                <span>
+                                    Scheduled shift ended at
+                                    <strong class="font-medium">{{ formatTime(active.shift_end_at, tz) }}</strong>.
+                                    Record your Time Out if you are finished for today.
+                                </span>
+                            </div>
                         </div>
 
                         <div class="flex w-full shrink-0 flex-col gap-2.5 sm:w-auto sm:min-w-[220px]">
@@ -194,7 +214,7 @@ onBeforeUnmount(() => {
                                 v-if="manualBreaks && !openBreak"
                                 type="button"
                                 class="btn btn-secondary btn-lg w-full"
-                                :disabled="acting"
+                                :disabled="acting || ojt.isViewingArchived"
                                 @click="startBreak"
                             >
                                 <Coffee class="size-4" aria-hidden="true" />
@@ -204,7 +224,7 @@ onBeforeUnmount(() => {
                                 v-if="manualBreaks && openBreak"
                                 type="button"
                                 class="btn btn-success btn-lg w-full"
-                                :disabled="acting"
+                                :disabled="acting || ojt.isViewingArchived"
                                 @click="endBreak"
                             >
                                 <Play class="size-4" aria-hidden="true" />
@@ -213,7 +233,7 @@ onBeforeUnmount(() => {
                             <button
                                 type="button"
                                 class="btn btn-danger btn-lg w-full"
-                                :disabled="acting"
+                                :disabled="acting || ojt.isViewingArchived"
                                 @click="confirmingTimeOut = true"
                             >
                                 <Square class="size-3.5" aria-hidden="true" />
@@ -288,11 +308,11 @@ onBeforeUnmount(() => {
                         <button
                             type="button"
                             class="btn btn-primary btn-lg w-full shrink-0 sm:w-auto"
-                            :disabled="acting"
+                            :disabled="acting || ojt.isViewingArchived"
                             @click="timeIn"
                         >
                             <Play class="size-4" aria-hidden="true" />
-                            {{ acting ? 'Timing in…' : 'Time in now' }}
+                            {{ ojt.isViewingArchived ? 'Archived term (read-only)' : acting ? 'Timing in…' : 'Time in now' }}
                         </button>
                     </div>
                 </div>

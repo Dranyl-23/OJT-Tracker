@@ -45,7 +45,9 @@ State conflict (`409`) thrown by domain services:
 { "message": "You already have an active duty session...", "code": "already_timed_in" }
 ```
 
-Known conflict codes: `already_timed_in`, `no_open_session`, `open_break`, `breaks_not_enabled`, `session_not_open`, `break_already_open`, `break_already_ended`, `invalid_clock`, `correction_requires_completed`, `correction_not_applicable`, `correction_already_reviewed`, `invalid_correction`.
+Known conflict codes: `already_timed_in`, `no_open_session`, `open_break`, `breaks_not_enabled`, `session_not_open`, `break_already_open`, `break_already_ended`, `invalid_clock`, `correction_requires_completed`, `correction_not_applicable`, `correction_already_reviewed`, `invalid_correction`, `term_archived`, `term_not_archived`, `term_already_archived`, `term_has_open_session`, `no_active_term`.
+
+**Term scoping:** Authenticated endpoints accept optional `?term_id=<id>` query or `X-OJT-Term: <id>` header to inspect or act on a specific OJT term owned by the caller (omitting it targets the active term). Write endpoints reject archived terms with `409 term_archived`.
 
 Other statuses: `403` not the record owner; `404` record not found; `429` rate limit exceeded (auth/attendance throttles).
 
@@ -63,14 +65,17 @@ Timestamps are ISO-8601 UTC (e.g. `2026-12-19T03:51:11Z`); business dates are `Y
 | `POST /api/attendance/{attendance}/breaks`, `PATCH /api/attendance/breaks/{break}/end` | `throttle:60,1` |
 | `POST /api/attendance/{attendance}/corrections` | `throttle:20,1` |
 | `POST /api/profile/avatar`, `DELETE /api/profile/avatar` | `throttle:20,1` |
+| `POST /api/client-errors` | `throttle:15,1` |
 
 Authenticated throttles are keyed per user.
 
-## Health and CSRF
+## Health, runtime config, telemetry and CSRF
 
 | Method | Path | Auth | Description |
 |---|---|---|---|
-| GET | `/api/health` | Public | Checks the database with `select 1`. `200` → `{ "status": "ok", "database": "ok", "timestamp": "..." }`; `503` → `{ "status": "error", "database": "unavailable" }`. |
+| GET | `/api/health` | Public | Checks database (`select 1`) and private avatar storage readiness. `200` → `{ "status": "ok", "database": "ok", "storage": "ok", "timestamp": "..." }`; `503` → `{ "status": "error", "database": "...", "storage": "..." }`. |
+| GET | `/api/config` | Public | Exposes non-secret SPA runtime configuration: `{ "data": { "turnstile": { "enabled": bool, "site_key": string\|null }, "client_error_reporting": bool } }`. |
+| POST | `/api/client-errors` | Public (`throttle:15,1`) | Accepts validated frontend runtime errors (`message` ≤1000, optional `source`, `stack`, `route`, `component`, `level`), logs warning, and forwards deduplicated alerts when `SENTRY_DSN` / `ERROR_ALERT_EMAIL` / `ERROR_ALERT_WEBHOOK_URL` is configured (`202`). |
 | GET | `/api/csrf-cookie` | Public (`web` middleware) | `204 No Content`. Starts the session and queues the readable `XSRF-TOKEN` cookie. Call before the first guest mutation (login/register). |
 
 ## Authentication
@@ -88,7 +93,9 @@ Authenticated throttles are keyed per user.
 
 When `AUTH_REQUIRE_EMAIL_VERIFICATION=true`, unverified authenticated users still access `GET /api/me`, `POST /api/logout`, `PUT /api/profile`, and `POST /api/email/verification-notification`, while domain routes return `403` (`{ "code": "email_not_verified" }`).
 
-`User` resource: `id`, `name`, `email`, `role` (`student`), `email_verified` (`bool`), `email_verified_at`, `verification_required` (`bool`), `avatar_url` (`null` or `/api/profile/avatar?v=<hash>`), `student_profile` (`null` or `{ student_no, school, course, company, supervisor_name, contact_number, id }`), `created_at`.
+`User` resource: `id`, `name`, `email`, `role` (`student`), `email_verified` (`bool`), `email_verified_at`, `verification_required` (`bool`), `avatar_url` (`null` or `/api/profile/avatar?v=<hash>`), `open_session_reminder_enabled` (`bool`), `open_session_reminder_minutes` (`int`), `student_profile` (`null` or `{ student_no, school, course, company, supervisor_name, contact_number, id }`), `created_at`.
+
+Public signup/recovery endpoints (`POST /api/register`, `POST /api/forgot-password`, `POST /api/reset-password`) also validate optional `turnstile_token` server-side via Cloudflare `siteverify` (enforcing action + allowed hostname) whenever `TURNSTILE_ENABLED=true`.
 
 ## Profile
 
@@ -97,9 +104,21 @@ When `AUTH_REQUIRE_EMAIL_VERIFICATION=true`, unverified authenticated users stil
 | PUT | `/api/profile` | `name` required ≤120; `email` required email ≤190 unique (ignoring self). Resets `email_verified_at` when email changes (and sends a new verification link if verification is enabled). Logs `profile.updated` when changed. | `200` `{ "data": User }` |
 | PUT | `/api/profile/password` | `current_password` required + must match; `password` required, confirmed, different from current, ≥8 with letters + numbers. Logs `auth.password_changed`. | `200` `{ "message": "Password updated." }` |
 | PUT | `/api/profile/student` | All optional/nullable strings: `student_no` ≤60, `school` ≤160, `course` ≤160, `company` ≤160, `supervisor_name` ≤160, `contact_number` ≤40. Creates or updates the 1:1 profile, logs `profile.student_updated`. | `200` `{ "data": StudentProfile }` |
-| GET | `/api/profile/avatar` | — | `200` private inline image stream (`image/jpeg`, `image/png`, or `image/webp`) with `X-Content-Type-Options: nosniff`, `Cache-Control: private, max-age=86400`, and restrictive CSP; `404` when no photo is set. |
-| POST | `/api/profile/avatar` | `multipart/form-data` with `avatar` file (`jpeg`/`jpg`/`png`/`webp`, ≤ 5 MB, `32×32` to `4096×4096` px). Replaces previous private file cleanly and logs `profile.avatar_updated`. | `200` `{ "data": User }` |
+| PUT | `/api/profile/reminders` | `open_session_reminder_enabled` (bool), `open_session_reminder_minutes` (int 5–480). Controls automated email reminders when an open session runs past `shift_end`. Logs `profile.reminders_updated`. | `200` `{ "data": User }` |
+| GET | `/api/profile/avatar` | — | `200` private inline image stream (`image/jpeg`, `image/png`, or `image/webp`) with `X-Content-Type-Options: nosniff`, `Cache-Control: private, max-age=604800, immutable` when `?v=` is present (`private, no-cache` otherwise), and restrictive CSP; `404` when no photo is set. |
+| POST | `/api/profile/avatar` | `multipart/form-data` with `avatar` file (`jpeg`/`jpg`/`png`/`webp`, ≤ 5 MB, `32×32` to `4096×4096` px). Auto-orients JPEGs, downscales to ≤768×768 px & strips EXIF metadata when GD is active, replaces previous private file cleanly, and logs `profile.avatar_updated`. | `200` `{ "data": User }` |
 | DELETE | `/api/profile/avatar` | Removes the stored profile photo and clears `avatar_url` (idempotent; logs `profile.avatar_removed` when removed). | `200` `{ "data": User }` |
+
+## OJT Terms & Archiving
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/api/terms` | **`200`** `{ "data": [OjtTerm (with rendered_minutes, required_minutes, sessions_count), ...], "meta": { "active_term_id": int\|null } }`. Creates default `OJT Term 1` lazily if none exist. |
+| POST | `/api/terms` | Create a new OJT term (`name` required ≤120, optional `code`, `company`, `supervisor_name`, `required_minutes`, `start_date`, `target_end_date`, `make_active` bool). Rejects switching while an open session exists (`409 term_has_open_session`). Logs `term.created`. **`201`** `{ "data": OjtTerm }`. |
+| PUT | `/api/terms/{term}` | Owner only. Update metadata (`name`, `code`, `company`, `supervisor_name`). Logs `term.updated`. **`200`** |
+| POST | `/api/terms/{term}/activate` | Owner only, non-archived terms. Sets active term (`term.activated`). **`200`** |
+| POST | `/api/terms/{term}/archive` | Owner only. Blocks if an open session exists in that term (`409 term_has_open_session`). Marks read-only (`archived_at`) and switches active term if needed. Logs `term.archived`. **`200`** |
+| POST | `/api/terms/{term}/reopen` | Owner only. Reopens an archived term (`term.reopened`). **`200`** |
 
 ## Settings (versioned OJT policy)
 
@@ -213,40 +232,13 @@ Calculation rules are in [02-architecture.md](02-architecture.md#5-attendance-do
 
 `progress` sums only `completed` sessions. `remaining` never goes below zero; over-target minutes appear in `excess_minutes` and `progress_percent` may exceed 100. `estimate.assumptions` always lists its basis when a projection is available; if `already_met` is true, `available` is true with no projection.
 
-## Calendar
+## Calendar & Non-Duty Overrides
 
-`GET /api/calendar?month=YYYY-MM` (month optional, defaults to current UTC month; regex `^\d{4}-(0[1-9]|1[0-2])$`).
+- `GET /api/calendar?month=YYYY-MM` (month optional, defaults to current UTC month; regex `^\d{4}-(0[1-9]|1[0-2])$`) returns `days` (keyed by date) plus `overrides` (keyed by date: `{ id, ojt_term_id, override_date, type, label, notes }`) scoped to the selected term.
+- `PUT /api/calendar/overrides` upserts a `holiday`, `suspended`, or `leave` override for the active/writable term (`override_date`, `type`, `label` ≤120, optional `notes` ≤500; logs `calendar.override_saved`). **`200`/`201`**
+- `DELETE /api/calendar/overrides/{override}` owner-only removal (`calendar.override_deleted`). **`204 No Content`**
 
-**`200`**:
-
-```json
-{
-  "data": {
-    "month": "2026-12",
-    "days": {
-      "2026-12-14": {
-        "date": "2026-12-14",
-        "rendered_minutes": 420,
-        "sessions": 1,
-        "records": [
-          {
-            "id": 4,
-            "status": "completed",
-            "time_in_at": "2026-12-14T01:00:00Z",
-            "time_out_at": "2026-12-14T09:00:00Z",
-            "rendered_minutes": 420,
-            "is_late": false,
-            "is_self_corrected": true,
-            "verification_status": "unverified"
-          }
-        ]
-      }
-    }
-  }
-}
-```
-
-`days` is an object keyed by date containing only days with at least one session; `rendered_minutes` sums completed sessions only.
+Non-duty overrides in the active term are automatically skipped by `OjtProgressService` completion projections.
 
 ## Reports
 

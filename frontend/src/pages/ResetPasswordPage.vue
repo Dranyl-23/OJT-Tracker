@@ -3,6 +3,7 @@ import { computed, ref } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { AlertCircle, ArrowLeft, Eye, EyeOff, Lock, Mail } from '@lucide/vue';
 import Spinner from '@/components/Spinner.vue';
+import TurnstileWidget from '@/components/TurnstileWidget.vue';
 import { errorMessage, fieldErrors } from '@/services/api';
 import { useAuthStore } from '@/stores/auth';
 import { useUiStore } from '@/stores/ui';
@@ -18,6 +19,8 @@ const form = ref({
     password: '',
     password_confirmation: '',
 });
+const turnstileToken = ref('');
+const turnstileRef = ref(null);
 
 const errors = ref({});
 const generalError = ref('');
@@ -31,12 +34,16 @@ async function submit() {
     generalError.value = '';
 
     try {
-        const response = await auth.resetPassword({
+        const payload = {
             token: token.value,
             email: form.value.email,
             password: form.value.password,
             password_confirmation: form.value.password_confirmation,
-        });
+        };
+        if (turnstileToken.value) {
+            payload.turnstile_token = turnstileToken.value;
+        }
+        const response = await auth.resetPassword(payload);
         ui.success(response.data?.message || 'Password reset. You can sign in now.');
         router.replace({ name: 'login' });
     } catch (error) {
@@ -44,6 +51,7 @@ async function submit() {
         if (Object.keys(errors.value).length === 0) {
             generalError.value = errorMessage(error, 'Unable to reset your password. Please request a new link.');
         }
+        turnstileRef.value?.reset();
     } finally {
         submitting.value = false;
     }
@@ -153,6 +161,13 @@ async function submit() {
                     placeholder="Repeat new password"
                 />
             </div>
+
+            <TurnstileWidget
+                ref="turnstileRef"
+                v-model="turnstileToken"
+                action="reset_password"
+                :error="errors.turnstile_token"
+            />
 
             <button type="submit" class="btn btn-primary btn-lg w-full" :disabled="submitting">
                 <Spinner v-if="submitting" />

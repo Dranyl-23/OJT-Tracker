@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\ActivityLogResource;
 use App\Http\Resources\AttendanceResource;
 use App\Http\Resources\OjtPolicyResource;
+use App\Http\Resources\OjtTermResource;
 use App\Models\ActivityLog;
 use App\Models\AttendanceRecord;
 use App\Models\OjtPolicy;
@@ -13,6 +14,7 @@ use App\Models\User;
 use App\Services\AttendanceService;
 use App\Services\DutyHoursCalculatorService;
 use App\Services\OjtProgressService;
+use App\Services\OjtTermService;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -23,14 +25,16 @@ class DashboardController extends Controller
         private readonly OjtProgressService $progress,
         private readonly AttendanceService $attendance,
         private readonly DutyHoursCalculatorService $calculator,
+        private readonly OjtTermService $terms,
     ) {}
 
     public function index(Request $request): JsonResponse
     {
         /** @var User $user */
         $user = $request->user();
+        $term = $this->terms->resolveForRead($user, $request);
 
-        $summary = $this->progress->summary($user);
+        $summary = $this->progress->summary($user, $term);
         /** @var OjtPolicy $policy */
         $policy = $summary['policy'];
 
@@ -39,15 +43,17 @@ class DashboardController extends Controller
 
         $todayRecord = AttendanceRecord::query()
             ->where('user_id', $user->id)
+            ->when($term, fn ($q) => $q->where('ojt_term_id', $term->id))
             ->where('attendance_date', $today)
             ->where('status', AttendanceRecord::STATUS_COMPLETED)
             ->selectRaw('COALESCE(SUM(rendered_minutes), 0) as rendered_minutes, COUNT(*) as sessions')
             ->first();
 
-        $active = $this->attendance->openSessionFor($user);
+        $active = $this->attendance->openSessionFor($user, $term);
 
         $recentRecords = AttendanceRecord::query()
             ->where('user_id', $user->id)
+            ->when($term, fn ($q) => $q->where('ojt_term_id', $term->id))
             ->with(['breaks', 'policy'])
             ->orderByDesc('attendance_date')
             ->orderByDesc('time_in_at')
@@ -56,6 +62,7 @@ class DashboardController extends Controller
 
         $recentActivities = ActivityLog::query()
             ->where('user_id', $user->id)
+            ->when($term, fn ($q) => $q->where('ojt_term_id', $term->id))
             ->orderByDesc('log_date')
             ->orderByDesc('id')
             ->limit(5)
@@ -63,6 +70,7 @@ class DashboardController extends Controller
 
         return response()->json([
             'data' => [
+                'term' => $term ? (new OjtTermResource($term))->resolve() : null,
                 'policy' => (new OjtPolicyResource($policy))->resolve(),
                 'active_session' => $active ? (new AttendanceResource($active))->resolve() : null,
                 'progress' => [

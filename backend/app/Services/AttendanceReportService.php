@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\ActivityLog;
 use App\Models\AttendanceRecord;
+use App\Models\OjtTerm;
 use App\Models\User;
 
 /**
@@ -19,13 +20,14 @@ class AttendanceReportService
     /**
      * @return array<string, mixed>
      */
-    public function summary(User $user, string $from, string $to): array
+    public function summary(User $user, string $from, string $to, ?OjtTerm $term = null): array
     {
-        $policy = $this->policies->activeFor($user);
+        $policy = $this->policies->activeFor($user, $term);
         $timezone = $this->calculator->timezone($policy);
 
         $records = AttendanceRecord::query()
             ->where('user_id', $user->id)
+            ->when($term, fn ($q) => $q->where('ojt_term_id', $term->id))
             ->where('status', AttendanceRecord::STATUS_COMPLETED)
             ->whereBetween('attendance_date', [$from, $to])
             ->with(['breaks', 'policy:id,version'])
@@ -72,10 +74,13 @@ class AttendanceReportService
 
         $totals['activities_logged'] = ActivityLog::query()
             ->where('user_id', $user->id)
+            ->when($term, fn ($q) => $q->where('ojt_term_id', $term->id))
             ->whereBetween('log_date', [$from, $to])
             ->count();
 
         return [
+            'term_id' => $term?->id,
+            'term_name' => $term?->name,
             'from' => $from,
             'to' => $to,
             'timezone' => $policy->timezone,

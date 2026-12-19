@@ -17,13 +17,17 @@ Open **Profile**:
 
 - **Profile photo**: upload, replace (via file picker or drag-and-drop; JPEG, PNG, or WebP up to 5 MB and at least 32×32 px), preview larger (click any avatar image in Profile or the sidebar to open the full preview modal), or remove your avatar. Saving shows a confirmation animation and notification toast, and uploaded photos are stored privately on the server; removing a photo reverts your avatar to your account initials.
 - **Account**: update your name and email; change your password (current password required; new password must differ, be at least 8 characters, and include letters and numbers).
+- **Open-session Time Out reminders**: enable/disable automated email reminders and choose how many minutes after your scheduled `shift_end` they trigger, or toggle on-device browser alerts when your shift ends while the app is open.
 - **Student profile**: student number, school, course, company, supervisor name, contact number. These are display/report details only — the supervisor name does **not** grant approval rights in this version.
 
 Changes are saved to the server and confirmed with a toast. Empty optional fields are allowed.
 
-## 3. OJT settings (policy versions)
+## 3. OJT settings, terms & archiving
 
-Open **Settings**. This is where you describe your internship requirement and schedule. Saving changes **never rewrites past attendance** — the backend stores an immutable policy version and every duty session keeps the version it was recorded under.
+Open **Settings** (or use the **OJT Term** selector in the sidebar):
+
+- **OJT terms & archiving**: keep separate internships (e.g., *OJT Term 1*, *Practicum 2*) isolated with their own policies, attendance sessions, calendar overrides, activities, and reports. Archiving a finished term preserves everything permanently in **read-only** mode, and you can inspect archived terms or reopen them anytime.
+- **Policy versions**: saving rule changes **never rewrites past attendance** — the backend stores an immutable policy version and every duty session keeps the version it was recorded under.
 
 Fields:
 
@@ -97,7 +101,7 @@ Open **History** to see all sessions, newest first. Filter by date range and sta
 
 ## 8. Calendar
 
-Open **Calendar** to see a month view of rendered minutes and session counts per day. Days without sessions are blank. Use it to spot missing days or short sessions; use History/Corrections to fix them. Change months with the navigation controls.
+Open **Calendar** to see a month view of rendered minutes, session counts, and non-duty overrides per day. Select any day to mark it as a **Holiday**, **Work suspended** closure, or **Excused / leave** day (or remove an override) — upcoming marked non-duty days are automatically skipped in your completion date projection. Change months with the navigation controls.
 
 ## 9. Daily activities
 

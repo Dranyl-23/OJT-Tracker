@@ -6,25 +6,34 @@ use App\Exceptions\ConflictException;
 use App\Models\AttendanceBreak;
 use App\Models\AttendanceRecord;
 use App\Models\OjtPolicy;
+use App\Models\OjtTerm;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
 class AttendanceService
 {
+    private readonly OjtTermService $terms;
+
     public function __construct(
         private readonly OjtPolicyService $policies,
         private readonly DutyHoursCalculatorService $calculator,
         private readonly AuditLogService $audit,
-    ) {}
+        ?OjtTermService $terms = null,
+    ) {
+        $this->terms = $terms ?? new OjtTermService;
+    }
 
     /**
      * Start a new duty session. Exactly one open session per user is enforced under a row lock.
      */
-    public function timeIn(User $user): AttendanceRecord
+    public function timeIn(User $user, ?OjtTerm $term = null): AttendanceRecord
     {
-        return DB::transaction(function () use ($user) {
+        return DB::transaction(function () use ($user, $term) {
             $this->lockUser($user);
+
+            $targetTerm = $term ?? $this->terms->resolveForWrite($user);
+            $this->terms->ensureWritable($targetTerm);
 
             $hasOpenSession = AttendanceRecord::query()
                 ->where('user_id', $user->id)
@@ -38,12 +47,13 @@ class AttendanceService
                 );
             }
 
-            $policy = $this->policies->activeFor($user);
+            $policy = $this->policies->activeFor($user, $targetTerm);
             $now = CarbonImmutable::now('UTC');
             $attendanceDate = $this->calculator->localDate($policy, $now);
 
             $record = AttendanceRecord::create([
                 'user_id' => $user->id,
+                'ojt_term_id' => $targetTerm->id,
                 'ojt_policy_id' => $policy->id,
                 'attendance_date' => $attendanceDate,
                 'time_in_at' => $now,
@@ -64,19 +74,24 @@ class AttendanceService
     /**
      * Complete the user's open duty session and persist authoritative calculated minutes.
      */
-    public function timeOut(User $user): AttendanceRecord
+    public function timeOut(User $user, ?OjtTerm $term = null): AttendanceRecord
     {
-        return DB::transaction(function () use ($user) {
+        return DB::transaction(function () use ($user, $term) {
             $this->lockUser($user);
 
             $record = AttendanceRecord::query()
                 ->where('user_id', $user->id)
+                ->when($term, fn ($q) => $q->where('ojt_term_id', $term->id))
                 ->where('status', AttendanceRecord::STATUS_OPEN)
                 ->lockForUpdate()
                 ->first();
 
             if (! $record) {
                 throw new ConflictException('no_open_session', 'There is no active duty session to time out.');
+            }
+
+            if ($record->ojt_term_id) {
+                $this->terms->ensureWritable($record->term);
             }
 
             $breaks = $record->breaks()->get();
@@ -111,10 +126,11 @@ class AttendanceService
         });
     }
 
-    public function openSessionFor(User $user): ?AttendanceRecord
+    public function openSessionFor(User $user, ?OjtTerm $term = null): ?AttendanceRecord
     {
         return AttendanceRecord::query()
             ->where('user_id', $user->id)
+            ->when($term, fn ($q) => $q->where('ojt_term_id', $term->id))
             ->where('status', AttendanceRecord::STATUS_OPEN)
             ->with(['breaks', 'policy'])
             ->first();
@@ -135,6 +151,10 @@ class AttendanceService
 
             if ($record->status !== AttendanceRecord::STATUS_OPEN) {
                 throw new ConflictException('session_not_open', 'Only an active duty session can take a break.');
+            }
+
+            if ($record->ojt_term_id) {
+                $this->terms->ensureWritable($record->term);
             }
 
             /** @var OjtPolicy $policy */
@@ -198,6 +218,10 @@ class AttendanceService
 
             if ($record->status !== AttendanceRecord::STATUS_OPEN) {
                 throw new ConflictException('session_not_open', 'This duty session is no longer active.');
+            }
+
+            if ($record->ojt_term_id) {
+                $this->terms->ensureWritable($record->term);
             }
 
             $now = CarbonImmutable::now('UTC');

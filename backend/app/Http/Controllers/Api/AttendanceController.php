@@ -13,6 +13,7 @@ use App\Models\AuditLog;
 use App\Models\User;
 use App\Services\AttendanceService;
 use App\Services\AuditLogService;
+use App\Services\OjtTermService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -22,11 +23,15 @@ class AttendanceController extends Controller
     public function __construct(
         private readonly AttendanceService $attendance,
         private readonly AuditLogService $audit,
+        private readonly OjtTermService $terms,
     ) {}
 
     public function active(Request $request): JsonResponse
     {
-        $record = $this->attendance->openSessionFor($request->user());
+        /** @var User $user */
+        $user = $request->user();
+        $term = $this->terms->resolveForRead($user, $request);
+        $record = $this->attendance->openSessionFor($user, $term);
 
         return response()->json([
             'data' => $record ? (new AttendanceResource($record))->resolve() : null,
@@ -35,14 +40,22 @@ class AttendanceController extends Controller
 
     public function timeIn(Request $request): JsonResponse
     {
-        $record = $this->attendance->timeIn($request->user());
+        /** @var User $user */
+        $user = $request->user();
+        $term = $this->terms->resolveForWrite($user, $request);
+        $record = $this->attendance->timeIn($user, $term);
 
         return response()->json(['data' => new AttendanceResource($record)], 201);
     }
 
     public function timeOut(Request $request): JsonResponse
     {
-        $record = $this->attendance->timeOut($request->user());
+        /** @var User $user */
+        $user = $request->user();
+        $term = $request->filled('term_id') || $request->headers->has('X-OJT-Term')
+            ? $this->terms->resolveForWrite($user, $request)
+            : null;
+        $record = $this->attendance->timeOut($user, $term);
 
         return response()->json(['data' => new AttendanceResource($record)]);
     }
@@ -56,8 +69,13 @@ class AttendanceController extends Controller
             'per_page' => ['nullable', 'integer', 'min:5', 'max:50'],
         ]);
 
+        /** @var User $user */
+        $user = $request->user();
+        $term = $this->terms->resolveForRead($user, $request);
+
         $query = AttendanceRecord::query()
-            ->where('user_id', $request->user()->id)
+            ->where('user_id', $user->id)
+            ->when($term, fn ($q) => $q->where('ojt_term_id', $term->id))
             ->with(['breaks', 'policy'])
             ->orderByDesc('attendance_date')
             ->orderByDesc('time_in_at');
@@ -105,6 +123,10 @@ class AttendanceController extends Controller
     public function updateRemarks(UpdateRemarksRequest $request, AttendanceRecord $attendance): JsonResponse
     {
         $this->authorize('update', $attendance);
+
+        if ($attendance->ojt_term_id) {
+            $this->terms->ensureWritable($attendance->term);
+        }
 
         $before = ['remarks' => $attendance->remarks];
         $attendance->update(['remarks' => $request->validated('remarks')]);

@@ -21,6 +21,8 @@ class UserResource extends JsonResource
             'email_verified_at' => $this->email_verified_at?->toIso8601ZuluString(),
             'verification_required' => (bool) config('auth.require_email_verification', false),
             'avatar_url' => $this->avatarUrl(),
+            'open_session_reminder_enabled' => (bool) ($this->open_session_reminder_enabled ?? true),
+            'open_session_reminder_minutes' => (int) ($this->open_session_reminder_minutes ?? 30),
             'student_profile' => $this->whenLoaded(
                 'studentProfile',
                 fn () => new StudentProfileResource($this->studentProfile),

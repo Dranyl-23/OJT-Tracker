@@ -3,12 +3,13 @@
 namespace App\Services;
 
 use App\Models\OjtPolicy;
+use App\Models\OjtTerm;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Manages immutable, per-user versioned OJT policies.
+ * Manages immutable, per-user versioned OJT policies scoped by OJT term.
  * Saving settings never mutates an existing policy; it creates a new version.
  */
 class OjtPolicyService
@@ -16,6 +17,13 @@ class OjtPolicyService
     public const DEFAULT_TIMEZONE = 'Asia/Manila';
 
     public const DEFAULT_REQUIRED_HOURS = 486;
+
+    private readonly OjtTermService $terms;
+
+    public function __construct(?OjtTermService $terms = null)
+    {
+        $this->terms = $terms ?? new OjtTermService;
+    }
 
     /**
      * @return array<string, mixed>
@@ -41,24 +49,64 @@ class OjtPolicyService
         ];
     }
 
-    public function activeFor(User $user): OjtPolicy
+    public function activeFor(User $user, ?OjtTerm $term = null): OjtPolicy
     {
+        $term ??= $this->terms->resolveForRead($user);
+
+        if ($term) {
+            $policy = $user->policies()
+                ->where('ojt_term_id', $term->id)
+                ->orderByDesc('version')
+                ->first();
+
+            if ($policy) {
+                return $policy;
+            }
+
+            // Adopt any unlinked policies cleanly onto the initial term, otherwise create one.
+            $unlinked = $user->policies()->whereNull('ojt_term_id')->orderByDesc('version')->get();
+            if ($unlinked->isNotEmpty()) {
+                $user->policies()->whereNull('ojt_term_id')->update(['ojt_term_id' => $term->id]);
+
+                return $unlinked->first()->refresh();
+            }
+
+            return $this->createInitial($user, $term);
+        }
+
         $policy = $user->policies()->orderByDesc('version')->first();
 
         return $policy ?? $this->createInitial($user);
     }
 
-    public function createInitial(User $user): OjtPolicy
+    /**
+     * @param  array<string, mixed>|null  $attributes
+     */
+    public function createInitial(User $user, ?OjtTerm $term = null, ?array $attributes = null): OjtPolicy
     {
-        return DB::transaction(function () use ($user) {
+        return DB::transaction(function () use ($user, $term, $attributes) {
             User::whereKey($user->id)->lockForUpdate()->first();
 
-            $existing = $user->policies()->orderByDesc('version')->first();
+            $targetTerm = $term ?? $this->terms->activeFor($user) ?? $this->terms->createInitial($user);
+
+            $existing = $user->policies()
+                ->where('ojt_term_id', $targetTerm->id)
+                ->orderByDesc('version')
+                ->first();
+
             if ($existing) {
                 return $existing;
             }
 
-            return $user->policies()->create(array_merge($this->defaultAttributes(), ['version' => 1]));
+            $nextVersion = ((int) $user->policies()->max('version')) + 1;
+
+            return $user->policies()->create(array_merge(
+                $attributes ?? $this->defaultAttributes(),
+                [
+                    'ojt_term_id' => $targetTerm->id,
+                    'version' => $nextVersion,
+                ],
+            ));
         });
     }
 
@@ -66,20 +114,26 @@ class OjtPolicyService
      * @param  array<string, mixed>  $attributes
      * @return array{policy: OjtPolicy, created: bool}
      */
-    public function saveVersion(User $user, array $attributes): array
+    public function saveVersion(User $user, array $attributes, ?OjtTerm $term = null): array
     {
-        return DB::transaction(function () use ($user, $attributes) {
+        return DB::transaction(function () use ($user, $attributes, $term) {
             User::whereKey($user->id)->lockForUpdate()->first();
 
-            $active = $this->activeFor($user);
+            $targetTerm = $term ?? $this->terms->resolveForWrite($user);
+            $this->terms->ensureWritable($targetTerm);
+
+            $active = $this->activeFor($user, $targetTerm);
             $normalized = $this->normalize($attributes);
 
             if ($this->snapshot($active) === $normalized) {
                 return ['policy' => $active, 'created' => false];
             }
 
+            $nextVersion = ((int) $user->policies()->max('version')) + 1;
+
             $policy = $user->policies()->create(array_merge($normalized, [
-                'version' => $active->version + 1,
+                'ojt_term_id' => $targetTerm->id,
+                'version' => $nextVersion,
             ]));
 
             return ['policy' => $policy->refresh(), 'created' => true];

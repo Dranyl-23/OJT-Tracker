@@ -1,17 +1,21 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
-import { CalendarDays, ChevronLeft, ChevronRight, Clock } from '@lucide/vue';
+import { CalendarDays, CalendarOff, ChevronLeft, ChevronRight, Clock, Trash2 } from '@lucide/vue';
 import ErrorState from '@/components/ErrorState.vue';
 import LoadingState from '@/components/LoadingState.vue';
 import PageHeader from '@/components/PageHeader.vue';
+import Spinner from '@/components/Spinner.vue';
+import UiSelect from '@/components/UiSelect.vue';
 import { calendarApi } from '@/services/endpoints';
-import { errorMessage } from '@/services/api';
+import { errorMessage, fieldErrors } from '@/services/api';
 import { useOjtStore } from '@/stores/ojt';
+import { useUiStore } from '@/stores/ui';
 import { formatDate, formatDateLong, formatTime, minutesToHM, todayInZone } from '@/utils/format';
 
 const route = useRoute();
 const ojt = useOjtStore();
+const ui = useUiStore();
 
 const tz = computed(() => ojt.timezone);
 const today = computed(() => todayInZone(tz.value));
@@ -19,8 +23,24 @@ const today = computed(() => todayInZone(tz.value));
 const currentMonth = ref(today.value.slice(0, 7));
 const selectedDate = ref(route.query.date ? String(route.query.date) : today.value);
 const daysData = ref({});
+const overridesData = ref({});
 const loading = ref(true);
 const error = ref('');
+
+const savingOverride = ref(false);
+const deletingOverride = ref(false);
+const overrideErrors = ref({});
+const overrideForm = reactive({
+    type: 'holiday',
+    label: '',
+    notes: '',
+});
+
+const OVERRIDE_TYPES = [
+    { value: 'holiday', label: 'Holiday', hint: 'Public or company holiday — skipped in completion projections.' },
+    { value: 'suspended', label: 'Work suspended', hint: 'Weather, campus closure, or company shutdown.' },
+    { value: 'leave', label: 'Excused / leave', hint: 'Approved absence or academic obligation.' },
+];
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
@@ -39,13 +59,48 @@ const cells = computed(() => {
 
     for (let day = 1; day <= totalDays; day++) {
         const date = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-        result.push({ date, day, info: daysData.value[date] || null });
+        result.push({
+            date,
+            day,
+            info: daysData.value[date] || null,
+            override: overridesData.value[date] || null,
+        });
     }
 
     return result;
 });
 
 const selectedInfo = computed(() => daysData.value[selectedDate.value] || null);
+const selectedOverride = computed(() => overridesData.value[selectedDate.value] || null);
+
+function syncOverrideForm() {
+    overrideErrors.value = {};
+    if (selectedOverride.value) {
+        overrideForm.type = selectedOverride.value.type;
+        overrideForm.label = selectedOverride.value.label;
+        overrideForm.notes = selectedOverride.value.notes || '';
+    } else {
+        overrideForm.type = 'holiday';
+        overrideForm.label = '';
+        overrideForm.notes = '';
+    }
+}
+
+watch(selectedDate, syncOverrideForm, { immediate: true });
+
+function overrideBadgeClass(type) {
+    return (
+        {
+            holiday: 'badge-violet',
+            suspended: 'badge-amber',
+            leave: 'badge-sky',
+        }[type] || 'badge-slate'
+    );
+}
+
+function overrideLabel(type) {
+    return OVERRIDE_TYPES.find((item) => item.value === type)?.label || type;
+}
 
 const selectedDateLabel = computed(() =>
     selectedDate.value ? formatDateLong(selectedDate.value) : '',
@@ -58,10 +113,53 @@ async function load() {
         await ojt.fetchPolicy();
         const response = await calendarApi.get(currentMonth.value);
         daysData.value = response.data.data.days || {};
+        overridesData.value = response.data.data.overrides || {};
+        syncOverrideForm();
     } catch (requestError) {
         error.value = errorMessage(requestError, 'Unable to load the calendar.');
     } finally {
         loading.value = false;
+    }
+}
+
+async function saveOverride() {
+    if (!selectedDate.value || savingOverride.value || ojt.isViewingArchived) return;
+    overrideErrors.value = {};
+    if (!overrideForm.label.trim()) {
+        overrideErrors.value.label = 'Enter a short name (for example, Regular Holiday or Typhoon Suspension).';
+        return;
+    }
+    savingOverride.value = true;
+    try {
+        await calendarApi.saveOverride({
+            override_date: selectedDate.value,
+            type: overrideForm.type,
+            label: overrideForm.label.trim(),
+            notes: overrideForm.notes.trim() || null,
+        });
+        ui.success('Calendar override saved. Completion estimates will skip this date.');
+        await load();
+    } catch (requestError) {
+        overrideErrors.value = fieldErrors(requestError);
+        if (Object.keys(overrideErrors.value).length === 0) {
+            ui.error(errorMessage(requestError, 'Unable to save calendar override.'));
+        }
+    } finally {
+        savingOverride.value = false;
+    }
+}
+
+async function removeOverride() {
+    if (!selectedOverride.value || deletingOverride.value || ojt.isViewingArchived) return;
+    deletingOverride.value = true;
+    try {
+        await calendarApi.deleteOverride(selectedOverride.value.id);
+        ui.success('Calendar override removed.');
+        await load();
+    } catch (requestError) {
+        ui.error(errorMessage(requestError, 'Unable to remove calendar override.'));
+    } finally {
+        deletingOverride.value = false;
     }
 }
 
@@ -152,6 +250,16 @@ onMounted(load);
                                 {{ cell.day }}
                             </span>
 
+                            <template v-if="cell.override">
+                                <span
+                                    class="inline-flex max-w-full items-center gap-1 truncate rounded-full px-1.5 py-0.5 text-[10px] font-medium"
+                                    :class="overrideBadgeClass(cell.override.type)"
+                                    :title="`${overrideLabel(cell.override.type)}: ${cell.override.label}`"
+                                >
+                                    {{ cell.override.label }}
+                                </span>
+                            </template>
+
                             <template v-if="cell.info">
                                 <span
                                     class="text-[11px] leading-tight font-medium text-accent tabular-nums sm:text-xs"
@@ -195,6 +303,10 @@ onMounted(load);
                         <span class="size-1.5 rounded-full bg-info" aria-hidden="true"></span>
                         Self-corrected
                     </span>
+                    <span class="flex items-center gap-2">
+                        <span class="size-1.5 rounded-full bg-plum" aria-hidden="true"></span>
+                        Holiday / non-duty override
+                    </span>
                     <span class="sm:ml-auto">Open sessions are not counted in rendered totals.</span>
                 </div>
             </section>
@@ -215,7 +327,7 @@ onMounted(load);
                     Select a day on the calendar to see its sessions.
                 </div>
 
-                <div v-else-if="!selectedInfo" class="px-5 py-8 sm:px-6">
+                <div v-else-if="!selectedInfo" class="px-5 py-6 sm:px-6">
                     <p class="text-sm font-medium text-fg">No duty sessions on this day.</p>
                     <p class="mt-1.5 text-xs leading-relaxed text-sub">
                         Time in on a day to begin recording it here.
@@ -257,6 +369,81 @@ onMounted(load);
                             </div>
                         </li>
                     </ul>
+                </div>
+
+                <!-- Holiday / non-working day override -->
+                <div v-if="selectedDate" class="border-t border-line px-5 py-5 sm:px-6">
+                    <div class="flex items-center justify-between gap-2">
+                        <p class="eyebrow flex items-center gap-2">
+                            <CalendarOff class="size-3.5" :stroke-width="1.75" aria-hidden="true" />
+                            Holiday / non-duty override
+                        </p>
+                        <span v-if="selectedOverride" class="badge" :class="overrideBadgeClass(selectedOverride.type)">
+                            {{ overrideLabel(selectedOverride.type) }}
+                        </span>
+                    </div>
+                    <p class="mt-1.5 text-xs leading-relaxed text-sub">
+                        Mark holidays, typhoon suspensions, or approved leave days so your completion projection skips them.
+                    </p>
+
+                    <form class="mt-4 space-y-3" novalidate @submit.prevent="saveOverride">
+                        <div>
+                            <label for="override-type" class="label">Type</label>
+                            <UiSelect
+                                id="override-type"
+                                v-model="overrideForm.type"
+                                :options="OVERRIDE_TYPES"
+                                size="sm"
+                                :disabled="ojt.isViewingArchived"
+                            />
+                        </div>
+                        <div>
+                            <label for="override-label" class="label">Label</label>
+                            <input
+                                id="override-label"
+                                v-model.trim="overrideForm.label"
+                                type="text"
+                                maxlength="120"
+                                class="input"
+                                :class="{ 'input-error': overrideErrors.label }"
+                                :disabled="ojt.isViewingArchived"
+                                placeholder="e.g. Christmas Day"
+                            />
+                            <p v-if="overrideErrors.label" class="field-error">{{ overrideErrors.label }}</p>
+                        </div>
+                        <div>
+                            <label for="override-notes" class="label">Notes <span class="font-normal text-mute">optional</span></label>
+                            <input
+                                id="override-notes"
+                                v-model.trim="overrideForm.notes"
+                                type="text"
+                                maxlength="500"
+                                class="input"
+                                :disabled="ojt.isViewingArchived"
+                                placeholder="e.g. Office closed"
+                            />
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2 pt-1">
+                            <button
+                                type="submit"
+                                class="btn btn-primary btn-sm flex-1"
+                                :disabled="savingOverride || deletingOverride || ojt.isViewingArchived"
+                            >
+                                <Spinner v-if="savingOverride" />
+                                {{ selectedOverride ? 'Update override' : 'Mark non-duty day' }}
+                            </button>
+                            <button
+                                v-if="selectedOverride"
+                                type="button"
+                                class="btn btn-secondary btn-sm text-danger hover:border-danger/40"
+                                :disabled="deletingOverride || savingOverride || ojt.isViewingArchived"
+                                aria-label="Remove override"
+                                @click="removeOverride"
+                            >
+                                <Trash2 class="size-3.5" aria-hidden="true" />
+                            </button>
+                        </div>
+                    </form>
                 </div>
             </section>
         </div>

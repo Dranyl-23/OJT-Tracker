@@ -716,8 +716,7 @@ onBeforeUnmount(() => {
     <div ref="root" class="relative overflow-x-clip bg-bg text-fg">
         <!-- Top reading progress hairline -->
         <div
-            class="scroll-progress pointer-events-none fixed inset-x-0 top-0 z-[60] h-[2px] origin-left bg-accent"
-            style="transform: scaleX(0)"
+            class="scroll-progress scroll-progress-initial pointer-events-none fixed inset-x-0 top-0 z-[60] h-[2px] origin-left bg-accent"
             aria-hidden="true"
         ></div>
 
@@ -788,26 +787,16 @@ onBeforeUnmount(() => {
                 <!-- background atmosphere -->
                 <div class="pointer-events-none absolute inset-0 -z-10 overflow-hidden" aria-hidden="true">
                     <div
-                        class="hero-grid absolute inset-0 opacity-60"
-                        style="
-                            background-image: linear-gradient(var(--line) 1px, transparent 1px),
-                                linear-gradient(90deg, var(--line) 1px, transparent 1px);
-                            background-size: 64px 64px;
-                            mask-image: radial-gradient(ellipse 70% 55% at 50% 30%, #000 20%, transparent 75%);
-                            -webkit-mask-image: radial-gradient(ellipse 70% 55% at 50% 30%, #000 20%, transparent 75%);
-                        "
+                        class="hero-grid hero-grid-bg absolute inset-0 opacity-60"
                     ></div>
                     <div
-                        class="glow absolute -top-24 left-[8%] size-[34rem] rounded-full blur-3xl"
-                        style="background: radial-gradient(circle, var(--glow-warm), transparent 65%)"
+                        class="glow glow-warm absolute -top-24 left-[8%] size-[34rem] rounded-full blur-3xl"
                     ></div>
                     <div
-                        class="glow absolute top-32 -right-24 size-[32rem] rounded-full blur-3xl"
-                        style="background: radial-gradient(circle, var(--glow-cool), transparent 65%)"
+                        class="glow glow-cool absolute top-32 -right-24 size-[32rem] rounded-full blur-3xl"
                     ></div>
                     <div
-                        class="glow absolute top-[38rem] left-1/3 size-[26rem] rounded-full blur-3xl"
-                        style="background: radial-gradient(circle, var(--glow-green), transparent 65%)"
+                        class="glow glow-green absolute top-[38rem] left-1/3 size-[26rem] rounded-full blur-3xl"
                     ></div>
                 </div>
 
@@ -1052,8 +1041,7 @@ onBeforeUnmount(() => {
                     <!-- Time in / out -->
                     <article data-batch class="spot-card group card relative overflow-hidden p-6 sm:p-8 lg:col-span-7">
                         <span
-                            class="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100"
-                            style="background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 50%), var(--glow-warm), transparent 60%)"
+                            class="spot-glow-warm pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100"
                         ></span>
                         <div class="relative">
                             <span class="badge badge-indigo"><Timer class="size-3.5" :stroke-width="2" /> Attendance</span>
@@ -1090,8 +1078,7 @@ onBeforeUnmount(() => {
                     <!-- Calendar -->
                     <article data-batch class="spot-card group card relative overflow-hidden p-6 sm:p-8 lg:col-span-5">
                         <span
-                            class="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100"
-                            style="background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 50%), var(--glow-cool), transparent 60%)"
+                            class="spot-glow-cool pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100"
                         ></span>
                         <div class="relative">
                             <span class="badge badge-sky"><CalendarDays class="size-3.5" :stroke-width="2" /> Calendar</span>
@@ -1125,8 +1112,7 @@ onBeforeUnmount(() => {
                     <!-- Breaks -->
                     <article data-batch class="spot-card group card relative overflow-hidden p-6 sm:p-7 lg:col-span-4">
                         <span
-                            class="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100"
-                            style="background: radial-gradient(360px circle at var(--mx, 50%) var(--my, 50%), var(--glow-green), transparent 60%)"
+                            class="spot-glow-green-sm pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100"
                         ></span>
                         <div class="relative">
                             <span class="badge badge-amber"><Coffee class="size-3.5" :stroke-width="2" /> Breaks</span>
@@ -1150,8 +1136,7 @@ onBeforeUnmount(() => {
                     <!-- Activities -->
                     <article data-batch class="spot-card group card relative overflow-hidden p-6 sm:p-7 lg:col-span-4">
                         <span
-                            class="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100"
-                            style="background: radial-gradient(360px circle at var(--mx, 50%) var(--my, 50%), var(--glow-warm), transparent 60%)"
+                            class="spot-glow-warm-sm pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100"
                         ></span>
                         <div class="relative">
                             <span class="badge badge-violet"><ClipboardList class="size-3.5" :stroke-width="2" /> Activities</span>
@@ -1177,8 +1162,7 @@ onBeforeUnmount(() => {
                     <!-- Reports -->
                     <article data-batch class="spot-card group card relative overflow-hidden p-6 sm:p-7 lg:col-span-4">
                         <span
-                            class="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100"
-                            style="background: radial-gradient(360px circle at var(--mx, 50%) var(--my, 50%), var(--glow-cool), transparent 60%)"
+                            class="spot-glow-cool-sm pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100"
                         ></span>
                         <div class="relative">
                             <span class="badge badge-emerald"><FileDown class="size-3.5" :stroke-width="2" /> Reports</span>
@@ -1206,8 +1190,7 @@ onBeforeUnmount(() => {
                     <!-- Audit -->
                     <article data-batch class="spot-card group card relative overflow-hidden p-6 sm:p-8 lg:col-span-6">
                         <span
-                            class="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100"
-                            style="background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 50%), var(--glow-green), transparent 60%)"
+                            class="spot-glow-green pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100"
                         ></span>
                         <div class="relative">
                             <span class="badge badge-slate"><ScrollText class="size-3.5" :stroke-width="2" /> Audit trail</span>
@@ -1236,8 +1219,7 @@ onBeforeUnmount(() => {
                     <!-- Versioned settings -->
                     <article data-batch class="spot-card group card relative overflow-hidden p-6 sm:p-8 lg:col-span-6">
                         <span
-                            class="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100"
-                            style="background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 50%), var(--glow-warm), transparent 60%)"
+                            class="spot-glow-warm pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100"
                         ></span>
                         <div class="relative">
                             <span class="badge badge-indigo"><GitBranch class="size-3.5" :stroke-width="2" /> Versioned settings</span>
@@ -1323,8 +1305,7 @@ onBeforeUnmount(() => {
             <section id="privacy" class="mx-auto max-w-[1440px] scroll-mt-24 px-5 py-20 sm:px-8 sm:py-28">
                 <div class="privacy-shell relative overflow-hidden rounded-[32px] bg-btn px-6 py-14 text-btn-fg sm:px-12 sm:py-20">
                     <div
-                        class="privacy-glow pointer-events-none absolute -top-32 -right-24 size-[28rem] rounded-full blur-3xl"
-                        style="background: radial-gradient(circle, var(--glow-warm), transparent 65%)"
+                        class="privacy-glow glow-warm pointer-events-none absolute -top-32 -right-24 size-[28rem] rounded-full blur-3xl"
                         aria-hidden="true"
                     ></div>
                     <div class="relative grid gap-12 lg:grid-cols-2 lg:items-center">
@@ -1357,8 +1338,7 @@ onBeforeUnmount(() => {
             <section class="cta-block relative isolate px-5 pt-6 pb-24 sm:px-8 sm:pb-32">
                 <div class="pointer-events-none absolute inset-0 -z-10 overflow-hidden" aria-hidden="true">
                     <div
-                        class="cta-glow absolute bottom-0 left-1/2 size-[40rem] -translate-x-1/2 rounded-full blur-3xl"
-                        style="background: radial-gradient(circle, var(--glow-warm), transparent 65%)"
+                        class="cta-glow glow-warm absolute bottom-0 left-1/2 size-[40rem] -translate-x-1/2 rounded-full blur-3xl"
                     ></div>
                 </div>
                 <div class="mx-auto max-w-[900px] text-center">

@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
 import {
+    BellRing,
     Camera,
     Check,
     CircleCheck,
@@ -20,9 +21,16 @@ import ErrorState from '@/components/ErrorState.vue';
 import LoadingState from '@/components/LoadingState.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import Spinner from '@/components/Spinner.vue';
+import UiSelect from '@/components/UiSelect.vue';
 import UserAvatar from '@/components/UserAvatar.vue';
 import { authApi } from '@/services/endpoints';
 import { errorMessage, fieldErrors } from '@/services/api';
+import {
+    enableBrowserNotifications,
+    isBrowserNotificationSupported,
+    isBrowserReminderEnabled,
+    setBrowserReminderEnabled,
+} from '@/services/reminders';
 import { useAuthStore } from '@/stores/auth';
 import { useOjtStore } from '@/stores/ojt';
 import { useUiStore } from '@/stores/ui';
@@ -196,6 +204,24 @@ const studentForm = reactive({
 const studentErrors = ref({});
 const savingStudent = ref(false);
 
+const reminderForm = reactive({
+    open_session_reminder_enabled: true,
+    open_session_reminder_minutes: 30,
+});
+const savingReminders = ref(false);
+const browserAlertsOn = ref(isBrowserReminderEnabled());
+const browserNotifySupported = isBrowserNotificationSupported();
+const browserNotifyPermission = ref(
+    typeof Notification !== 'undefined' ? Notification.permission : 'unsupported',
+);
+
+const REMINDER_DELAY_OPTIONS = [
+    { value: 15, label: '15 minutes after shift end' },
+    { value: 30, label: '30 minutes after shift end' },
+    { value: 60, label: '1 hour after shift end' },
+    { value: 120, label: '2 hours after shift end' },
+];
+
 const STUDENT_FIELDS = [
     { key: 'student_no', label: 'Student number', placeholder: 'e.g. 2021-00123', autocomplete: 'off' },
     { key: 'school', label: 'School / University', placeholder: 'e.g. Polytechnic University of the Philippines', autocomplete: 'organization' },
@@ -215,9 +241,47 @@ const completedFields = computed(() => {
 function fillForms() {
     accountForm.name = auth.user?.name || '';
     accountForm.email = auth.user?.email || '';
+    reminderForm.open_session_reminder_enabled = auth.user?.open_session_reminder_enabled ?? true;
+    reminderForm.open_session_reminder_minutes = auth.user?.open_session_reminder_minutes ?? 30;
     const source = auth.user?.student_profile || {};
     for (const field of STUDENT_FIELDS) {
         studentForm[field.key] = source[field.key] || '';
+    }
+}
+
+async function saveReminders() {
+    if (savingReminders.value) return;
+    savingReminders.value = true;
+    try {
+        const response = await authApi.updateReminders({
+            open_session_reminder_enabled: Boolean(reminderForm.open_session_reminder_enabled),
+            open_session_reminder_minutes: Number(reminderForm.open_session_reminder_minutes || 30),
+        });
+        auth.setUser(response.data.data);
+        ui.success('Open-session reminder preferences saved.');
+    } catch (requestError) {
+        ui.error(errorMessage(requestError, 'Unable to update reminder preferences.'));
+    } finally {
+        savingReminders.value = false;
+    }
+}
+
+async function toggleBrowserAlerts() {
+    if (browserAlertsOn.value) {
+        setBrowserReminderEnabled(false);
+        browserAlertsOn.value = false;
+        ui.info('Browser notifications paused.');
+        return;
+    }
+    const result = await enableBrowserNotifications();
+    browserNotifyPermission.value = typeof Notification !== 'undefined' ? Notification.permission : result;
+    if (result === 'granted') {
+        browserAlertsOn.value = true;
+        ui.success('Browser reminders enabled on this device.');
+    } else if (result === 'denied') {
+        ui.error('Browser notifications are blocked for this site. Allow them in your browser site settings.');
+    } else {
+        ui.info('Browser notifications are not available in this browser.');
     }
 }
 
@@ -664,6 +728,97 @@ onMounted(load);
                             <Save v-else class="size-4" :stroke-width="1.75" aria-hidden="true" />
                             Save student profile
                         </button>
+                    </div>
+                </form>
+            </section>
+
+            <!-- Duty session reminders -->
+            <section class="card card-pad xl:col-span-2">
+                <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                    <div class="flex items-start gap-3">
+                        <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-warning-soft text-warning">
+                            <BellRing class="size-4" :stroke-width="1.75" aria-hidden="true" />
+                        </span>
+                        <div>
+                            <h2 class="card-title">Open-session Time Out reminders</h2>
+                            <p class="mt-1 text-xs leading-relaxed text-sub">
+                                Get notified if an open duty session is still running past your scheduled shift end in Settings.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <form class="mt-6 grid gap-5 lg:grid-cols-2" novalidate @submit.prevent="saveReminders">
+                    <div class="space-y-4 rounded-[18px] border border-line bg-surface/35 p-4 sm:p-5">
+                        <label class="flex cursor-pointer items-start gap-3">
+                            <input
+                                v-model="reminderForm.open_session_reminder_enabled"
+                                type="checkbox"
+                                class="mt-0.5 size-4 rounded border-line"
+                            />
+                            <span>
+                                <span class="block text-sm font-medium text-fg">Email reminders</span>
+                                <span class="mt-0.5 block text-xs leading-relaxed text-sub">
+                                    Send one email per open session after the delay below if you forget to Time Out.
+                                </span>
+                            </span>
+                        </label>
+
+                        <div>
+                            <label for="reminder-delay" class="label">Delay after scheduled shift end</label>
+                            <UiSelect
+                                id="reminder-delay"
+                                v-model="reminderForm.open_session_reminder_minutes"
+                                :options="REMINDER_DELAY_OPTIONS"
+                                :disabled="!reminderForm.open_session_reminder_enabled"
+                            />
+                        </div>
+
+                        <div class="flex justify-end pt-1">
+                            <button type="submit" class="btn btn-primary btn-sm" :disabled="savingReminders">
+                                <Spinner v-if="savingReminders" />
+                                <Save v-else class="size-3.5" aria-hidden="true" />
+                                Save email preference
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-col justify-between gap-4 rounded-[18px] border border-line bg-card p-4 sm:p-5">
+                        <div>
+                            <div class="flex items-center justify-between gap-2">
+                                <p class="text-sm font-medium text-fg">Browser alerts on this device</p>
+                                <span
+                                    class="badge"
+                                    :class="
+                                        browserAlertsOn && browserNotifyPermission === 'granted'
+                                            ? 'badge-emerald'
+                                            : 'badge-slate'
+                                    "
+                                >
+                                    {{ browserAlertsOn && browserNotifyPermission === 'granted' ? 'Enabled' : 'Off' }}
+                                </span>
+                            </div>
+                            <p class="mt-1.5 text-xs leading-relaxed text-sub">
+                                When OJT Tracker is open in your browser, trigger a desktop alert as soon as your active session passes your scheduled shift end.
+                            </p>
+                        </div>
+                        <div class="flex items-center justify-between gap-3 border-t border-line pt-4">
+                            <span class="text-xs text-sub">
+                                {{
+                                    ojt.policy?.shift_end
+                                        ? `Current shift ends at ${ojt.policy.shift_end}`
+                                        : 'Set shift start/end in Settings to activate'
+                                }}
+                            </span>
+                            <button
+                                v-if="browserNotifySupported"
+                                type="button"
+                                class="btn btn-secondary btn-sm shrink-0"
+                                @click="toggleBrowserAlerts"
+                            >
+                                {{ browserAlertsOn && browserNotifyPermission === 'granted' ? 'Disable alerts' : 'Enable browser alerts' }}
+                            </button>
+                        </div>
                     </div>
                 </form>
             </section>

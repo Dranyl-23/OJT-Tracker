@@ -2,6 +2,8 @@
 
 namespace App\Http\Resources;
 
+use App\Services\DutyHoursCalculatorService;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -12,12 +14,36 @@ class AttendanceResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
+        $shiftEndAt = null;
+        if ($this->status === 'open' && $this->relationLoaded('policy') && $this->policy?->shift_end && $this->attendance_date) {
+            $calculator = app(DutyHoursCalculatorService::class);
+            $timezone = $calculator->timezone($this->policy);
+            $localEnd = CarbonImmutable::createFromFormat(
+                'Y-m-d H:i:s',
+                $this->attendance_date->format('Y-m-d').' '.$calculator->normalizeTime($this->policy->shift_end),
+                $timezone,
+            );
+            if ($localEnd !== false) {
+                if ($this->policy->shift_start) {
+                    $startNorm = $calculator->normalizeTime($this->policy->shift_start);
+                    $endNorm = $calculator->normalizeTime($this->policy->shift_end);
+                    if ($endNorm <= $startNorm) {
+                        $localEnd = $localEnd->addDay();
+                    }
+                }
+                $shiftEndAt = $localEnd->utc()->toIso8601ZuluString();
+            }
+        }
+
         return [
             'id' => $this->id,
+            'ojt_term_id' => $this->ojt_term_id,
             'attendance_date' => $this->attendance_date?->format('Y-m-d'),
             'status' => $this->status,
             'time_in_at' => $this->time_in_at?->toIso8601ZuluString(),
             'time_out_at' => $this->time_out_at?->toIso8601ZuluString(),
+            'shift_end_at' => $shiftEndAt,
+            'reminder_sent_at' => $this->reminder_sent_at?->toIso8601ZuluString(),
             'gross_minutes' => $this->gross_minutes,
             'break_minutes' => (int) $this->break_minutes,
             'net_minutes' => $this->net_minutes,

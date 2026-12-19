@@ -97,6 +97,8 @@ Health check: `curl http://localhost:8000/api/health` → `{"status":"ok","datab
 | `AUTH_REQUIRE_EMAIL_VERIFICATION` | `false` by default (instant signup before mail is configured). Set `true` once `MAIL_MAILER=smtp` is live so new public sign-ups must verify their inbox before accessing `/api/dashboard` and domain routes. |
 | `AVATAR_DISK` | Private avatar disk (`local` default → `storage/app/private/avatars`; or `s3` for S3/Cloudflare R2 on ephemeral PaaS hosts when S3 driver + credentials are configured). |
 | `CACHE_STORE`, `QUEUE_CONNECTION`, `LOG_CHANNEL`, `LOG_LEVEL`, `MAIL_*` | Framework runtime and outbound email (`log` + `QUEUE_CONNECTION=sync` for local two-terminal dev; Docker Compose defaults `QUEUE_CONNECTION=database` with a dedicated `queue` worker and supports `MAIL_MAILER=smtp` with blank `MAIL_SCHEME`). |
+| `TURNSTILE_ENABLED`, `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`, `TURNSTILE_ALLOWED_HOSTNAMES` | Optional Cloudflare Turnstile bot protection on `/api/register`, `/api/forgot-password`, and `/api/reset-password` (server verifies `action` + allowed hostnames). |
+| `SENTRY_DSN`, `ERROR_ALERT_EMAIL`, `ERROR_ALERT_WEBHOOK_URL`, `CLIENT_ERROR_REPORTING_ENABLED` | Real-time PHP/Vue error forwarding (supports Sentry.io / GlitchTip DSN envelopes, webhook JSON, and alert email with 15-min deduplication). |
 | `BACKUP_DIR`, `BACKUP_RETENTION_DAYS`, `BACKUP_RCLONE_REMOTE` | Compose backup settings used by `scripts/backup.sh` (`./backups`, `14` days retention, and optional `rclone` off-site remote). |
 | `BOOST_ENABLED=false` | Optional extra guard in production (Boost is also absent after `composer install --no-dev`). |
 
@@ -114,8 +116,8 @@ Vite inlines `VITE_*` variables at build time. Changing them requires a dev-serv
 
 Files:
 
-- `docker-compose.yml` — `mysql`, `backend`, `queue`, and `frontend` services, named `mysql_data` and `backend_storage` volumes (`backend_storage` persists `storage/app/private` profile photos), `json-file` log rotation (`10m × 3` per container), private `ojt` network; only the frontend port is published.
-- `backend/Dockerfile` + `backend/docker/*` — multi-stage Composer build (no dev packages), `php:8.4-fpm-alpine` + internal `nginx` (`ojt-start-web` on `:8000`), OPcache (`64M`, `validate_timestamps=0`), GD + EXIF extensions for server-side avatar resizing/re-encoding (`max 768×768` + metadata stripping), `pdo_mysql`, `pcntl`, `posix`, PHP upload limits (`upload_max_filesize=6M`, `post_max_size=8M`), runs unprivileged as `www-data`. `queue` shares the exact same image (`ENTRYPOINT_ROLE=queue`) to send queued verification/reset emails via `php artisan queue:work`.
+- `docker-compose.yml` — `mysql`, `backend`, `queue`, `scheduler`, and `frontend` services, named `mysql_data` and `backend_storage` volumes (`backend_storage` persists `storage/app/private` profile photos), `json-file` log rotation (`10m × 3` per container), private `ojt` network; only the frontend port is published.
+- `backend/Dockerfile` + `backend/docker/*` — multi-stage Composer build (no dev packages), `php:8.4-fpm-alpine` + internal `nginx` (`ojt-start-web` on `:8000`), OPcache (`64M`, `validate_timestamps=0`), GD + EXIF extensions for server-side avatar resizing/re-encoding (`max 768×768` + metadata stripping), `pdo_mysql`, `pcntl`, `posix`, PHP upload limits (`upload_max_filesize=6M`, `post_max_size=8M`), runs unprivileged as `www-data`. `queue` runs `php artisan queue:work` and `scheduler` runs `php artisan schedule:work` (`ojt:send-open-session-reminders` every 5 minutes).
 - `frontend/Dockerfile` + `frontend/nginx.conf` — `node:22-alpine` build (`npm ci`, `npm run build`), then `nginx:1.27-alpine` serving `dist` and proxying `/api/` (`client_max_body_size 6m`) to `backend:8000` with security headers.
 
 ### 4.1 First run
@@ -296,7 +298,8 @@ Still back up `.env` (especially `APP_KEY` and DB passwords) separately in a pas
 
 ## 7. Monitoring and health
 
-- `GET /api/health` checks the database (`ok` 200 / `unavailable` 503). The Compose backend healthcheck uses it; wire it to your uptime monitor.
+- `GET /api/health` checks MySQL connectivity and private avatar storage (`200 ok` / `503 error`). Wire Cloudflare Health Checks or UptimeRobot to `https://dutytracker.chainbudget.cc/api/health`.
+- Error monitoring: set `SENTRY_DSN` (Sentry Free / GlitchTip), `ERROR_ALERT_EMAIL`, and/or `ERROR_ALERT_WEBHOOK_URL` in `.env` for deduplicated PHP/Vue error alerts (no heavy monitoring container needed on the 836 MiB VM).
 - Laravel also registers `/up` (framework health route) on the backend, useful for php-fpm probes; it is not proxied by the bundled nginx.
 - Compose logs: `LOG_CHANNEL=stderr`; non-Docker production logs go to `backend/storage/logs/laravel.log` unless `LOG_CHANNEL` is changed. Watch for 5xx responses, 419/429 spikes (expired CSRF / rate limits) and disk usage for the logs.
 - CI: `.github/workflows/tests.yml` runs the backend suite on PHP 8.3/8.4/8.5 and the frontend production build on Node 22.

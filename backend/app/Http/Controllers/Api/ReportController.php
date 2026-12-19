@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\AttendanceReportService;
 use App\Services\AuditLogService;
+use App\Services\OjtTermService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -17,14 +18,18 @@ class ReportController extends Controller
     public function __construct(
         private readonly AttendanceReportService $reports,
         private readonly AuditLogService $audit,
+        private readonly OjtTermService $terms,
     ) {}
 
     public function summary(Request $request): JsonResponse
     {
         [$from, $to] = $this->validatedRange($request);
+        /** @var User $user */
+        $user = $request->user();
+        $term = $this->terms->resolveForRead($user, $request);
 
         return response()->json([
-            'data' => $this->reports->summary($request->user(), $from, $to),
+            'data' => $this->reports->summary($user, $from, $to, $term),
         ]);
     }
 
@@ -35,10 +40,12 @@ class ReportController extends Controller
 
         /** @var User $user */
         $user = $request->user();
-        $report = $this->reports->summary($user, $from, $to);
+        $term = $this->terms->resolveForRead($user, $request);
+        $report = $this->reports->summary($user, $from, $to, $term);
         $format = $request->string('format')->toString();
 
         $this->audit->log($user, 'reports.exported', null, null, [
+            'term_id' => $term?->id,
             'format' => $format,
             'from' => $from,
             'to' => $to,

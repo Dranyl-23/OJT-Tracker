@@ -18,11 +18,16 @@ use Illuminate\Validation\ValidationException;
  */
 class AttendanceCorrectionService
 {
+    private readonly OjtTermService $terms;
+
     public function __construct(
         private readonly DutyHoursCalculatorService $calculator,
         private readonly AttendanceService $attendance,
         private readonly AuditLogService $audit,
-    ) {}
+        ?OjtTermService $terms = null,
+    ) {
+        $this->terms = $terms ?? new OjtTermService;
+    }
 
     /**
      * @param  array<string, mixed>  $data  validated: time_in_at, time_out_at, reason, breaks?, review_notes?
@@ -36,6 +41,10 @@ class AttendanceCorrectionService
                 ->where('user_id', $user->id)
                 ->lockForUpdate()
                 ->findOrFail($record->id);
+
+            if ($record->ojt_term_id) {
+                $this->terms->ensureWritable($record->term);
+            }
 
             if ($record->status !== AttendanceRecord::STATUS_COMPLETED) {
                 throw new ConflictException(
@@ -106,8 +115,17 @@ class AttendanceCorrectionService
                 throw new ConflictException('correction_not_applicable', 'This correction does not belong to you.');
             }
 
+            if ($record->ojt_term_id) {
+                $this->terms->ensureWritable($record->term);
+            }
+
             if ($correction->status !== AttendanceCorrection::STATUS_PENDING) {
                 throw new ConflictException('correction_already_reviewed', 'This correction has already been reviewed.');
+            }
+
+            $record = $correction->attendanceRecord;
+            if ($record && $record->ojt_term_id) {
+                $this->terms->ensureWritable($record->term);
             }
 
             if ($record->status !== AttendanceRecord::STATUS_COMPLETED) {
@@ -205,6 +223,11 @@ class AttendanceCorrectionService
 
             if ($correction->status !== AttendanceCorrection::STATUS_PENDING) {
                 throw new ConflictException('correction_already_reviewed', 'This correction has already been reviewed.');
+            }
+
+            $record = $correction->attendanceRecord;
+            if ($record && $record->ojt_term_id) {
+                $this->terms->ensureWritable($record->term);
             }
 
             $correction->update([

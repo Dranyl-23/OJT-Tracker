@@ -53,6 +53,15 @@ x-backend-env: &backend-env
   MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-no-reply@example.com}
   FILESYSTEM_DISK: local
   AVATAR_DISK: ${AVATAR_DISK:-local}
+  # Bot protection & error monitoring (all optional; leave blank until keys are created).
+  TURNSTILE_ENABLED: ${TURNSTILE_ENABLED:-false}
+  TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
+  TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
+  TURNSTILE_ALLOWED_HOSTNAMES: ${TURNSTILE_ALLOWED_HOSTNAMES:-}
+  SENTRY_DSN: ${SENTRY_DSN:-}
+  ERROR_ALERT_EMAIL: ${ERROR_ALERT_EMAIL:-}
+  ERROR_ALERT_WEBHOOK_URL: ${ERROR_ALERT_WEBHOOK_URL:-}
+  CLIENT_ERROR_REPORTING_ENABLED: ${CLIENT_ERROR_REPORTING_ENABLED:-true}
   # The backend port is not published; only the nginx frontend can reach it.
   TRUSTED_PROXIES: ${TRUSTED_PROXIES:-*}
 
@@ -125,6 +134,31 @@ services:
       interval: 15s
       timeout: 5s
       retries: 4
+      start_period: 15s
+    volumes:
+      - backend_storage:/var/www/html/storage/app/private
+    networks:
+      - ojt
+
+  scheduler:
+    image: ojt-duty-hours-tracker-backend
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    logging: *default-logging
+    command: ["php", "artisan", "schedule:work"]
+    environment:
+      <<: *backend-env
+      ENTRYPOINT_ROLE: queue
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "pgrep -f 'artisan schedule:work' >/dev/null"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
       start_period: 15s
     volumes:
       - backend_storage:/var/www/html/storage/app/private

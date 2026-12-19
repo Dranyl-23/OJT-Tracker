@@ -14,18 +14,15 @@ const ui = useUiStore();
             class="relative hidden w-[46%] max-w-[660px] shrink-0 flex-col justify-between overflow-hidden border-r border-line bg-surface/45 px-12 py-11 lg:flex xl:px-16 xl:py-14"
         >
             <div
-                class="pointer-events-none absolute -top-32 -right-24 size-[30rem] rounded-full blur-3xl"
-                style="background: radial-gradient(circle, var(--glow-warm), transparent 65%)"
+                class="glow-warm pointer-events-none absolute -top-32 -right-24 size-[30rem] rounded-full blur-3xl"
                 aria-hidden="true"
             ></div>
             <div
-                class="pointer-events-none absolute -bottom-40 -left-28 size-[28rem] rounded-full blur-3xl"
-                style="background: radial-gradient(circle, var(--glow-cool), transparent 65%)"
+                class="glow-cool pointer-events-none absolute -bottom-40 -left-28 size-[28rem] rounded-full blur-3xl"
                 aria-hidden="true"
             ></div>
             <div
-                class="pointer-events-none absolute top-1/3 -right-12 size-64 rounded-full blur-3xl"
-                style="background: radial-gradient(circle, var(--glow-green), transparent 65%)"
+                class="glow-green pointer-events-none absolute top-1/3 -right-12 size-64 rounded-full blur-3xl"
                 aria-hidden="true"
             ></div>
 

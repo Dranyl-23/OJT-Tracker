@@ -1,11 +1,13 @@
 <script setup>
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router';
 import {
+    Archive,
     CalendarDays,
     Clock,
     FileText,
     History,
+    Layers,
     LayoutDashboard,
     LogOut,
     Menu,
@@ -23,10 +25,12 @@ import NavMenu from '@/components/NavMenu.vue';
 import AvatarPreviewModal from '@/components/AvatarPreviewModal.vue';
 import BrandMark from '@/components/BrandMark.vue';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
+import UiSelect from '@/components/UiSelect.vue';
 import UserAvatar from '@/components/UserAvatar.vue';
 import { useAuthStore } from '@/stores/auth';
 import { useOjtStore } from '@/stores/ojt';
 import { useUiStore } from '@/stores/ui';
+import { minutesToShort } from '@/utils/format';
 
 const route = useRoute();
 const router = useRouter();
@@ -133,6 +137,31 @@ function toggleDesktopSidebar() {
     ui.toggleSidebar();
 }
 
+const termOptions = computed(() =>
+    ojt.terms.map((term) => ({
+        value: term.id,
+        label: term.code ? `${term.name} (${term.code})` : term.name,
+        hint: `${term.is_archived ? 'Archived · read-only' : term.is_active ? 'Active term' : 'Open term'}${
+            typeof term.rendered_minutes === 'number' ? ` · ${minutesToShort(term.rendered_minutes)}` : ''
+        }`,
+    })),
+);
+
+async function switchTerm(termId) {
+    if (!termId || Number(termId) === Number(ojt.selectedTermId)) return;
+    await ojt.selectTerm(Number(termId));
+}
+
+watch(
+    () => auth.isAuthenticated,
+    (loggedIn) => {
+        if (loggedIn) {
+            ojt.fetchTerms();
+            ojt.fetchPolicy();
+        }
+    },
+);
+
 watch(
     () => route.fullPath,
     () => {
@@ -150,7 +179,10 @@ watch(
 
 onMounted(() => {
     if (!auth.initialized) auth.fetchUser();
-    if (auth.isAuthenticated) ojt.fetchPolicy();
+    if (auth.isAuthenticated) {
+        ojt.fetchTerms();
+        ojt.fetchPolicy();
+    }
     window.addEventListener('ojt:unauthenticated', handleUnauthenticated);
     window.addEventListener('ojt:unverified', handleUnverified);
 });
@@ -166,12 +198,10 @@ onBeforeUnmount(() => {
         <!-- Quiet ambient color behind the page -->
         <div class="pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
             <div
-                class="absolute -top-48 right-[-8%] size-[560px] rounded-full opacity-70 blur-3xl"
-                style="background: radial-gradient(circle, var(--glow-warm), transparent 65%)"
+                class="glow-warm absolute -top-48 right-[-8%] size-[560px] rounded-full opacity-70 blur-3xl"
             ></div>
             <div
-                class="absolute bottom-[-22%] left-[22%] size-[520px] rounded-full opacity-60 blur-3xl"
-                style="background: radial-gradient(circle, var(--glow-cool), transparent 65%)"
+                class="glow-cool absolute bottom-[-22%] left-[22%] size-[520px] rounded-full opacity-60 blur-3xl"
             ></div>
         </div>
 
@@ -226,6 +256,50 @@ onBeforeUnmount(() => {
                     />
                     <PanelLeftClose v-else class="size-[17px]" :stroke-width="1.75" aria-hidden="true" />
                 </button>
+            </div>
+
+            <div v-if="ojt.terms.length" class="border-b border-line/60" :class="ui.sidebarCollapsed ? 'px-3 py-2.5 flex justify-center' : 'px-4 py-3'">
+                <RouterLink
+                    v-if="ui.sidebarCollapsed"
+                    :to="{ name: 'settings' }"
+                    class="icon-btn relative"
+                    :aria-label="`Term: ${ojt.currentTerm?.name || 'OJT Term'} (${ojt.isViewingArchived ? 'Archived' : 'Active'})`"
+                    @pointerenter="
+                        showRailTooltip(
+                            `${ojt.currentTerm?.name || 'OJT Term'}${ojt.isViewingArchived ? ' · Archived' : ''}`,
+                            $event,
+                        )
+                    "
+                    @pointerleave="hideRailTooltip"
+                    @focus="
+                        showRailTooltip(
+                            `${ojt.currentTerm?.name || 'OJT Term'}${ojt.isViewingArchived ? ' · Archived' : ''}`,
+                            $event,
+                        )
+                    "
+                    @blur="hideRailTooltip"
+                >
+                    <Archive v-if="ojt.isViewingArchived" class="size-4 text-warning" aria-hidden="true" />
+                    <Layers v-else class="size-4" aria-hidden="true" />
+                </RouterLink>
+                <div v-else class="space-y-1.5">
+                    <div class="flex items-center justify-between gap-2 px-1">
+                        <span class="text-[10.5px] font-medium tracking-[0.12em] text-mute uppercase">OJT Term</span>
+                        <span
+                            v-if="ojt.isViewingArchived"
+                            class="rounded-full bg-warning-soft px-2 py-0.5 text-[10px] font-medium text-warning"
+                        >
+                            Archived
+                        </span>
+                    </div>
+                    <UiSelect
+                        :model-value="ojt.currentTerm?.id ?? ''"
+                        :options="termOptions"
+                        size="sm"
+                        placeholder="Select term"
+                        @update:model-value="switchTerm"
+                    />
+                </div>
             </div>
 
             <NavMenu
@@ -354,6 +428,24 @@ onBeforeUnmount(() => {
                                 <X class="size-5" :stroke-width="1.75" aria-hidden="true" />
                             </button>
                         </div>
+                        <div v-if="ojt.terms.length" class="border-y border-line/60 px-4 py-3">
+                            <div class="mb-1.5 flex items-center justify-between gap-2">
+                                <span class="text-[10.5px] font-medium tracking-[0.12em] text-mute uppercase">OJT Term</span>
+                                <span
+                                    v-if="ojt.isViewingArchived"
+                                    class="rounded-full bg-warning-soft px-2 py-0.5 text-[10px] font-medium text-warning"
+                                >
+                                    Archived
+                                </span>
+                            </div>
+                            <UiSelect
+                                :model-value="ojt.currentTerm?.id ?? ''"
+                                :options="termOptions"
+                                size="sm"
+                                placeholder="Select term"
+                                @update:model-value="switchTerm"
+                            />
+                        </div>
                         <NavMenu :groups="navGroups" />
                         <div class="border-t border-line p-4">
                             <div class="flex items-center gap-3 px-1">
@@ -426,7 +518,32 @@ onBeforeUnmount(() => {
             </header>
 
             <main class="mx-auto w-full max-w-[1680px] px-4 py-5 sm:px-6 lg:px-7 lg:py-6 2xl:px-8">
-                <RouterView />
+                <div
+                    v-if="ojt.isViewingArchived"
+                    class="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-[18px] border border-warning/30 bg-warning-soft/75 px-4 py-3 text-sm text-fg"
+                    role="status"
+                >
+                    <div class="flex items-center gap-2.5">
+                        <Archive class="size-4 shrink-0 text-warning" aria-hidden="true" />
+                        <span>
+                            Viewing archived term <strong class="font-medium">{{ ojt.currentTerm?.name }}</strong> — all duty records and settings are read-only.
+                        </span>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button
+                            v-if="ojt.activeTerm"
+                            type="button"
+                            class="btn btn-secondary btn-sm"
+                            @click="switchTerm(ojt.activeTerm.id)"
+                        >
+                            Switch to {{ ojt.activeTerm.name }}
+                        </button>
+                        <RouterLink :to="{ name: 'settings' }" class="btn btn-primary btn-sm">
+                            Manage terms
+                        </RouterLink>
+                    </div>
+                </div>
+                <RouterView :key="`${String(route.name || route.path)}:${ojt.selectedTermId ?? 'active'}`" />
             </main>
         </div>
 

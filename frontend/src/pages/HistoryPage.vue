@@ -263,6 +263,7 @@ function actionLabel(action) {
         'attendance.break_started': 'Break started',
         'attendance.break_ended': 'Break ended',
         'attendance.remarks_updated': 'Remarks updated',
+        'attendance.reminder_sent': 'Time Out reminder sent',
         'correction.requested': 'Correction requested',
         'correction.applied': 'Correction applied (self-approved)',
         'correction.rejected': 'Correction rejected',
@@ -500,9 +501,9 @@ onMounted(async () => {
                 <!-- Remarks -->
                 <section class="border-t border-line pt-5">
                     <label for="detail-remarks" class="label">Remarks</label>
-                    <textarea id="detail-remarks" v-model="remarksDraft" rows="2" maxlength="1000" class="input" placeholder="Optional notes about this duty session…"></textarea>
+                    <textarea id="detail-remarks" v-model="remarksDraft" rows="2" maxlength="1000" class="input" :disabled="ojt.isViewingArchived" placeholder="Optional notes about this duty session…"></textarea>
                     <div class="mt-2.5 flex justify-end">
-                        <button type="button" class="btn btn-secondary btn-sm" :disabled="savingRemarks || remarksDraft === (detail.remarks || '')" @click="saveRemarks">
+                        <button type="button" class="btn btn-secondary btn-sm" :disabled="savingRemarks || ojt.isViewingArchived || remarksDraft === (detail.remarks || '')" @click="saveRemarks">
                             <Spinner v-if="savingRemarks" />
                             Save remarks
                         </button>
@@ -519,7 +520,7 @@ onMounted(async () => {
                             </p>
                         </div>
                         <button
-                            v-if="detail.status === 'completed' && !showCorrectionForm"
+                            v-if="detail.status === 'completed' && !showCorrectionForm && !ojt.isViewingArchived"
                             type="button"
                             class="btn btn-secondary btn-sm"
                             @click="openCorrectionForm"
@@ -629,7 +630,7 @@ onMounted(async () => {
                                 Applied {{ formatDateTime(correction.applied_at, tz) }} <span class="text-mute">·</span> self-approved without a supervisor <span class="text-mute">·</span> record reset to unverified.
                             </p>
 
-                            <div v-if="correction.status === 'pending'" class="mt-3.5 rounded-[14px] border border-line bg-surface/50 p-3.5">
+                            <div v-if="correction.status === 'pending' && !ojt.isViewingArchived" class="mt-3.5 rounded-[14px] border border-line bg-surface/50 p-3.5">
                                 <p class="flex items-start gap-2.5 text-xs leading-relaxed text-sub">
                                     <ShieldCheck class="mt-0.5 size-3.5 shrink-0 text-accent" :stroke-width="1.75" aria-hidden="true" />
                                     <span>No supervisor account is assigned yet, so applying is <strong class="font-medium text-fg">self-approved</strong>. The record will be marked self-corrected and unverified.</span>

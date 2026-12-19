@@ -1,8 +1,9 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
-import { RouterLink } from 'vue-router';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { RouterLink, useRouter } from 'vue-router';
 import {
     ArrowRight,
+    BellRing,
     CalendarClock,
     Clock,
     Coffee,
@@ -18,6 +19,7 @@ import LoadingState from '@/components/LoadingState.vue';
 import ProgressRing from '@/components/ProgressRing.vue';
 import { attendanceApi, dashboardApi } from '@/services/endpoints';
 import { errorMessage } from '@/services/api';
+import { isSessionOverdue, maybeNotifyOverdueSession } from '@/services/reminders';
 import { useAuthStore } from '@/stores/auth';
 import { useOjtStore } from '@/stores/ojt';
 import { useUiStore } from '@/stores/ui';
@@ -30,6 +32,7 @@ import {
     minutesToHM,
 } from '@/utils/format';
 
+const router = useRouter();
 const auth = useAuthStore();
 const ojt = useOjtStore();
 const ui = useUiStore();
@@ -62,6 +65,15 @@ const elapsedSeconds = computed(() => {
 });
 
 const openBreak = computed(() => active.value?.breaks?.find((item) => item.is_open) || null);
+const sessionOverdue = computed(() => isSessionOverdue(active.value, now.value));
+
+watch([active, sessionOverdue], ([session, overdue]) => {
+    if (session && overdue && session.shift_end_at) {
+        maybeNotifyOverdueSession(session, formatTime(session.shift_end_at, tz.value), () => {
+            router.push({ name: 'attendance' });
+        });
+    }
+});
 
 const percentLabel = computed(() => {
     const value = progress.value?.progress_percent ?? 0;
@@ -166,8 +178,7 @@ onBeforeUnmount(() => {
             <!-- Primary status & action -->
             <section class="card relative overflow-hidden" aria-labelledby="duty-status-heading">
                 <div
-                    class="pointer-events-none absolute -top-28 -right-20 size-80 rounded-full opacity-80 blur-3xl"
-                    style="background: radial-gradient(circle, var(--glow-warm), transparent 65%)"
+                    class="glow-warm pointer-events-none absolute -top-28 -right-20 size-80 rounded-full opacity-80 blur-3xl"
                     aria-hidden="true"
                 ></div>
                 <div class="relative grid gap-0 lg:grid-cols-[1.24fr_0.76fr]">
@@ -199,6 +210,19 @@ onBeforeUnmount(() => {
                                 server when you time out.
                             </p>
 
+                            <div
+                                v-if="sessionOverdue"
+                                class="mt-4 flex items-start gap-2.5 rounded-[14px] border border-warning/35 bg-warning-soft/80 px-3.5 py-2.5 text-xs leading-relaxed text-fg"
+                                role="status"
+                            >
+                                <BellRing class="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
+                                <span>
+                                    Your scheduled shift ended at
+                                    <strong class="font-medium">{{ formatTime(active.shift_end_at, tz) }}</strong>.
+                                    Remember to Time Out once your duty ends.
+                                </span>
+                            </div>
+
                             <div class="mt-5 flex flex-wrap gap-2.5">
                                 <RouterLink :to="{ name: 'attendance' }" class="btn btn-primary">
                                     Open attendance
@@ -225,9 +249,14 @@ onBeforeUnmount(() => {
                                 Time in uses the server clock — the start time is recorded for you, not typed.
                             </p>
                             <div class="mt-5 flex flex-wrap gap-2.5">
-                                <button type="button" class="btn btn-primary" :disabled="acting" @click="timeIn">
+                                <button
+                                    type="button"
+                                    class="btn btn-primary"
+                                    :disabled="acting || ojt.isViewingArchived"
+                                    @click="timeIn"
+                                >
                                     <Play class="size-4" aria-hidden="true" />
-                                    {{ acting ? 'Timing in…' : 'Time in now' }}
+                                    {{ ojt.isViewingArchived ? 'Archived term' : acting ? 'Timing in…' : 'Time in now' }}
                                 </button>
                                 <RouterLink :to="{ name: 'attendance' }" class="btn btn-secondary">
                                     Attendance page

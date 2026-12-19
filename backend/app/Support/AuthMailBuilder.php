@@ -60,6 +60,30 @@ class AuthMailBuilder
         );
     }
 
+    public static function openSessionReminder(
+        object $notifiable,
+        string $timeInLocal,
+        string $shiftEndLocal,
+        string $attendanceUrl,
+    ): MailMessage {
+        $recipientName = self::recipientFirstName($notifiable);
+
+        return self::build(
+            subject: 'Reminder: Time out your active session · '.config('app.name', 'OJT Duty Hours Tracker'),
+            preheader: 'Your scheduled shift has ended and your OJT duty session is still open.',
+            eyebrow: 'Attendance reminder',
+            headline: 'Still on duty?',
+            recipientName: $recipientName,
+            bodyLines: [
+                "Your duty session that started at {$timeInLocal} is still open past your scheduled shift end ({$shiftEndLocal}).",
+                'If your shift has already finished, open the Attendance page to end any active break and record your Time Out — or request a correction later if you forgot to clock out on time.',
+            ],
+            actionText: 'Open attendance log',
+            actionUrl: $attendanceUrl,
+            callout: 'You can adjust or turn off open-session reminders anytime in Profile settings.',
+        );
+    }
+
     /**
      * @param  array<int, string>  $bodyLines
      */

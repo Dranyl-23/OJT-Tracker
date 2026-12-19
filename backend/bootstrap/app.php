@@ -1,6 +1,7 @@
 <?php
 
 use App\Exceptions\ConflictException;
+use App\Services\ErrorMonitorService;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -16,9 +17,21 @@ return Application::configure(basePath: dirname(__DIR__))
         //
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->dontReport([
+            ConflictException::class,
+        ]);
+
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
+
+        $exceptions->reportable(function (Throwable $e): void {
+            try {
+                app(ErrorMonitorService::class)->recordServerException($e, request());
+            } catch (Throwable) {
+                // Never cascade errors inside the exception monitor itself.
+            }
+        });
 
         $exceptions->render(function (ConflictException $e, Request $request) {
             if ($request->is('api/*') || $request->expectsJson()) {

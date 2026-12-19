@@ -3,7 +3,9 @@
 namespace App\Services;
 
 use App\Models\AttendanceRecord;
+use App\Models\CalendarOverride;
 use App\Models\OjtPolicy;
+use App\Models\OjtTerm;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 
@@ -16,16 +18,17 @@ class OjtProgressService
     public function __construct(private readonly OjtPolicyService $policies) {}
 
     /**
-     * Aggregate progress for a user. Rendered totals include completed sessions only.
+     * Aggregate progress for a user/term. Rendered totals include completed sessions only.
      *
      * @return array<string, mixed>
      */
-    public function summary(User $user): array
+    public function summary(User $user, ?OjtTerm $term = null): array
     {
-        $policy = $this->policies->activeFor($user);
+        $policy = $this->policies->activeFor($user, $term);
 
         $totals = AttendanceRecord::query()
             ->where('user_id', $user->id)
+            ->when($term, fn ($q) => $q->where('ojt_term_id', $term->id))
             ->where('status', AttendanceRecord::STATUS_COMPLETED)
             ->selectRaw('COUNT(*) as sessions')
             ->selectRaw('COALESCE(SUM(gross_minutes), 0) as gross_minutes')
@@ -44,6 +47,20 @@ class OjtProgressService
         $excess = max(0, $rendered - $required);
         $percent = $required > 0 ? round(min(1, $rendered / $required) * 100, 1) : 0.0;
 
+        $timezone = $this->safeTimezone($policy->timezone);
+        $todayString = CarbonImmutable::now($timezone)->toDateString();
+
+        $excludedDates = CalendarOverride::query()
+            ->where('user_id', $user->id)
+            ->when($term, fn ($q) => $q->where('ojt_term_id', $term->id))
+            ->where('override_date', '>=', $todayString)
+            ->orderBy('override_date')
+            ->get()
+            ->mapWithKeys(fn (CalendarOverride $override) => [
+                $override->override_date->format('Y-m-d') => $override->label,
+            ])
+            ->all();
+
         return [
             'policy' => $policy,
             'required_minutes' => $required,
@@ -59,16 +76,18 @@ class OjtProgressService
             'sessions' => (int) $totals->sessions,
             'late_sessions' => (int) $totals->late_sessions,
             'self_corrected_sessions' => (int) $totals->self_corrected_sessions,
-            'estimate' => $this->estimate($policy, $remaining),
+            'estimate' => $this->estimate($policy, $remaining, $excludedDates),
         ];
     }
 
     /**
-     * Project a completion date from the active schedule. Never promises a date without sufficient data.
+     * Project a completion date from the active schedule, skipping any user calendar
+     * overrides (holidays, suspensions, leaves). Never promises a date without sufficient data.
      *
+     * @param  array<string, string>  $excludedDates  Map of YYYY-MM-DD => label
      * @return array<string, mixed>
      */
-    public function estimate(OjtPolicy $policy, int $remainingMinutes): array
+    public function estimate(OjtPolicy $policy, int $remainingMinutes, array $excludedDates = []): array
     {
         if ($remainingMinutes <= 0) {
             return [
@@ -132,12 +151,18 @@ class OjtProgressService
         $workdaysNeeded = (int) ceil($remainingMinutes / $perDay);
         $cursor = $firstProjectedDay;
         $found = 0;
+        $skippedOverrides = 0;
 
         for ($guard = 0; $guard < 3660; $guard++) {
+            $dateString = $cursor->toDateString();
             if (in_array($cursor->isoWeekday(), $workdays, true)) {
-                $found++;
-                if ($found >= $workdaysNeeded) {
-                    break;
+                if (isset($excludedDates[$dateString])) {
+                    $skippedOverrides++;
+                } else {
+                    $found++;
+                    if ($found >= $workdaysNeeded) {
+                        break;
+                    }
                 }
             }
             $cursor = $cursor->addDay();
@@ -157,6 +182,16 @@ class OjtProgressService
 
         $labels = array_map(fn (int $day) => self::WORKDAY_LABELS[$day] ?? '?', $workdays);
         $perDayLabel = $this->formatMinutes($perDay);
+        $assumptions = [
+            'Counts '.$workdaysNeeded.' scheduled working day(s) of '.$perDayLabel.' each (shift length minus fixed deductible break).',
+            'Assumes you work every scheduled day ('.implode(', ', $labels).') with no absences, holidays, or extra overtime.',
+            'Projects from '.$firstProjectedDay->toDateString().' and uses policy version v'.$policy->version.'.',
+        ];
+        if ($skippedOverrides > 0) {
+            $assumptions[] = 'Skips '.$skippedOverrides.' marked holiday / suspended-workday override(s) on your calendar.';
+        } else {
+            $assumptions[] = 'Unmarked public holidays and company closures are not reserved unless added on your Calendar.';
+        }
 
         return [
             'available' => true,
@@ -164,12 +199,8 @@ class OjtProgressService
             'projected_date' => $cursor->toDateString(),
             'minutes_per_day' => $perDay,
             'workdays_needed' => $workdaysNeeded,
-            'assumptions' => [
-                'Counts '.$workdaysNeeded.' scheduled working day(s) of '.$perDayLabel.' each (shift length minus fixed deductible break).',
-                'Assumes you work every scheduled day ('.implode(', ', $labels).') with no absences, holidays, or extra overtime.',
-                'Projects from '.$firstProjectedDay->toDateString().' and uses policy version v'.$policy->version.'.',
-                'Public holidays and company closures are not reserved; actual completion may be later.',
-            ],
+            'skipped_overrides' => $skippedOverrides,
+            'assumptions' => $assumptions,
         ];
     }
 

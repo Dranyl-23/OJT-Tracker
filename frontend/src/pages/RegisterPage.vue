@@ -3,6 +3,7 @@ import { ref } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
 import { AlertCircle, Eye, EyeOff, Lock, Mail, UserRound } from '@lucide/vue';
 import Spinner from '@/components/Spinner.vue';
+import TurnstileWidget from '@/components/TurnstileWidget.vue';
 import { errorMessage, fieldErrors } from '@/services/api';
 import { useAuthStore } from '@/stores/auth';
 import { useOjtStore } from '@/stores/ojt';
@@ -14,6 +15,8 @@ const ojt = useOjtStore();
 const ui = useUiStore();
 
 const form = ref({ name: '', email: '', password: '', password_confirmation: '' });
+const turnstileToken = ref('');
+const turnstileRef = ref(null);
 const errors = ref({});
 const generalError = ref('');
 const submitting = ref(false);
@@ -26,7 +29,11 @@ async function submit() {
     generalError.value = '';
 
     try {
-        await auth.register({ ...form.value });
+        const payload = { ...form.value };
+        if (turnstileToken.value) {
+            payload.turnstile_token = turnstileToken.value;
+        }
+        await auth.register(payload);
         ojt.clear();
         if (auth.mustVerifyEmail) {
             ui.info('Check your inbox to verify your email address.');
@@ -46,6 +53,7 @@ async function submit() {
         if (Object.keys(errors.value).length === 0) {
             generalError.value = errorMessage(error, 'Unable to create your account. Please try again.');
         }
+        turnstileRef.value?.reset();
     } finally {
         submitting.value = false;
     }
@@ -165,6 +173,13 @@ async function submit() {
             </div>
             <p v-if="errors.password" class="field-error">{{ errors.password }}</p>
             <p v-else class="hint">Use at least 8 characters with both letters and numbers.</p>
+
+            <TurnstileWidget
+                ref="turnstileRef"
+                v-model="turnstileToken"
+                action="register"
+                :error="errors.turnstile_token"
+            />
 
             <button type="submit" class="btn btn-primary btn-lg w-full" :disabled="submitting">
                 <Spinner v-if="submitting" />
