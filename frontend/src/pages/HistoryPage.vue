@@ -17,7 +17,10 @@ import ErrorState from '@/components/ErrorState.vue';
 import LoadingState from '@/components/LoadingState.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import Spinner from '@/components/Spinner.vue';
+import ConfirmDialog from '@/components/ConfirmDialog.vue';
+import UiDatePicker from '@/components/UiDatePicker.vue';
 import UiModal from '@/components/UiModal.vue';
+import UiSelect from '@/components/UiSelect.vue';
 import { attendanceApi, correctionsApi } from '@/services/endpoints';
 import { errorMessage, fieldErrors } from '@/services/api';
 import { useOjtStore } from '@/stores/ojt';
@@ -40,13 +43,18 @@ const tz = computed(() => ojt.timezone);
 
 /* ------------------------------ List state ------------------------------ */
 const filters = reactive({ from: '', to: '', status: '' });
+const statusOptions = [
+    { value: '', label: 'All records', hint: 'Show completed and active sessions.' },
+    { value: 'completed', label: 'Completed', hint: 'Sessions that have been timed out.' },
+    { value: 'open', label: 'Active / open', hint: 'Sessions still on duty.' },
+];
 const records = ref([]);
 const meta = ref(null);
 const loading = ref(true);
 const error = ref('');
 
-async function load(page = 1) {
-    loading.value = true;
+async function load(page = 1, { silent = false } = {}) {
+    if (!silent) loading.value = true;
     error.value = '';
     try {
         const params = { page, per_page: 10 };
@@ -59,7 +67,7 @@ async function load(page = 1) {
     } catch (requestError) {
         error.value = errorMessage(requestError, 'Unable to load attendance history.');
     } finally {
-        loading.value = false;
+        if (!silent) loading.value = false;
     }
 }
 
@@ -109,7 +117,7 @@ async function loadDetail() {
 
 async function refreshAll() {
     await loadDetail();
-    await load(meta.value?.current_page || 1);
+    await load(meta.value?.current_page || 1, { silent: true });
 }
 
 /* ------------------------------ Remarks ----------------------------- */
@@ -165,8 +173,20 @@ function removeBreakRow(index) {
     correctionForm.breaks.splice(index, 1);
 }
 
+function validateCorrection() {
+    const errors = {};
+    if (!correctionForm.time_in) errors.time_in_at = 'Choose the corrected time in.';
+    if (!correctionForm.time_out) errors.time_out_at = 'Choose the corrected time out.';
+    if (!correctionForm.reason || correctionForm.reason.trim().length < 5) {
+        errors.reason = 'Explain the correction in at least 5 characters.';
+    }
+    correctionErrors.value = errors;
+    return Object.keys(errors).length === 0;
+}
+
 async function submitCorrection() {
     if (!detail.value || submittingCorrection.value) return;
+    if (!validateCorrection()) return;
     submittingCorrection.value = true;
     correctionErrors.value = {};
 
@@ -268,23 +288,24 @@ onMounted(async () => {
             <form class="grid gap-4 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_auto]" @submit.prevent="load(1)">
                 <div>
                     <label for="filter-from" class="label">From date</label>
-                    <input id="filter-from" v-model="filters.from" type="date" class="input" />
+                    <UiDatePicker id="filter-from" v-model="filters.from" clearable placeholder="Any start date" />
                 </div>
                 <div>
                     <label for="filter-to" class="label">To date</label>
-                    <input id="filter-to" v-model="filters.to" type="date" class="input" />
+                    <UiDatePicker id="filter-to" v-model="filters.to" clearable placeholder="Any end date" />
                 </div>
                 <div>
                     <label for="filter-status" class="label">Status</label>
-                    <select id="filter-status" v-model="filters.status" class="input">
-                        <option value="">All records</option>
-                        <option value="completed">Completed</option>
-                        <option value="open">Active / open</option>
-                    </select>
+                    <UiSelect
+                        id="filter-status"
+                        v-model="filters.status"
+                        :options="statusOptions"
+                        placeholder="All records"
+                    />
                 </div>
                 <div class="flex items-end gap-2">
                     <button type="submit" class="btn btn-primary flex-1 lg:flex-none">
-                        <Search class="size-4" aria-hidden="true" />
+                        <Search class="size-4" :stroke-width="1.75" aria-hidden="true" />
                         Apply
                     </button>
                     <button type="button" class="btn btn-secondary" @click="clearFilters">Clear</button>
@@ -302,14 +323,14 @@ onMounted(async () => {
                 title="No attendance records found"
                 :description="filters.from || filters.to || filters.status ? 'Try widening or clearing your filters.' : 'Completed duty sessions will appear here after you time in and time out.'"
             >
-                <template #icon><CalendarClock class="size-8" aria-hidden="true" /></template>
+                <template #icon><CalendarClock class="size-6" aria-hidden="true" /></template>
             </EmptyState>
 
             <template v-else>
                 <!-- Desktop table -->
                 <div class="hidden overflow-x-auto md:block">
-                    <table class="w-full min-w-[720px]">
-                        <thead class="border-b border-slate-200 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-950/40">
+                    <table class="w-full min-w-[760px]">
+                        <thead class="border-b border-line bg-surface/40">
                             <tr>
                                 <th class="th">Date</th>
                                 <th class="th">Time in – time out ({{ tz }})</th>
@@ -319,16 +340,16 @@ onMounted(async () => {
                                 <th class="th text-right">Details</th>
                             </tr>
                         </thead>
-                        <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
-                            <tr v-for="record in records" :key="record.id" class="transition hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
-                                <td class="td font-semibold text-slate-900 dark:text-slate-100">
-                                    {{ formatDate(record.attendance_date) }}
-                                    <p class="text-xs font-normal text-slate-500 dark:text-slate-400">Policy v{{ record.policy_version ?? '—' }}</p>
+                        <tbody class="divide-y divide-line">
+                            <tr v-for="record in records" :key="record.id" class="transition hover:bg-surface/25">
+                                <td class="td">
+                                    <p class="font-medium text-fg">{{ formatDate(record.attendance_date) }}</p>
+                                    <p class="mt-1 text-xs text-sub">Policy v{{ record.policy_version ?? '—' }}</p>
                                 </td>
                                 <td class="td tabular-nums">
                                     {{ formatTime(record.time_in_at, tz) }}
                                     <template v-if="record.time_out_at"> – {{ formatTime(record.time_out_at, tz) }}</template>
-                                    <template v-else> – in progress</template>
+                                    <template v-else><span class="text-mute"> – in progress</span></template>
                                 </td>
                                 <td class="td">
                                     <div class="flex flex-wrap gap-1.5">
@@ -338,7 +359,7 @@ onMounted(async () => {
                                     </div>
                                 </td>
                                 <td class="td text-right tabular-nums">{{ record.status === 'completed' ? minutesToShort(record.break_minutes) : '—' }}</td>
-                                <td class="td text-right font-semibold text-slate-900 tabular-nums dark:text-slate-100">
+                                <td class="td text-right font-medium text-fg tabular-nums">
                                     {{ record.status === 'completed' ? minutesToHM(record.rendered_minutes) : '—' }}
                                 </td>
                                 <td class="td text-right">
@@ -350,22 +371,22 @@ onMounted(async () => {
                 </div>
 
                 <!-- Mobile cards -->
-                <ul class="divide-y divide-slate-100 md:hidden dark:divide-slate-800">
-                    <li v-for="record in records" :key="record.id" class="p-4">
+                <ul class="divide-y divide-line md:hidden">
+                    <li v-for="record in records" :key="record.id" class="p-5">
                         <div class="flex items-start justify-between gap-3">
                             <div>
-                                <p class="text-sm font-semibold text-slate-900 dark:text-slate-100">{{ formatDate(record.attendance_date) }}</p>
-                                <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                                <p class="text-sm font-medium text-fg">{{ formatDate(record.attendance_date) }}</p>
+                                <p class="mt-1 text-xs text-sub tabular-nums">
                                     {{ formatTime(record.time_in_at, tz) }}
                                     <template v-if="record.time_out_at">– {{ formatTime(record.time_out_at, tz) }}</template>
-                                    <template v-else>· in progress</template>
+                                    <template v-else><span class="text-mute">· in progress</span></template>
                                 </p>
                             </div>
-                            <p v-if="record.status === 'completed'" class="text-sm font-semibold text-slate-900 tabular-nums dark:text-slate-100">
+                            <p v-if="record.status === 'completed'" class="text-sm font-medium text-fg tabular-nums">
                                 {{ minutesToHM(record.rendered_minutes) }}
                             </p>
                         </div>
-                        <div class="mt-2.5 flex flex-wrap items-center gap-1.5">
+                        <div class="mt-3 flex flex-wrap items-center gap-1.5">
                             <span class="badge" :class="record.status === 'open' ? 'badge-emerald' : 'badge-slate'">{{ statusLabel(record) }}</span>
                             <span v-if="record.is_late" class="badge badge-amber">Late</span>
                             <span v-if="record.is_self_corrected" class="badge badge-sky">Self-corrected</span>
@@ -375,9 +396,9 @@ onMounted(async () => {
                 </ul>
 
                 <!-- Pagination -->
-                <div v-if="meta && meta.last_page > 1" class="flex flex-col items-center justify-between gap-3 border-t border-slate-200 px-5 py-4 sm:flex-row dark:border-slate-800">
-                    <p class="text-xs text-slate-500 dark:text-slate-400">
-                        Page {{ meta.current_page }} of {{ meta.last_page }} · {{ meta.total }} record{{ meta.total === 1 ? '' : 's' }}
+                <div v-if="meta && meta.last_page > 1" class="flex flex-col items-center justify-between gap-3 border-t border-line px-5 py-4 sm:flex-row sm:px-7">
+                    <p class="text-xs text-sub">
+                        Page {{ meta.current_page }} of {{ meta.last_page }} <span class="text-mute">·</span> {{ meta.total }} record{{ meta.total === 1 ? '' : 's' }}
                     </p>
                     <div class="flex items-center gap-2">
                         <button type="button" class="btn btn-secondary btn-sm" :disabled="meta.current_page <= 1 || loading" @click="load(meta.current_page - 1)">
@@ -412,49 +433,49 @@ onMounted(async () => {
                     </div>
 
                     <div class="mt-4 grid gap-3 sm:grid-cols-2">
-                        <div class="rounded-xl border border-slate-200 px-4 py-3 dark:border-slate-800">
-                            <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Business date</p>
-                            <p class="mt-0.5 text-sm font-semibold text-slate-900 dark:text-slate-100">{{ formatDate(detail.attendance_date, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) }}</p>
+                        <div class="rounded-[16px] border border-line bg-surface/35 px-4 py-3.5">
+                            <p class="text-xs text-sub">Business date</p>
+                            <p class="mt-1 text-sm font-medium text-fg">{{ formatDate(detail.attendance_date, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) }}</p>
                         </div>
-                        <div class="rounded-xl border border-slate-200 px-4 py-3 dark:border-slate-800">
-                            <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Time in – time out ({{ tz }})</p>
-                            <p class="mt-0.5 text-sm font-semibold text-slate-900 dark:text-slate-100">
+                        <div class="rounded-[16px] border border-line bg-surface/35 px-4 py-3.5">
+                            <p class="text-xs text-sub">Time in – time out ({{ tz }})</p>
+                            <p class="mt-1 text-sm font-medium text-fg tabular-nums">
                                 {{ formatTime(detail.time_in_at, tz) }}
                                 <template v-if="detail.time_out_at"> – {{ formatTime(detail.time_out_at, tz) }}</template>
-                                <template v-else> – in progress</template>
+                                <template v-else><span class="text-mute"> – in progress</span></template>
                             </p>
                         </div>
                     </div>
 
                     <!-- Breakdown -->
-                    <dl class="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 rounded-xl bg-slate-50 p-4 text-sm sm:grid-cols-4 dark:bg-slate-950/50">
+                    <dl class="mt-4 grid grid-cols-2 gap-x-5 gap-y-4 rounded-[18px] border border-line bg-surface/40 p-5 text-sm sm:grid-cols-4">
                         <div>
-                            <dt class="text-xs text-slate-500 dark:text-slate-400">Gross elapsed</dt>
-                            <dd class="mt-0.5 font-semibold text-slate-900 dark:text-slate-100">{{ minutesToHM(detail.gross_minutes) }}</dd>
+                            <dt class="text-xs text-sub">Gross elapsed</dt>
+                            <dd class="mt-1 font-medium text-fg tabular-nums">{{ minutesToHM(detail.gross_minutes) }}</dd>
                         </div>
                         <div>
-                            <dt class="text-xs text-slate-500 dark:text-slate-400">Break deducted</dt>
-                            <dd class="mt-0.5 font-semibold text-slate-900 dark:text-slate-100">{{ minutesToHM(detail.break_minutes) }}</dd>
+                            <dt class="text-xs text-sub">Break deducted</dt>
+                            <dd class="mt-1 font-medium text-fg tabular-nums">{{ minutesToHM(detail.break_minutes) }}</dd>
                         </div>
                         <div>
-                            <dt class="text-xs text-slate-500 dark:text-slate-400">Net (before rounding)</dt>
-                            <dd class="mt-0.5 font-semibold text-slate-900 dark:text-slate-100">{{ minutesToHM(detail.net_minutes) }}</dd>
+                            <dt class="text-xs text-sub">Net (before rounding)</dt>
+                            <dd class="mt-1 font-medium text-fg tabular-nums">{{ minutesToHM(detail.net_minutes) }}</dd>
                         </div>
                         <div>
-                            <dt class="text-xs text-slate-500 dark:text-slate-400">Rendered (authoritative)</dt>
-                            <dd class="mt-0.5 font-bold text-indigo-600 dark:text-indigo-400">{{ minutesToHM(detail.rendered_minutes) }}</dd>
+                            <dt class="text-xs text-sub">Rendered (authoritative)</dt>
+                            <dd class="mt-1 font-semibold text-accent tabular-nums">{{ minutesToHM(detail.rendered_minutes) }}</dd>
                         </div>
                         <div>
-                            <dt class="text-xs text-slate-500 dark:text-slate-400">Regular</dt>
-                            <dd class="mt-0.5 font-semibold text-slate-900 dark:text-slate-100">{{ minutesToHM(detail.regular_minutes) }}</dd>
+                            <dt class="text-xs text-sub">Regular</dt>
+                            <dd class="mt-1 font-medium text-fg tabular-nums">{{ minutesToHM(detail.regular_minutes) }}</dd>
                         </div>
                         <div>
-                            <dt class="text-xs text-slate-500 dark:text-slate-400">Overtime</dt>
-                            <dd class="mt-0.5 font-semibold text-slate-900 dark:text-slate-100">{{ minutesToHM(detail.overtime_minutes) }}</dd>
+                            <dt class="text-xs text-sub">Overtime</dt>
+                            <dd class="mt-1 font-medium text-fg tabular-nums">{{ minutesToHM(detail.overtime_minutes) }}</dd>
                         </div>
                         <div class="col-span-2">
-                            <dt class="text-xs text-slate-500 dark:text-slate-400">Policy snapshot</dt>
-                            <dd class="mt-0.5 text-xs text-slate-600 dark:text-slate-300">
+                            <dt class="text-xs text-sub">Policy snapshot</dt>
+                            <dd class="mt-1 text-xs leading-relaxed text-sub">
                                 <template v-if="detail.policy">
                                     Break: {{ detail.policy.break_policy }}{{ detail.policy.break_policy === 'fixed' ? ` (${detail.policy.fixed_break_minutes}m, ${detail.policy.breaks_deductible ? 'deducted' : 'not deducted'})` : detail.policy.break_policy === 'manual' ? ` (${detail.policy.breaks_deductible ? 'deducted' : 'not deducted'})` : '' }}<br />
                                     Rounding: {{ detail.policy.rounding_mode }} · Overtime: {{ detail.policy.overtime_enabled ? `over ${minutesToShort(detail.policy.daily_regular_minutes)}/day` : 'disabled' }}
@@ -464,23 +485,23 @@ onMounted(async () => {
                     </dl>
 
                     <div v-if="detail.breaks?.length" class="mt-4">
-                        <h3 class="text-sm font-semibold text-slate-800 dark:text-slate-200">Breaks</h3>
-                        <ul class="mt-1.5 divide-y divide-slate-100 rounded-xl border border-slate-200 text-sm dark:divide-slate-800 dark:border-slate-800">
-                            <li v-for="item in detail.breaks" :key="item.id" class="flex justify-between gap-3 px-3.5 py-2">
-                                <span class="text-slate-600 dark:text-slate-300">
+                        <h3 class="text-sm font-medium text-fg">Breaks</h3>
+                        <ul class="mt-2 divide-y divide-line rounded-[16px] border border-line text-sm">
+                            <li v-for="item in detail.breaks" :key="item.id" class="flex justify-between gap-3 px-4 py-2.5">
+                                <span class="text-sub tabular-nums">
                                     {{ formatTime(item.break_start_at, tz) }} – {{ item.break_end_at ? formatTime(item.break_end_at, tz) : 'in progress' }}
                                 </span>
-                                <span class="font-medium text-slate-800 dark:text-slate-100">{{ item.is_open ? '—' : minutesToShort(item.minutes) }}</span>
+                                <span class="font-medium text-fg tabular-nums">{{ item.is_open ? '—' : minutesToShort(item.minutes) }}</span>
                             </li>
                         </ul>
                     </div>
                 </section>
 
                 <!-- Remarks -->
-                <section>
+                <section class="border-t border-line pt-5">
                     <label for="detail-remarks" class="label">Remarks</label>
                     <textarea id="detail-remarks" v-model="remarksDraft" rows="2" maxlength="1000" class="input" placeholder="Optional notes about this duty session…"></textarea>
-                    <div class="mt-2 flex justify-end">
+                    <div class="mt-2.5 flex justify-end">
                         <button type="button" class="btn btn-secondary btn-sm" :disabled="savingRemarks || remarksDraft === (detail.remarks || '')" @click="saveRemarks">
                             <Spinner v-if="savingRemarks" />
                             Save remarks
@@ -489,11 +510,11 @@ onMounted(async () => {
                 </section>
 
                 <!-- Corrections -->
-                <section class="border-t border-slate-200 pt-5 dark:border-slate-800">
+                <section class="border-t border-line pt-5">
                     <div class="flex flex-wrap items-center justify-between gap-3">
                         <div>
                             <h3 class="card-title">Corrections</h3>
-                            <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                            <p class="mt-1 text-xs leading-relaxed text-sub">
                                 Original values are snapshotted before any correction. Records keep their original policy.
                             </p>
                         </div>
@@ -503,24 +524,34 @@ onMounted(async () => {
                             class="btn btn-secondary btn-sm"
                             @click="openCorrectionForm"
                         >
-                            <Pencil class="size-3.5" aria-hidden="true" />
+                            <Pencil class="size-3.5" :stroke-width="1.75" aria-hidden="true" />
                             Request correction
                         </button>
                     </div>
 
                     <!-- Request form -->
-                    <form v-if="showCorrectionForm" class="mt-4 space-y-4 rounded-xl border border-indigo-200 bg-indigo-50/50 p-4 dark:border-indigo-500/30 dark:bg-indigo-500/5" @submit.prevent="submitCorrection">
-                        <p class="text-sm font-semibold text-slate-800 dark:text-slate-100">New correction request</p>
+                    <form v-if="showCorrectionForm" class="mt-4 space-y-4 rounded-[18px] border border-line bg-surface/40 p-4 sm:p-5" novalidate @submit.prevent="submitCorrection">
+                        <p class="text-sm font-medium text-fg">New correction request</p>
 
                         <div class="grid gap-3 sm:grid-cols-2">
                             <div>
                                 <label for="correction-in" class="label">Corrected time in ({{ tz }})</label>
-                                <input id="correction-in" v-model="correctionForm.time_in" type="datetime-local" class="input" required />
+                                <UiDatePicker
+                                    id="correction-in"
+                                    v-model="correctionForm.time_in"
+                                    with-time
+                                    :invalid="Boolean(correctionErrors.time_in_at)"
+                                />
                                 <p v-if="correctionErrors.time_in_at" class="field-error">{{ correctionErrors.time_in_at }}</p>
                             </div>
                             <div>
                                 <label for="correction-out" class="label">Corrected time out ({{ tz }})</label>
-                                <input id="correction-out" v-model="correctionForm.time_out" type="datetime-local" class="input" required />
+                                <UiDatePicker
+                                    id="correction-out"
+                                    v-model="correctionForm.time_out"
+                                    with-time
+                                    :invalid="Boolean(correctionErrors.time_out_at)"
+                                />
                                 <p v-if="correctionErrors.time_out_at" class="field-error">{{ correctionErrors.time_out_at }}</p>
                             </div>
                         </div>
@@ -534,10 +565,10 @@ onMounted(async () => {
                                 </button>
                             </div>
                             <div v-for="(row, index) in correctionForm.breaks" :key="index" class="mt-2 grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
-                                <input v-model="row.start" type="datetime-local" class="input" aria-label="Break start" />
-                                <input v-model="row.end" type="datetime-local" class="input" aria-label="Break end" />
+                                <UiDatePicker v-model="row.start" with-time aria-label="Break start" />
+                                <UiDatePicker v-model="row.end" with-time aria-label="Break end" />
                                 <button type="button" class="btn btn-ghost" aria-label="Remove break" @click="removeBreakRow(index)">
-                                    <Trash2 class="size-4" aria-hidden="true" />
+                                    <Trash2 class="size-4" :stroke-width="1.75" aria-hidden="true" />
                                 </button>
                             </div>
                             <p v-if="correctionErrors.breaks" class="field-error">{{ correctionErrors.breaks }}</p>
@@ -545,7 +576,17 @@ onMounted(async () => {
 
                         <div>
                             <label for="correction-reason" class="label">Reason for correction</label>
-                            <textarea id="correction-reason" v-model="correctionForm.reason" rows="2" class="input" required minlength="5" maxlength="2000" placeholder="e.g. Forgot to time out when I left the office at 5:30 PM."></textarea>
+                            <textarea
+                                id="correction-reason"
+                                v-model="correctionForm.reason"
+                                rows="2"
+                                class="input"
+                                :class="{ 'input-error': correctionErrors.reason }"
+                                required
+                                minlength="5"
+                                maxlength="2000"
+                                placeholder="e.g. Forgot to time out when I left the office at 5:30 PM."
+                            ></textarea>
                             <p v-if="correctionErrors.reason" class="field-error">{{ correctionErrors.reason }}</p>
                         </div>
 
@@ -565,35 +606,35 @@ onMounted(async () => {
                     />
 
                     <ul v-else class="mt-4 space-y-3">
-                        <li v-for="correction in detailMeta.corrections" :key="correction.id" class="rounded-xl border border-slate-200 p-4 dark:border-slate-800">
+                        <li v-for="correction in detailMeta.corrections" :key="correction.id" class="rounded-[18px] border border-line bg-card p-4 sm:p-5">
                             <div class="flex flex-wrap items-center justify-between gap-2">
-                                <span class="badge" :class="correctionTone(correction.status)">{{ correction.status }}</span>
-                                <span class="text-xs text-slate-500 dark:text-slate-400">Requested {{ formatDateTime(correction.created_at, tz) }}</span>
+                                <span class="badge capitalize" :class="correctionTone(correction.status)">{{ correction.status }}</span>
+                                <span class="text-xs text-sub">Requested {{ formatDateTime(correction.created_at, tz) }}</span>
                             </div>
-                            <p class="mt-2.5 text-sm text-slate-700 dark:text-slate-200">{{ correction.reason }}</p>
-                            <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">
-                                Proposed ({{ tz }}): <strong class="text-slate-700 dark:text-slate-200">{{ formatTime(correction.proposed_time_in_at, tz) }}</strong>
-                                → <strong class="text-slate-700 dark:text-slate-200">{{ formatTime(correction.proposed_time_out_at, tz) }}</strong>
-                                on {{ formatDate(correction.proposed_time_in_at, { month: 'short', day: 'numeric' }) }}
-                                <template v-if="correction.proposed_breaks?.length"> · {{ correction.proposed_breaks.length }} break(s)</template>
+                            <p class="mt-3 text-sm leading-relaxed text-fg">{{ correction.reason }}</p>
+                            <p class="mt-2 text-xs leading-relaxed text-sub">
+                                Proposed ({{ tz }}): <strong class="font-medium text-fg tabular-nums">{{ formatTime(correction.proposed_time_in_at, tz) }}</strong>
+                                → <strong class="font-medium text-fg tabular-nums">{{ formatTime(correction.proposed_time_out_at, tz) }}</strong>
+                                on {{ formatTime(correction.proposed_time_in_at, tz, { month: 'short', day: 'numeric' }) }}
+                                <template v-if="correction.proposed_breaks?.length"> <span class="text-mute">·</span> {{ correction.proposed_breaks.length }} break(s)</template>
                             </p>
-                            <p v-if="correction.original_snapshot" class="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                            <p v-if="correction.original_snapshot" class="mt-1 text-xs leading-relaxed text-sub">
                                 Original snapshot: {{ formatTime(correction.original_snapshot.time_in_at, tz) }} → {{ formatTime(correction.original_snapshot.time_out_at, tz) }}
-                                · rendered {{ minutesToHM(correction.original_snapshot.rendered_minutes) }}
+                                <span class="text-mute">·</span> rendered {{ minutesToHM(correction.original_snapshot.rendered_minutes) }}
                             </p>
-                            <p v-if="correction.review_notes" class="mt-1.5 text-xs text-slate-600 dark:text-slate-300">
+                            <p v-if="correction.review_notes" class="mt-1.5 text-xs leading-relaxed text-sub">
                                 Review note: {{ correction.review_notes }}
                             </p>
-                            <p v-if="correction.status === 'applied'" class="mt-1.5 text-xs text-sky-700 dark:text-sky-300">
-                                Applied {{ formatDateTime(correction.applied_at, tz) }} · self-approved without a supervisor · record reset to unverified.
+                            <p v-if="correction.status === 'applied'" class="mt-2 text-xs leading-relaxed text-info">
+                                Applied {{ formatDateTime(correction.applied_at, tz) }} <span class="text-mute">·</span> self-approved without a supervisor <span class="text-mute">·</span> record reset to unverified.
                             </p>
 
-                            <div v-if="correction.status === 'pending'" class="mt-3 rounded-xl bg-slate-50 p-3 dark:bg-slate-950/50">
-                                <p class="flex items-start gap-2 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-                                    <ShieldCheck class="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-                                    <span>No supervisor account is assigned yet, so applying is <strong>self-approved</strong>. The record will be marked self-corrected and unverified.</span>
+                            <div v-if="correction.status === 'pending'" class="mt-3.5 rounded-[14px] border border-line bg-surface/50 p-3.5">
+                                <p class="flex items-start gap-2.5 text-xs leading-relaxed text-sub">
+                                    <ShieldCheck class="mt-0.5 size-3.5 shrink-0 text-accent" :stroke-width="1.75" aria-hidden="true" />
+                                    <span>No supervisor account is assigned yet, so applying is <strong class="font-medium text-fg">self-approved</strong>. The record will be marked self-corrected and unverified.</span>
                                 </p>
-                                <div class="mt-3 flex flex-wrap justify-end gap-2">
+                                <div class="mt-3.5 flex flex-wrap justify-end gap-2">
                                     <button type="button" class="btn btn-secondary btn-sm" @click="askReview(correction, 'reject')">Reject</button>
                                     <button type="button" class="btn btn-primary btn-sm" @click="askReview(correction, 'apply')">Apply correction</button>
                                 </div>
@@ -603,27 +644,30 @@ onMounted(async () => {
                 </section>
 
                 <!-- Audit trail -->
-                <section class="border-t border-slate-200 pt-5 dark:border-slate-800">
+                <section class="border-t border-line pt-5">
                     <h3 class="card-title flex items-center gap-2">
-                        <ClipboardList class="size-4 text-slate-400" aria-hidden="true" />
+                        <ClipboardList class="size-4 text-sub" :stroke-width="1.75" aria-hidden="true" />
                         Audit trail for this record
                     </h3>
                     <EmptyState v-if="detailMeta.audit_logs.length === 0" title="No audit entries" />
-                    <ol v-else class="mt-3 space-y-2.5">
-                        <li v-for="entry in detailMeta.audit_logs" :key="entry.id" class="rounded-xl border border-slate-200 px-4 py-3 dark:border-slate-800">
+                    <ol v-else class="mt-4 space-y-3">
+                        <li v-for="entry in detailMeta.audit_logs" :key="entry.id" class="rounded-[16px] border border-line bg-card px-4 py-3.5">
                             <div class="flex flex-wrap items-center justify-between gap-2">
-                                <p class="text-sm font-semibold text-slate-800 dark:text-slate-100">{{ actionLabel(entry.action) }}</p>
-                                <p class="text-xs text-slate-500 dark:text-slate-400">{{ formatDateTime(entry.created_at, tz) }} · IP {{ entry.ip || '—' }}</p>
+                                <p class="text-sm font-medium text-fg">{{ actionLabel(entry.action) }}</p>
+                                <p class="text-xs text-sub tabular-nums">{{ formatDateTime(entry.created_at, tz) }} <span class="text-mute">·</span> IP {{ entry.ip || '—' }}</p>
                             </div>
-                            <details class="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
-                                <summary class="cursor-pointer font-medium text-indigo-600 hover:text-indigo-500 dark:text-indigo-400">Before / after values</summary>
-                                <div class="mt-2 grid gap-2 sm:grid-cols-2">
+                            <details class="group mt-2 text-xs text-sub">
+                                <summary class="inline-flex cursor-pointer list-none items-center gap-2 font-medium text-fg underline decoration-line underline-offset-4 transition select-none hover:decoration-fg [&::-webkit-details-marker]:hidden">
+                                    <span class="text-[10px] text-sub transition group-open:rotate-90" aria-hidden="true">▸</span>
+                                    Before / after values
+                                </summary>
+                                <div class="mt-3 grid gap-3 sm:grid-cols-2">
                                     <div>
-                                        <p class="mb-1 font-semibold">Before</p>
+                                        <p class="eyebrow mb-1.5">Before</p>
                                         <pre class="code-block">{{ entry.before ? JSON.stringify(entry.before, null, 2) : '—' }}</pre>
                                     </div>
                                     <div>
-                                        <p class="mb-1 font-semibold">After</p>
+                                        <p class="eyebrow mb-1.5">After</p>
                                         <pre class="code-block">{{ entry.after ? JSON.stringify(entry.after, null, 2) : '—' }}</pre>
                                     </div>
                                 </div>
@@ -635,8 +679,16 @@ onMounted(async () => {
         </UiModal>
 
         <!-- Review correction dialog -->
-        <UiModal v-model="reviewOpen" :title="reviewTarget?.action === 'apply' ? 'Apply correction' : 'Reject correction'" size="sm">
-            <p class="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+        <ConfirmDialog
+            v-model="reviewOpen"
+            :title="reviewTarget?.action === 'apply' ? 'Apply correction' : 'Reject correction'"
+            :confirm-label="reviewTarget?.action === 'apply' ? 'Apply correction' : 'Reject request'"
+            cancel-label="Cancel"
+            :tone="reviewTarget?.action === 'apply' ? 'primary' : 'danger'"
+            :loading="reviewing"
+            @confirm="confirmReview"
+        >
+            <p class="text-sm leading-relaxed text-sub">
                 <template v-if="reviewTarget?.action === 'apply'">
                     This recalculates the session using its original policy version and keeps the original values in the correction snapshot and audit log.
                 </template>
@@ -645,22 +697,9 @@ onMounted(async () => {
                 </template>
             </p>
             <div class="mt-4">
-                <label for="review-notes" class="label">Review note <span class="font-normal text-slate-400">(optional)</span></label>
+                <label for="review-notes" class="label">Review note <span class="font-normal text-mute">(optional)</span></label>
                 <textarea id="review-notes" v-model="reviewNotes" rows="2" maxlength="1000" class="input" placeholder="Optional note for the audit trail"></textarea>
             </div>
-            <template #footer>
-                <button type="button" class="btn btn-secondary" :disabled="reviewing" @click="reviewOpen = false">Cancel</button>
-                <button
-                    type="button"
-                    class="btn"
-                    :class="reviewTarget?.action === 'apply' ? 'btn-primary' : 'btn-danger'"
-                    :disabled="reviewing"
-                    @click="confirmReview"
-                >
-                    <Spinner v-if="reviewing" />
-                    {{ reviewTarget?.action === 'apply' ? 'Apply correction' : 'Reject request' }}
-                </button>
-            </template>
-        </UiModal>
+        </ConfirmDialog>
     </div>
 </template>

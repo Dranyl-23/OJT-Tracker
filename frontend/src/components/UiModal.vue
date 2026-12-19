@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { X } from '@lucide/vue';
+import { useModalStack } from '@/composables/useModalStack';
 
 const props = defineProps({
     modelValue: { type: Boolean, default: false },
@@ -11,6 +12,10 @@ const props = defineProps({
 const emit = defineEmits(['update:modelValue']);
 
 const panel = ref(null);
+const { id, zIndex, push, remove } = useModalStack();
+const titleId = `ui-modal-title-${id}`;
+
+let previouslyFocused = null;
 
 const sizeClass = computed(
     () =>
@@ -27,36 +32,39 @@ function close() {
     emit('update:modelValue', false);
 }
 
-function onKeydown(event) {
-    if (event.key === 'Escape' && props.modelValue) {
-        event.stopPropagation();
-        close();
-    }
+function openModal() {
+    previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    push({
+        panelRef: panel,
+        close,
+    });
+    nextTick(() => {
+        const preferred = panel.value?.querySelector('[data-autofocus]');
+        const target = preferred || panel.value;
+        target?.focus?.();
+    });
 }
 
 function release() {
-    document.removeEventListener('keydown', onKeydown);
-    document.body.style.overflow = '';
+    const wasTop = remove();
+    if (wasTop && previouslyFocused && previouslyFocused.isConnected && previouslyFocused !== document.body) {
+        const target = previouslyFocused;
+        nextTick(() => target.focus?.());
+    }
+    previouslyFocused = null;
 }
 
 watch(
     () => props.modelValue,
-    async (open) => {
-        if (open) {
-            document.addEventListener('keydown', onKeydown);
-            document.body.style.overflow = 'hidden';
-            await nextTick();
-            const target = panel.value?.querySelector(
-                '[data-autofocus], input:not([type="hidden"]), select, textarea, button, [href]',
-            );
-            target?.focus?.();
-        } else {
-            release();
-        }
+    (open) => {
+        if (open) openModal();
+        else release();
     },
 );
 
-onBeforeUnmount(release);
+onBeforeUnmount(() => {
+    if (props.modelValue) release();
+});
 </script>
 
 <template>
@@ -64,34 +72,37 @@ onBeforeUnmount(release);
         <Transition name="modal">
             <div
                 v-if="modelValue"
-                class="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4"
+                class="fixed inset-0 flex items-end justify-center sm:items-center sm:p-4"
+                :style="{ zIndex }"
                 role="dialog"
                 aria-modal="true"
-                :aria-label="title || 'Dialog'"
+                :aria-labelledby="title ? titleId : undefined"
+                :aria-label="title ? undefined : 'Dialog'"
             >
-                <div class="absolute inset-0 bg-slate-950/50 backdrop-blur-[2px]" @click="close"></div>
+                <div class="absolute inset-0 bg-black/45 backdrop-blur-[3px] dark:bg-black/70" @click="close"></div>
                 <div
                     ref="panel"
-                    class="relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-2xl border border-slate-200 bg-white shadow-2xl sm:rounded-2xl dark:border-slate-800 dark:bg-slate-900"
+                    tabindex="-1"
+                    class="relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-[28px] border border-line bg-card shadow-[var(--float-shadow)] focus:outline-none sm:rounded-[28px]"
                     :class="sizeClass"
                 >
-                    <div class="flex items-center justify-between gap-4 border-b border-slate-200 px-5 py-4 dark:border-slate-800">
-                        <h2 class="text-base font-semibold text-slate-900 dark:text-slate-100">{{ title }}</h2>
+                    <div class="flex items-center justify-between gap-4 border-b border-line px-5 py-5 sm:px-7">
+                        <h2 :id="titleId" class="text-lg font-medium tracking-[-0.025em] text-fg">{{ title }}</h2>
                         <button
                             type="button"
-                            class="rounded-lg p-1.5 text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                            class="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-sub transition hover:bg-surface hover:text-fg"
                             aria-label="Close dialog"
                             @click="close"
                         >
-                            <X class="size-5" />
+                            <X class="size-[18px]" aria-hidden="true" />
                         </button>
                     </div>
-                    <div class="overflow-y-auto px-5 py-4 sm:px-6">
+                    <div class="overflow-y-auto px-5 py-5 sm:px-7 sm:py-6">
                         <slot />
                     </div>
                     <div
                         v-if="$slots.footer"
-                        class="flex flex-col-reverse gap-2 border-t border-slate-200 px-5 py-4 sm:flex-row sm:justify-end dark:border-slate-800"
+                        class="flex flex-col-reverse gap-2 border-t border-line bg-surface/30 px-5 py-4 sm:flex-row sm:justify-end sm:px-7"
                     >
                         <slot name="footer" />
                     </div>
@@ -104,10 +115,18 @@ onBeforeUnmount(release);
 <style scoped>
 .modal-enter-active,
 .modal-leave-active {
-    transition: opacity 0.18s ease;
+    transition: opacity 0.2s ease;
+}
+.modal-enter-active > div:last-child,
+.modal-leave-active > div:last-child {
+    transition: transform 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .modal-enter-from,
 .modal-leave-to {
     opacity: 0;
+}
+.modal-enter-from > div:last-child,
+.modal-leave-to > div:last-child {
+    transform: translateY(14px) scale(0.985);
 }
 </style>

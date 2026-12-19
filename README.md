@@ -10,7 +10,7 @@ The repository is split into two independently runnable applications that commun
 | Directory | What it is |
 |---|---|
 | `backend/` | API-only **Laravel 13** application (PHP ≥ 8.3, MySQL 8). Serves JSON under `/api/*` only, plus the Blade template used to render PDF reports. |
-| `frontend/` | Standalone **Vue 3 + Vite 8** single-page app (Pinia, Vue Router, Tailwind CSS 4, axios) with its own `package.json`, fonts and env files. |
+| `frontend/` | Standalone **Vue 3 + Vite 8** single-page app (Pinia, Vue Router, Tailwind CSS 4, GSAP, axios) with its own `package.json`, fonts and env files. |
 | `docs/` | Requirements, architecture, schema, API reference, security review, deployment/backup, user guide, test report. |
 | `scripts/` | Local dev launchers (PowerShell + POSIX shell). |
 | root | `docker-compose.yml` for the full stack, `.env.example` (Compose only), CI workflow, agent guide (`AGENTS.md`). |
@@ -33,8 +33,9 @@ Authentication uses Laravel's session guard (cookies + CSRF). The SPA primes `XS
   schema-ready but deferred — self-applied corrections are labelled **not supervisor-verified**.)
 - **Reports** — on-screen summary, CSV (UTF-8 BOM, quoted headers, totals row) and PDF (A4 landscape
   with student profile header).
-- **UX** — responsive light/dark SPA with loading, empty, error, success and conflict states on
-  every data page. No demo or mock data is seeded in production (`DatabaseSeeder` is empty).
+- **UX** — responsive warm-editorial light/dark SPA (self-hosted Geist, true-black dark theme) with
+  loading, empty, error, success and conflict states on every data page. No demo or mock data is
+  seeded in production (`DatabaseSeeder` is empty).
 
 ## Prerequisites
 
@@ -90,15 +91,17 @@ Run each from the stated directory.
 | Frontend production build | `cd frontend && npm run build` (output in `frontend/dist`) |
 | Frontend preview with `/api` proxy | `cd frontend && npm run preview` → `http://localhost:4173` |
 
-Last verified state: **165 backend tests / 1664 assertions passing**, Pint clean, `php artisan
-optimize` succeeds, frontend build succeeds, and 71/71 HTTP smoke checks passed across the pre-split
-monolith (31), split dev (25) and same-origin preview (15) topologies. Details:
+Last verified state (2026-12-19): **165 backend tests / 1665 assertions passing**, Pint clean,
+`php artisan optimize` succeeds, frontend build succeeds, and **112/112 HTTP smoke checks** passed
+across the pre-split monolith (31), split dev (25), same-origin preview (15) and the Docker Compose
+stack (41: nginx `:8080` → Laravel API → MySQL 8.4). Details:
 [docs/08-test-report.md](docs/08-test-report.md).
 
 ## Docker Compose (local/demo full stack)
 
-Runs MySQL 8.4, the Laravel API (`php:8.4-cli-alpine`, `artisan serve`, port not published) and
-nginx serving the built SPA plus an `/api` proxy on **http://localhost:8080**.
+Runs MySQL 8.4, the Laravel API (`php:8.4-cli-alpine`, `artisan serve` with 4 workers, port not
+published) and nginx serving the built SPA plus an `/api` proxy on **http://localhost:8080**. The
+backend entrypoint waits for MySQL connectivity before running migrations.
 
 ```powershell
 Copy-Item .env.example .env     # bash: cp .env.example .env
@@ -108,12 +111,15 @@ docker compose up --build -d
 docker compose ps
 ```
 
-> **Not yet verified:** Docker was not installed on the machine where these files were authored.
-> `docker-compose.yml` parses cleanly and the same-origin flow was exercised with `npm run preview`,
-> but the images/nginx config have not actually been built or run. Treat the first
-> `docker compose up --build` as a deployment test. The Compose stack is plain HTTP on localhost;
-> see [docs/06-deployment-and-backup.md](docs/06-deployment-and-backup.md) for HTTPS, production
-> hardening and MySQL backup/restore.
+> **Verified (2026-12-19):** built and ran with Docker Engine 29.1.3 + Compose 2.40.3 in WSL2
+> Ubuntu 26.04 (Docker Desktop was not available on the Windows host). All three services reached
+> healthy, **41/41 end-to-end smoke checks** passed through nginx at `http://localhost:8080`, a
+> MySQL outage/restart drill recovered without restarting the backend container, and a dump→scratch
+> restore drill matched 15 of 16 table counts (only live `sessions` drifted after the dump). The
+> Compose stack is plain HTTP on localhost; see
+> [docs/06-deployment-and-backup.md](docs/06-deployment-and-backup.md) for HTTPS, production
+> hardening and MySQL backup/restore. Test secrets and the disposable stack were removed after
+> validation.
 
 ## Environment summary
 

@@ -26,6 +26,7 @@ class AuthTest extends TestCase
         $response->assertCreated()
             ->assertJsonPath('data.name', 'Juan Dela Cruz')
             ->assertJsonPath('data.email', 'juan@example.com')
+            ->assertJsonPath('data.role', 'student')
             ->assertJsonMissingPath('data.password')
             ->assertJsonMissingPath('data.remember_token');
 

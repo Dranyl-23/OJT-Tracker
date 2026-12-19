@@ -27,8 +27,48 @@ run_as_app() {
     su-exec www-data "$@"
 }
 
+# Wait for MySQL to accept connections before migrating. Compose's depends_on
+# handles first start, but a Docker daemon restart restarts containers without
+# dependency ordering; this avoids a crash loop while MySQL is still booting.
+wait_for_database() {
+    attempts=0
+    max_attempts="${DB_WAIT_ATTEMPTS:-60}"
+
+    while ! run_as_app php -r '
+        try {
+            new PDO(
+                sprintf(
+                    "mysql:host=%s;port=%s;dbname=%s",
+                    getenv("DB_HOST") ?: "127.0.0.1",
+                    getenv("DB_PORT") ?: "3306",
+                    getenv("DB_DATABASE") ?: ""
+                ),
+                getenv("DB_USERNAME") ?: "",
+                getenv("DB_PASSWORD") ?: "",
+                [PDO::ATTR_TIMEOUT => 3]
+            );
+            exit(0);
+        } catch (Throwable $e) {
+            fwrite(STDERR, $e->getMessage().PHP_EOL);
+            exit(1);
+        }
+    ' 2>/dev/null; do
+        attempts=$((attempts + 1))
+        if [ "$attempts" -ge "$max_attempts" ]; then
+            echo "ERROR: Database is not reachable after ${max_attempts} attempts." >&2
+            exit 1
+        fi
+        echo "Waiting for database (${attempts}/${max_attempts})..."
+        sleep 2
+    done
+}
+
 echo "Discovering packages..."
 run_as_app php artisan package:discover --ansi
+
+if [ "${DB_CONNECTION:-mysql}" = "mysql" ]; then
+    wait_for_database
+fi
 
 echo "Running database migrations..."
 run_as_app php artisan migrate --force --no-interaction --ansi

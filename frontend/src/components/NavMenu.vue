@@ -9,12 +9,12 @@ const route = useRoute();
 </script>
 
 <template>
-    <nav class="flex-1 space-y-5 overflow-y-auto px-3 py-4" aria-label="Main navigation">
+    <nav class="flex-1 space-y-6 overflow-y-auto px-4 py-6" aria-label="Main navigation">
         <div v-for="group in groups" :key="group.label">
-            <p class="px-3 pb-1.5 text-[11px] font-semibold tracking-wider text-slate-400 uppercase dark:text-slate-500">
+            <p class="px-3.5 pb-2 text-[10.5px] font-medium tracking-[0.14em] text-mute uppercase">
                 {{ group.label }}
             </p>
-            <ul class="space-y-0.5">
+            <ul class="space-y-1">
                 <li v-for="item in group.items" :key="item.name">
                     <RouterLink
                         :to="{ name: item.name }"
@@ -22,8 +22,8 @@ const route = useRoute();
                         :class="{ 'nav-link-active': route.name === item.name }"
                         :aria-current="route.name === item.name ? 'page' : undefined"
                     >
-                        <component :is="item.icon" class="size-[18px] shrink-0" aria-hidden="true" />
-                        {{ item.label }}
+                        <component :is="item.icon" class="size-[18px] shrink-0" :stroke-width="1.75" aria-hidden="true" />
+                        <span>{{ item.label }}</span>
                     </RouterLink>
                 </li>
             </ul>

@@ -4,7 +4,7 @@ This guide is for the student using the OJT Duty Hours Tracker. The app is a web
 
 ## 1. Create an account and sign in
 
-1. Open the app and choose **Create account**.
+1. Open the app (`/` displays the landing page) and choose **Get started** or **Create your account** (or **Sign in** if you already have an account).
 2. Enter your name, email, and a password of at least 8 characters containing letters and numbers. Confirm the password.
 3. After registering you are signed in automatically. New accounts start with the default policy: **486 required hours**, timezone **Asia/Manila**, **Monday–Friday** workdays, a **fixed 60-minute deductible break**, no overtime, no rounding.
 4. Use **Sign in** with your email/password on later visits. **Log out** is in the sidebar/profile menu; it ends the server session.

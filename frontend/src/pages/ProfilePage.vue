@@ -116,7 +116,12 @@ async function savePassword() {
         passwordForm.current_password = '';
         passwordForm.password = '';
         passwordForm.password_confirmation = '';
-        ui.success(response.data.message || 'Password updated.');
+        ui.notifyDialog({
+            tone: 'success',
+            title: 'Password updated',
+            message: response.data.message || 'Your password was updated and recorded in your audit trail.',
+            confirmLabel: 'Done',
+        });
     } catch (requestError) {
         const errors = fieldErrors(requestError);
         passwordErrors.value = errors;
@@ -174,19 +179,19 @@ onMounted(load);
         <div v-else class="grid gap-6 xl:grid-cols-2">
             <!-- Account -->
             <section class="card card-pad">
-                <div class="flex items-center gap-2.5">
-                    <span class="flex size-8 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300">
-                        <UserRound class="size-4" aria-hidden="true" />
+                <div class="flex items-start gap-3">
+                    <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent">
+                        <UserRound class="size-4" :stroke-width="1.75" aria-hidden="true" />
                     </span>
                     <div>
                         <h2 class="card-title">Account details</h2>
-                        <p class="text-xs text-slate-500 dark:text-slate-400">
+                        <p class="mt-1 text-xs leading-relaxed text-sub">
                             Used to sign in and shown across your dashboard.
                         </p>
                     </div>
                 </div>
 
-                <form class="mt-5 space-y-4" novalidate @submit.prevent="saveAccount">
+                <form class="mt-6 space-y-4" novalidate @submit.prevent="saveAccount">
                     <div>
                         <label for="profile-name" class="label">Full name</label>
                         <input
@@ -216,15 +221,15 @@ onMounted(load);
                         <p v-if="accountErrors.email" class="field-error">{{ accountErrors.email }}</p>
                     </div>
 
-                    <div v-if="auth.user?.created_at" class="rounded-xl bg-slate-50 px-3.5 py-2.5 text-xs text-slate-500 dark:bg-slate-950/50 dark:text-slate-400">
+                    <div v-if="auth.user?.created_at" class="rounded-[14px] border border-line bg-surface/40 px-4 py-3 text-xs text-sub">
                         Member since {{ formatDate(auth.user.created_at.slice(0, 10)) }}
-                        <template v-if="auth.user?.role"> · Role: {{ auth.user.role }}</template>
+                        <template v-if="auth.user?.role"> <span class="text-mute">·</span> Role: {{ auth.user.role }}</template>
                     </div>
 
                     <div class="flex justify-end pt-1">
-                        <button type="submit" class="btn btn-primary" :disabled="savingAccount">
+                        <button type="submit" class="btn btn-primary" :aria-disabled="savingAccount">
                             <Spinner v-if="savingAccount" />
-                            <Save v-else class="size-4" aria-hidden="true" />
+                            <Save v-else class="size-4" :stroke-width="1.75" aria-hidden="true" />
                             Save account details
                         </button>
                     </div>
@@ -233,19 +238,19 @@ onMounted(load);
 
             <!-- Password -->
             <section class="card card-pad">
-                <div class="flex items-center gap-2.5">
-                    <span class="flex size-8 items-center justify-center rounded-lg bg-amber-50 text-amber-600 dark:bg-amber-500/15 dark:text-amber-300">
-                        <KeyRound class="size-4" aria-hidden="true" />
+                <div class="flex items-start gap-3">
+                    <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-warning-soft text-warning">
+                        <KeyRound class="size-4" :stroke-width="1.75" aria-hidden="true" />
                     </span>
                     <div>
                         <h2 class="card-title">Change password</h2>
-                        <p class="text-xs text-slate-500 dark:text-slate-400">
+                        <p class="mt-1 text-xs leading-relaxed text-sub">
                             At least 8 characters with letters and numbers.
                         </p>
                     </div>
                 </div>
 
-                <form class="mt-5 space-y-4" novalidate @submit.prevent="savePassword">
+                <form class="mt-6 space-y-4" novalidate @submit.prevent="savePassword">
                     <div>
                         <label for="profile-current-password" class="label">Current password</label>
                         <input
@@ -288,15 +293,15 @@ onMounted(load);
                         </div>
                     </div>
 
-                    <p class="flex items-start gap-2 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-                        <ShieldCheck class="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+                    <p class="flex items-start gap-2.5 rounded-[14px] border border-line bg-surface/30 px-4 py-3 text-xs leading-relaxed text-sub">
+                        <ShieldCheck class="mt-0.5 size-3.5 shrink-0 text-accent" :stroke-width="1.75" aria-hidden="true" />
                         <span>Your current password is required. Changing it is recorded in your audit trail.</span>
                     </p>
 
                     <div class="flex justify-end pt-1">
-                        <button type="submit" class="btn btn-primary" :disabled="savingPassword">
+                        <button type="submit" class="btn btn-primary" :aria-disabled="savingPassword">
                             <Spinner v-if="savingPassword" />
-                            <KeyRound v-else class="size-4" aria-hidden="true" />
+                            <KeyRound v-else class="size-4" :stroke-width="1.75" aria-hidden="true" />
                             Update password
                         </button>
                     </div>
@@ -305,24 +310,24 @@ onMounted(load);
 
             <!-- Student profile -->
             <section class="card card-pad xl:col-span-2">
-                <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                    <div class="flex items-center gap-2.5">
-                        <span class="flex size-8 items-center justify-center rounded-lg bg-sky-50 text-sky-600 dark:bg-sky-500/15 dark:text-sky-300">
-                            <GraduationCap class="size-4" aria-hidden="true" />
+                <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                    <div class="flex items-start gap-3">
+                        <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-info-soft text-info">
+                            <GraduationCap class="size-4" :stroke-width="1.75" aria-hidden="true" />
                         </span>
                         <div>
                             <h2 class="card-title">Student &amp; OJT information</h2>
-                            <p class="text-xs text-slate-500 dark:text-slate-400">
+                            <p class="mt-1 text-xs leading-relaxed text-sub">
                                 Details printed on report headers and kept for your records. All fields are optional.
                             </p>
                         </div>
                     </div>
-                    <span class="badge badge-slate self-start sm:self-auto">
+                    <span class="badge badge-slate self-start sm:mt-1 sm:self-auto">
                         {{ completedFields }} of {{ STUDENT_FIELDS.length }} fields completed
                     </span>
                 </div>
 
-                <form class="mt-5" novalidate @submit.prevent="saveStudent">
+                <form class="mt-6" novalidate @submit.prevent="saveStudent">
                     <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                         <div v-for="field in STUDENT_FIELDS" :key="field.key">
                             <label :for="`student-${field.key}`" class="label">{{ field.label }}</label>
@@ -340,16 +345,16 @@ onMounted(load);
                         </div>
                     </div>
 
-                    <div class="mt-5 flex flex-col-reverse items-stretch justify-end gap-2 sm:flex-row sm:items-center">
-                        <p class="flex-1 text-xs text-slate-500 dark:text-slate-400">
+                    <div class="mt-6 flex flex-col-reverse items-stretch justify-end gap-3 border-t border-line pt-5 sm:flex-row sm:items-center">
+                        <p class="flex-1 text-xs leading-relaxed text-sub">
                             Time zone for all records:
-                            <strong class="font-semibold text-slate-700 dark:text-slate-200">{{ ojt.policy?.timezone || 'Asia/Manila' }}</strong>
-                            · Change it in
-                            <RouterLink :to="{ name: 'settings' }" class="font-semibold text-indigo-600 hover:text-indigo-500 dark:text-indigo-400">Settings</RouterLink>.
+                            <strong class="font-medium text-fg">{{ ojt.policy?.timezone || 'Asia/Manila' }}</strong>
+                            <span class="text-mute">·</span> Change it in
+                            <RouterLink :to="{ name: 'settings' }" class="text-link">Settings</RouterLink>.
                         </p>
-                        <button type="submit" class="btn btn-primary" :disabled="savingStudent">
+                        <button type="submit" class="btn btn-primary" :aria-disabled="savingStudent">
                             <Spinner v-if="savingStudent" />
-                            <Save v-else class="size-4" aria-hidden="true" />
+                            <Save v-else class="size-4" :stroke-width="1.75" aria-hidden="true" />
                             Save student profile
                         </button>
                     </div>

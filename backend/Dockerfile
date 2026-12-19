@@ -26,11 +26,12 @@ FROM php:8.4-cli-alpine
 
 WORKDIR /var/www/html
 
-# pdo_mysql for MySQL; su-exec to drop privileges in the entrypoint.
+# pdo_mysql for MySQL; pcntl/posix let artisan serve honour
+# PHP_CLI_SERVER_WORKERS; su-exec drops privileges in the entrypoint.
 # mbstring, dom, xml, openssl, curl and pdo_sqlite are compiled into the
 # official php:8.4-cli-alpine image (dompdf + Laravel need them).
 RUN apk add --no-cache su-exec \
-    && docker-php-ext-install pdo_mysql
+    && docker-php-ext-install pdo_mysql pcntl posix
 
 COPY --from=vendor /app /var/www/html
 

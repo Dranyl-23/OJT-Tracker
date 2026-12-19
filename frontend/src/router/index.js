@@ -6,17 +6,29 @@ import AuthLayout from '@/layouts/AuthLayout.vue';
 const routes = [
     {
         path: '/',
+        name: 'landing',
+        component: () => import('@/pages/LandingPage.vue'),
+    },
+    {
+        path: '/login',
         component: AuthLayout,
         meta: { guestOnly: true },
         children: [
             {
-                path: 'login',
+                path: '',
                 name: 'login',
                 component: () => import('@/pages/LoginPage.vue'),
                 meta: { title: 'Sign in' },
             },
+        ],
+    },
+    {
+        path: '/register',
+        component: AuthLayout,
+        meta: { guestOnly: true },
+        children: [
             {
-                path: 'register',
+                path: '',
                 name: 'register',
                 component: () => import('@/pages/RegisterPage.vue'),
                 meta: { title: 'Create account' },
@@ -24,7 +36,7 @@ const routes = [
         ],
     },
     {
-        path: '/',
+        path: '/dashboard',
         component: AppLayout,
         meta: { requiresAuth: true },
         children: [
@@ -35,49 +47,49 @@ const routes = [
                 meta: { title: 'Dashboard' },
             },
             {
-                path: 'attendance',
+                path: '/attendance',
                 name: 'attendance',
                 component: () => import('@/pages/AttendancePage.vue'),
                 meta: { title: 'Attendance' },
             },
             {
-                path: 'history',
+                path: '/history',
                 name: 'history',
                 component: () => import('@/pages/HistoryPage.vue'),
                 meta: { title: 'Attendance history' },
             },
             {
-                path: 'calendar',
+                path: '/calendar',
                 name: 'calendar',
                 component: () => import('@/pages/CalendarPage.vue'),
                 meta: { title: 'Calendar' },
             },
             {
-                path: 'activities',
+                path: '/activities',
                 name: 'activities',
                 component: () => import('@/pages/ActivitiesPage.vue'),
                 meta: { title: 'Daily activities' },
             },
             {
-                path: 'reports',
+                path: '/reports',
                 name: 'reports',
                 component: () => import('@/pages/ReportsPage.vue'),
                 meta: { title: 'Reports' },
             },
             {
-                path: 'audit',
+                path: '/audit',
                 name: 'audit',
                 component: () => import('@/pages/AuditPage.vue'),
                 meta: { title: 'Audit trail' },
             },
             {
-                path: 'settings',
+                path: '/settings',
                 name: 'settings',
                 component: () => import('@/pages/SettingsPage.vue'),
                 meta: { title: 'OJT settings' },
             },
             {
-                path: 'profile',
+                path: '/profile',
                 name: 'profile',
                 component: () => import('@/pages/ProfilePage.vue'),
                 meta: { title: 'Profile' },
@@ -96,7 +108,9 @@ const router = createRouter({
     history: createWebHistory(),
     routes,
     scrollBehavior(to, from, savedPosition) {
-        return savedPosition || { top: 0 };
+        if (savedPosition) return savedPosition;
+        if (to.hash) return { el: to.hash, behavior: 'smooth' };
+        return { top: 0 };
     },
 });
 
@@ -110,7 +124,7 @@ router.beforeEach(async (to) => {
     if (to.meta.requiresAuth && !auth.isAuthenticated) {
         return {
             name: 'login',
-            query: to.fullPath && to.fullPath !== '/' ? { redirect: to.fullPath } : {},
+            query: to.fullPath && to.fullPath !== '/dashboard' ? { redirect: to.fullPath } : {},
         };
     }
 

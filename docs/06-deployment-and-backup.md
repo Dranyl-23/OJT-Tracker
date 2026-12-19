@@ -17,7 +17,7 @@ Use **`localhost`** for both apps in local dev. Cookies ignore ports, so `localh
 - Composer 2.x.
 - Node.js 20+ and npm (tested with Node 25 / npm 11; Docker image uses Node 22).
 - MySQL 8.x (local: XAMPP MySQL) for running the app; tests run on in-memory SQLite and need no server.
-- Docker Desktop/Engine + Compose plugin only if using Docker Compose (not installed on the machine where the Compose files were authored).
+- Docker Desktop/Engine + Compose plugin only if using Docker Compose. The bundled stack was validated with Docker Engine 29.1.3 + Compose 2.40.3 in WSL2 Ubuntu 26.04; Docker Desktop was not available on the authoring Windows host.
 
 ## 3. Local development (two processes)
 
@@ -107,12 +107,12 @@ Vite inlines `VITE_*` variables at build time. Changing them requires a dev-serv
 
 ## 4. Docker Compose (local/demo full stack)
 
-> **Verification status:** Docker was not installed on the authoring machine, so these files were authored and reviewed, and `docker-compose.yml` was parsed with Symfony YAML, but images were **not** built or run. The equivalent same-origin flow was exercised locally with `npm run preview` proxying `/api` to `artisan serve` (15/15 checks). Treat the first `docker compose up --build` as a deployment test.
+> **Verification status (2026-12-19):** built and run successfully with Docker Engine 29.1.3 + Compose 2.40.3 in WSL2 Ubuntu 26.04 (Docker Desktop was unavailable on the Windows host). All services reached healthy and **41/41 end-to-end smoke checks** passed through nginx at `http://localhost:8080`. The entrypoint's DB-wait retry was proven with a MySQL-stop/backend-restart drill (backend stayed running and recovered healthy without a restart), and a MySQL dump→restore drill into a scratch database matched 15/16 table counts (only `sessions` drifted as live traffic added rows after the dump). The stack is disposable; test secrets were kept outside the repo and removed afterwards.
 
 Files:
 
 - `docker-compose.yml` — `mysql`, `backend`, `frontend` services, named `mysql_data` volume, private `ojt` network; only the frontend port is published.
-- `backend/Dockerfile` + `backend/docker/entrypoint.sh` — multi-stage Composer build (no dev packages), `php:8.4-cli-alpine` + `pdo_mysql`, runs as `www-data`.
+- `backend/Dockerfile` + `backend/docker/entrypoint.sh` — multi-stage Composer build (no dev packages), `php:8.4-cli-alpine` + `pdo_mysql`, `pcntl` and `posix` (so `PHP_CLI_SERVER_WORKERS` is honoured), runs as `www-data`.
 - `frontend/Dockerfile` + `frontend/nginx.conf` — `node:22-alpine` build (`npm ci`, `npm run build`), then `nginx:1.27-alpine` serving `dist` and proxying `/api/` to `backend:8000` with security headers.
 
 ### 4.1 First run
@@ -131,7 +131,7 @@ Open **http://localhost:8080** (change `APP_PORT` in `.env` to publish a differe
 Startup order and behaviour:
 
 1. `mysql` initialises the `ojt_tracker` database/user and becomes healthy via `mysqladmin ping`.
-2. `backend` starts once MySQL is healthy. Its entrypoint requires `APP_KEY`, prepares writable `storage`/`bootstrap/cache` for `www-data`, runs `php artisan package:discover`, `php artisan migrate --force`, and `php artisan optimize` (config/route/view/event caches), then starts `artisan serve --host=0.0.0.0 --port=8000`. Composer is invoked with `--no-dev`, so Laravel Boost/Pint/PHPUnit are absent.
+2. `backend` starts once MySQL is healthy. Its entrypoint requires `APP_KEY`, prepares writable `storage`/`bootstrap/cache` for `www-data`, runs `php artisan package:discover`, waits for MySQL connectivity with a PDO retry loop (`DB_WAIT_ATTEMPTS`, default 60 attempts × 2s) before `php artisan migrate --force`, runs `php artisan optimize` (config/route/view/event caches), then starts `artisan serve --host=0.0.0.0 --port=8000` with `PHP_CLI_SERVER_WORKERS=4` (master + 4 workers). Composer is invoked with `--no-dev`, so Laravel Boost/Pint/PHPUnit are absent. The retry loop matters when the Docker daemon restarts containers without Compose ordering: the backend waits instead of crash-looping until MySQL is ready.
 3. `frontend` starts once `GET /api/health` reports `{"status":"ok"}`. The SPA build uses `.env.production` (`VITE_API_BASE_URL=/api`) and nginx proxies `/api/` to the backend on the private network.
 
 ### 4.2 Operations
@@ -255,10 +255,12 @@ docker compose start backend frontend
 
 Verify after restore: log in, check Dashboard totals, History, Reports export, and `GET /api/audit-logs`. Spot-check row counts (`users`, `attendance_records`, `ojt_policies`, `audit_logs`) against the source.
 
+**Restore drill evidence (2026-12-19, Compose):** the POSIX dump command above produced a 66 KB / 553-line dump ending in `-- Dump completed`. It was restored with the `mysql` client into a scratch `ojt_restore_drill` database. Exact `COUNT(*)` matched for 15 of 16 tables — all application tables matched (`users=1`, `ojt_policies=2`, `attendance_records=1`, `attendance_corrections=1`, `audit_logs=15`, `migrations=11`, and the empty tables); only `sessions` differed (47 in the dump vs 55 live) because new sessions were created after the dump. The scratch database was dropped afterwards.
+
 ### Recommended routine
 
 - Automated daily dump (Task Scheduler/cron/systemd timer) outside the web root; retain e.g. 7 daily + 4 weekly copies, encrypted at rest and stored off-machine (cloud storage bucket with versioning or an encrypted external drive). For a single-user tracker, a weekly manual dump is the minimum.
-- Run a restore drill into a scratch database periodically: `mysqldump ... | mysql scratch_db`, then compare counts. A backup that has never been restored is unverified.
+- Run a restore drill into a scratch database periodically: `mysqldump ... | mysql scratch_db`, then compare counts. A backup that has never been restored is unverified (a first Compose drill was completed on 2026-12-19; see above).
 - Do not store backups in `backend/public` or any web-served directory.
 - If the app grows to require point-in-time recovery, enable MySQL binary logs and ship them; not configured here.
 

@@ -28,7 +28,7 @@ Run each from the stated directory.
 | Frontend build | `cd frontend && npm run build` |
 | Frontend preview (proxies `/api`) | `cd frontend && npm run preview` (`http://localhost:4173`) |
 | Local dev helpers | `powershell scripts/dev-backend.ps1`, `powershell scripts/dev-frontend.ps1` (or `scripts/*.sh`) |
-| Full stack via Docker | `cp .env.example .env`, fill secrets, `docker compose up --build` (`http://localhost:8080`) — unverified here (no Docker on this machine) |
+| Full stack via Docker | `cp .env.example .env`, fill secrets, `docker compose up --build` (`http://localhost:8080`) — verified in WSL2 with Docker Engine 29.1.3 + Compose 2.40.3 (41/41 smoke checks; see `docs/08-test-report.md`) |
 
 Use `localhost` for both apps in local dev (not `127.0.0.1`) so cookies stay same-site across ports.
 

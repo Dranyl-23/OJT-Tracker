@@ -17,7 +17,7 @@ Date of final run: **2026-12-19** (Asia/Manila). This report covers the final `b
 | Backend URL | `http://localhost:8000` |
 | Frontend dev URL | `http://localhost:5173` |
 | Frontend preview URL | `http://localhost:4173` (same-origin `/api` proxy) |
-| Docker | **Not installed** — Compose stack not executed (see gaps) |
+| Docker | **Validated** with Docker Engine 29.1.3 + Compose 2.40.3 in WSL2 Ubuntu 26.04 (Docker Desktop not installed on the Windows host). Compose containers: `mysql:8.4` (8.4.13), `php:8.4-cli-alpine` (PHP 8.4.29), `nginx:1.27-alpine` (nginx 1.27.5); frontend built on `node:22-alpine` |
 
 ## 2. Automated backend suite
 
@@ -31,8 +31,8 @@ php artisan test
 Result:
 
 ```
-Tests:    165 passed (1664 assertions)
-Duration: ~7.7s
+Tests:    165 passed (1665 assertions)
+Duration: ~13.0s
 ```
 
 All tests use in-memory SQLite and `RefreshDatabase`; no MySQL state is touched. `vendor/bin/pint` reports no style violations.
@@ -52,19 +52,20 @@ Test files and focus:
 | `tests/Feature/AuditLogTest.php` | Audit actions, before/after payloads, ordering, owner scoping, immutability |
 | `tests/Feature/CrossOriginAuthTest.php` | Credentialed CORS preflight/response headers, untrusted origins, multi-origin matching, `/api/csrf-cookie`, stateful cross-origin login with `HttpOnly`/`SameSite=Lax` session cookie, trusted-proxy client IP (and untrusted peer ignored) |
 
-Earlier in the project (pre-split monolith) the suite stood at **156 tests / 1612 assertions**, all passing after fixing the issues listed in section 5. The split added `CrossOriginAuthTest` (9 tests / 52 assertions), replaced the obsolete SPA-shell test with `test_backend_no_longer_serves_the_spa_shell`, and the final total is **165 / 1664**.
+Earlier in the project (pre-split monolith) the suite stood at **156 tests / 1612 assertions**, all passing after fixing the issues listed in section 5. The split added `CrossOriginAuthTest` (9 tests / 52 assertions), replaced the obsolete SPA-shell test with `test_backend_no_longer_serves_the_spa_shell`, and Compose validation added a registration-response `role` assertion in `AuthTest`, for a final total of **165 / 1665**.
 
 ## 3. End-to-end smoke tests
 
-Three scripted smoke runs exercised the real HTTP stack (not mocked), with a disposable account per run. All smoke users and their records were deleted afterwards; the database was verified back to **0 users / 0 attendance records / 0 audit rows**.
+Four scripted smoke runs exercised the real HTTP stack (not mocked), with a disposable account per run. All smoke users and their records were deleted afterwards; the database was verified back to **0 users / 0 attendance records / 0 audit rows**. (The final Compose run ran against a disposable Compose volume that was removed entirely with `docker compose down -v`.)
 
 | Run | Topology | Checks | Result |
 |---|---|---|---|
 | Monolith (pre-split baseline) | Laravel served API + SPA on one origin | 31 | **31/31 passed** |
 | Split dev | Vite `:5173` ↔ Laravel `:8000` cross-origin, credentialed CORS + CSRF | 25 | **25/25 passed** |
 | Split production-build preview | Vite preview `:4173` serving `frontend/dist`, `/api` proxied to `:8000` (mirrors nginx) | 15 | **15/15 passed** |
+| Docker Compose full stack | nginx `:8080` → Laravel API → MySQL 8.4 (`docker compose up --build`) | 41 | **41/41 passed** |
 
-Total: **71/71 smoke checks passed**.
+Total: **112/112 smoke checks passed**.
 
 What the split runs covered:
 
@@ -74,7 +75,16 @@ What the split runs covered:
 - `GET /api/csrf-cookie` → `204` + readable `XSRF-TOKEN`; a POST without `X-XSRF-TOKEN` → `419`.
 - Register → session → `/api/me` across origins (session cookie works across `localhost` ports).
 - Settings v2 creation, time in/out, correction request/apply (420 rendered minutes, 60 break, self-corrected, unverified), activity log, dashboard (420 rendered / 18000 required after the v2 policy), calendar (2026-12-14 = 420), CSV (headers, row, totals), PDF (`%PDF-` magic, >1 KB), audit actions, logout, post-logout 401.
-- Production build served by preview: hashed JS/CSS, self-hosted Instrument Sans `@font-face`, Tailwind components, `/api` proxy health/CSRF/register/session/time-in/time-out/dashboard/PDF/logout all working on one origin.
+- Production build served by preview: hashed JS/CSS, self-hosted webfont `@font-face` (Instrument Sans at the time of that run; replaced by Geist in the UI redesign), Tailwind components, `/api` proxy health/CSRF/register/session/time-in/time-out/dashboard/PDF/logout all working on one origin.
+
+### Docker Compose run (2026-12-19)
+
+Ran against the real stack built by `docker compose up --build`: `mysql:8.4` (8.4.13), `php:8.4-cli-alpine` (PHP 8.4.29) and `nginx:1.27-alpine` (nginx 1.27.5) at `http://localhost:8080`. An initial attempt hit 502s because Docker was still starting the containers; after waiting for all services healthy, the first full run scored **40/41**, exposing a real bug (`POST /api/register` returned `role: null`). After fixing `User` and rebuilding the backend image, the rerun passed **41/41**:
+
+- **SPA through nginx:** `GET /` serves the built `index.html` with `no-cache` and all security headers (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, CSP); `/login`, `/history`, `/reports` SPA fallbacks; hashed JS/CSS with immutable caching; self-hosted webfont woff2 (Instrument Sans at that run; now Geist); missing hashed asset → 404 (not the SPA shell).
+- **Auth/session:** `GET /api/health` through the `/api` proxy; unauthenticated `/api/me` → 401 JSON; `/api/csrf-cookie` → 204 with readable `XSRF-TOKEN` and `HttpOnly` + `SameSite=Lax` session cookie; POST without `X-XSRF-TOKEN` → 419; register → 201 (password hidden, `role: student`) with session; session `/api/me`; logout → 200 then `/api/me` 401; login restores the session with new HttpOnly/CSRF cookies; final logout.
+- **Domain flows:** settings default v1 (29160 min, `Asia/Manila`, Mon–Fri, fixed 60) → PUT creates immutable v2 (required 18000) and an identical repeat is a no-op; time-in/active/duplicate time-in 409/time-out; remarks; correction request snapshots the original and stays pending; apply recomputes 480 gross / 60 break / 420 net/rendered/regular, sets `is_self_corrected=true`, `verification_status=unverified`, `policy_version=2`; a second apply returns 409 `correction_already_reviewed`.
+- **Reads/reports/audit:** activities create/update/date filter/delete; dashboard shows the v2 target (18000 required, 420 rendered, 17580 remaining, 1 self-corrected); calendar 420 min on 2026-12-14; attendance history and detail audit actions; report summary totals; CSV with UTF-8 BOM, 11 quoted headers, corrected row and 11-column totals; PDF `%PDF-` with the correct filename; audit log contains all mutation/export actions including `reports.exported` and latest `activity.deleted`.
 
 ### Note on the first preview run
 
@@ -82,11 +92,35 @@ The first preview smoke run passed the 9 API checks but failed the 6 static-asse
 
 ## 4. Build, static analysis and operations checks
 
-- `cd frontend && npm run build` → success: 2331 modules transformed; `dist/index.html` + hashed assets; CSS **62.70 kB** (10.29 kB gzip) containing the four Instrument Sans `@font-face` rules, Tailwind component classes and dark-mode variant; four woff2 fonts emitted.
+- `cd frontend && npm run build` → success: 2331 modules transformed in ~1.2s; `dist/index.html` + hashed assets. After the UI redesign: main CSS **56.08 kB** (10.31 kB gzip) plus a lazy `UiModal` CSS chunk (0.46 kB / 0.19 kB gzip) containing the two Geist `@font-face` rules, semantic design tokens, components and dark-mode variant; two self-hosted variable Geist woff2 files emitted (latin 29.40 kB, latin-ext 16.51 kB); main JS 203.36 kB (75.56 kB gzip) plus route-lazy chunks.
 - `cd backend && php artisan optimize` → config, events, routes, views cached successfully, then `optimize:clear`. This proves there are no closure routes blocking `route:cache` (the `/api/csrf-cookie` closure was replaced with an invokable controller for this reason).
 - PowerShell dev scripts parsed with the PowerShell language parser: 0 syntax errors. They were not executed end-to-end because the developer's own Vite/backend servers were already running on the target ports during verification (the same commands were run manually).
-- `docker-compose.yml` parsed successfully with Symfony YAML (services: `mysql`, `backend`, `frontend`). Docker itself is unavailable here, so no image build or `docker compose up` was performed.
-- POSIX shell scripts (`scripts/*.sh`) were reviewed but not executed (no `sh` available in this Windows environment).
+- Browser routing check with headless Chrome against the Vite dev server: unauthenticated `/` and guarded paths (e.g. `/history`) render the login form, `/login` shows "Welcome back", and `/register` shows "Create your account"; `npm run build` succeeds after the fix (defect #16).
+- `docker compose up -d --build --wait` built the backend and frontend images and brought all three services (`mysql`, `backend`, `frontend`) to healthy. The 41/41 end-to-end smoke run passed through nginx at `http://localhost:8080` (section 3).
+- Worker/privilege check: `docker top` showed the `artisan serve` master plus 4 PHP built-in-server workers, all running as uid 82 (`www-data`); backend logs contained no `PHP_CLI_SERVER_WORKERS`/`pcntl` warning.
+- MySQL outage/restart drill: stopped `mysql`, restarted `backend`; the entrypoint logged `Waiting for database (1/60)` … `(10/60)`, the container stayed `running` with `RestartCount=0`, and nginx returned 502 while the database was down. Starting `mysql` again let the entrypoint finish migrations and start the server; `backend` reached healthy and `/api/health` through nginx returned 200 without a manual restart.
+- Backup/restore drill: the documented Compose `mysqldump` command produced a 66 KB, 553-line dump with `-- Dump completed`. Restoring into a scratch `ojt_restore_drill` database matched exact `COUNT(*)` for 15 of 16 tables (all application tables); `sessions` differed (47 in dump vs 55 live) only because sessions were created after the dump. The scratch database was dropped.
+- POSIX shell scripts (`scripts/*.sh`) and container-related files are pinned to LF via the root `.gitattributes`; the dev helper scripts were not executed end-to-end because the developer's own servers were already using the target ports (the equivalent commands were exercised manually and in WSL2 Bash during Compose validation).
+
+### UI redesign verification (2026-12-19)
+
+The SPA was restyled toward a warm editorial reference (oversized medium-weight display type, `#F4F1EA` paper / `#161513` ink light palette, true-black `#000` dark palette with `#0E0E0E` cards, hairline borders, pill controls, quiet ambient glows) without changing backend logic, API usage or page workflows. Geist is self-hosted as variable `woff2` (latin + latin-ext), the old Instrument Sans files were removed, and an inline SVG favicon was added to avoid a `/favicon.ico` 404 under the CSP (`img-src 'self' data:`). `index.html` and `stores/ui.js` keep `color-scheme`, root background and `meta[name="theme-color"]` synchronized with light/dark.
+
+Headless Chrome 159 (CDP) against the running Vite dev server (`:5173`) and Laravel API (`:8000`) verified the redesign with a disposable seeded account (policy v1→v2, five completed sessions across Dec 14–18 with late arrival, overtime, self-corrected records, applied/pending/rejected corrections and remarks, six activity logs, student profile, one active session; all created through real API calls):
+
+- **Routes and themes:** 10 authenticated routes (dashboard, attendance, history, calendar, activities, reports, audit, settings, profile, 404) plus login/register and guest 404 captured and asserted at 1440×1000 desktop and 390×844 mobile in light and dark (auth pages in light/dark desktop and light mobile; core mobile pages in dark too). Every check confirmed matching dark class, root background (`rgb(244, 241, 234)` / `rgb(0, 0, 0)`), `color-scheme`, `theme-color` meta, rendered `h1`, no stuck loading indicator and **zero horizontal overflow**.
+- **Interactions:** completed/pending/rejected correction detail modals (remarks, correction cards, audit snapshots), mobile navigation drawer, runtime light/dark toggle (class, meta, storage and background all updated), logout, and UI sign-in back to the account.
+- **Empty and error states:** a second fresh disposable account rendered empty states on dashboard, attendance, history, calendar, activities, reports, settings and profile; blocking `/api/dashboard` produced the error state with "Try again", and unblocking + clicking recovered the dashboard. Diagnostics recorded 0 uncaught exceptions, 0 console errors and 0 failed requests (only expected guest `/api/me` 401s).
+- **Cleanup:** both disposable accounts, their audit rows and all cascade-owned records were deleted explicitly; the pre-existing local user (`id` 7) and its data were left untouched.
+
+### Landing page verification (2026-12-19)
+
+Added a public GSAP-animated landing page at `/` (`LandingPage.vue`) and moved the protected dashboard to `/dashboard` (preserving `/attendance`, `/history`, `/calendar`, `/activities`, `/reports`, `/audit`, `/settings`, and `/profile` under `AppLayout`). Verified after the final edit:
+
+- `cd frontend && npm run build` succeeded (`2347` modules transformed; `LandingPage` split into its own lazy chunk at `154.71 kB` / `55.87 kB` gzip).
+- Headless Chrome (CDP) served `frontend/dist` with stubbed `/api/me` (401 guest / 200 authenticated) and `/api/dashboard` endpoints:
+  - Guest `/` rendered `"Every duty minute, accounted for."`, hero pill and primary CTAs (`opacity: 1`, `visibility: visible`), clean dashboard preview frame without overlapping floating chips, animated hero/stat counters (`68%`, `600h`, `408h`, `192h`; `3`, `100%`, `2`, `0`), top scroll-progress hairline, hero scroll parallax, velocity-reactive marquee, active nav section tracking (`Features`, `How it works`), per-card ScrollTrigger micro-animations (`8h 02m` attendance counter, calendar wave, break segments, activity checklist, report tiles, audit dots, policy version chain `v1-v2-v3`), scrubbed 3-step timeline (`Step 03 / 03`, `3` lit dots/cards), privacy architectural reveal, bottom CTA bloom, light (`rgb(244, 241, 234)`) and dark (`rgb(0, 0, 0)`) themes, zero hidden nodes (`0`), zero console/runtime errors, and zero horizontal overflow at `1440×1000` and `390×844` (plus verified `prefers-reduced-motion: reduce` keeps all content visible with progress bar at `scaleX(0)`).
+  - Route guards and links: guest `/dashboard` → `/login`, guest `/history` → `/login?redirect=/history`, AuthLayout logo → `/`, guest 404 → `/` ("Back to home"), authenticated `/` → `"Open your dashboard"` / `"Dashboard"` CTA, and authenticated `/login` → `/dashboard`.
 
 ## 5. Defects found and fixed during the project
 
@@ -101,12 +135,20 @@ The first preview smoke run passed the 9 API checks but failed the 6 static-asse
 | 7 | Root `.gitignore` ignored `frontend/.env.production` (unanchored `.env.production` pattern) | Patterns anchored to the repository root; the frontend build profile is committed |
 | 8 | Scaffold CI ran at the repository root, which no longer contains `artisan` | `.github/workflows/tests.yml` runs backend tests with `working-directory: backend` and adds a frontend `npm ci && npm run build` job |
 | 9 | Scaffold `DatabaseSeeder` created a known-password `test@example.com` account | Seeder intentionally empty; no demo/test accounts can be created by deployment steps |
+| 10 | `backend/.dockerignore` excluded `docker/`, so `COPY docker/entrypoint.sh` failed the first Compose image build | Removed the `docker` ignore entry; backend image builds successfully |
+| 11 | `frontend/.dockerignore` excluded `nginx.conf`, so the nginx stage failed the first Compose image build | Removed the `nginx.conf` ignore entry; frontend image builds successfully |
+| 12 | Backend image lacked `pcntl`/`posix`, so Compose's `PHP_CLI_SERVER_WORKERS=4` was ignored with a warning | Installed `pcntl` and `posix` in `backend/Dockerfile`; `docker top` confirms 1 master + 4 workers all as `www-data`, no warning |
+| 13 | A Docker daemon restart started `backend` before MySQL was ready; the entrypoint crash-looped on migrations | Added `wait_for_database()` PDO retry loop (`DB_WAIT_ATTEMPTS`, default 60 × 2s) before migrations in `backend/docker/entrypoint.sh`; the MySQL-stop/backend-restart drill stayed up with 0 restarts and recovered healthy |
+| 14 | With `core.autocrlf=true` on Windows, POSIX scripts, nginx config, Dockerfiles and Compose file checked out as CRLF | Added root `.gitattributes` forcing `eol=lf` for `*.sh`, `*.conf`, `Dockerfile`, `docker-compose.yml`; normalized working copies |
+| 15 | `POST /api/register` returned `"role": null` because the DB default (`student`) was not hydrated onto the fresh model | Added `User::$attributes` default `role = student`; `AuthTest` asserts `data.role = student` (165 tests / 1665 assertions). Found by the Compose smoke test, which now passes |
+| 16 | Visiting `/` unauthenticated showed only the AuthLayout sidebar/theme toggle with an empty `RouterView` (no login form): two top-level `/` route records conflicted and the guest layout matched `/` without a child | Moved auth layout routes to `/login` and `/register` with empty-path children, leaving `/` uniquely the protected dashboard so the guard redirects guests to login; verified with headless Chrome (`/`, `/login`, `/register`, `/history`; `npm run build` succeeds) |
+| 17 | History correction cards displayed the proposed correction date using its UTC calendar date instead of the policy timezone (a 07:55 Asia/Manila correction on Dec 18 showed "Dec 17") | The proposed date now uses `formatTime(proposed_time_in_at, tz, { month: 'short', day: 'numeric' })`; verified in the history detail modal during the UI redesign browser pass |
 
 ## 6. Coverage assessment
 
-**Well covered:** duration math matrix, policy version immutability, duplicate time-in protection, break state machine, correction audit/self-correction semantics, ownership isolation, report totals/CSV/PDF, dashboard/calendar aggregation, auth/session/CSRF/CORS, trusted proxy IP handling.
+**Well covered:** duration math matrix, policy version immutability, duplicate time-in protection, break state machine, correction audit/self-correction semantics, ownership isolation, report totals/CSV/PDF, dashboard/calendar aggregation, auth/session/CSRF/CORS, trusted proxy IP handling, and the Docker Compose stack (nginx SPA + `/api` proxy, MySQL 8.4, `www-data` workers, entrypoint DB-wait recovery, dump→scratch restore drill).
 
-**Partially covered / manual only:** browser rendering (responsive layout, dark theme, focus states) was exercised via the SPA pages and build, but no automated browser E2E (Playwright/Cypress) exists; Docker/nginx runtime is unverified; MySQL concurrency was exercised functionally but not load-tested; email flows (verification/reset) are out of scope; backup/restore procedures are documented but no restore drill was run.
+**Partially covered / manual only:** the redesigned UI was verified in headless Chrome across desktop/mobile, light/dark, empty/error states and key modals (section 4), but the CDP verification scripts were disposable and no automated browser E2E (Playwright/Cypress) is checked into the repository; keyboard focus-ring styling was reviewed via CSS/markup rather than exhaustively scripted; Compose was validated with Docker Engine in WSL2 (not Docker Desktop on Windows) and was not load-tested; MySQL concurrency was exercised functionally but not load-tested; email flows (verification/reset) are out of scope; one restore drill completed but no scheduled backup automation or off-machine retention exists.
 
 ## 7. Reproduce
 
@@ -128,6 +170,13 @@ npm run build
 
 # Same-origin preview (mirrors nginx)
 # terminal 2: npm run preview   -> http://localhost:4173
+
+# Docker Compose full stack (requires Docker Engine/Desktop + Compose plugin)
+# from repository root; create .env from .env.example and fill APP_KEY, DB_PASSWORD, DB_ROOT_PASSWORD
+docker compose up --build -d --wait
+docker compose ps                    # all healthy; open http://localhost:8080
+docker compose logs -f backend
+docker compose down -v --rmi local   # remove containers, network, DB volume, locally built images
 ```
 
 See [06-deployment-and-backup.md](06-deployment-and-backup.md) for full setup and [05-security-review.md](05-security-review.md) for the residual-risk list.

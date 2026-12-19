@@ -5,6 +5,11 @@ import ErrorState from '@/components/ErrorState.vue';
 import LoadingState from '@/components/LoadingState.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import Spinner from '@/components/Spinner.vue';
+import ConfirmDialog from '@/components/ConfirmDialog.vue';
+import UiDatePicker from '@/components/UiDatePicker.vue';
+import UiRadioGroup from '@/components/UiRadioGroup.vue';
+import UiSelect from '@/components/UiSelect.vue';
+import UiTimePicker from '@/components/UiTimePicker.vue';
 import { settingsApi } from '@/services/endpoints';
 import { errorMessage, fieldErrors } from '@/services/api';
 import { useOjtStore } from '@/stores/ojt';
@@ -72,6 +77,7 @@ const loading = ref(true);
 const error = ref('');
 const saving = ref(false);
 const formErrors = ref({});
+const resetConfirmOpen = ref(false);
 
 const form = reactive({
     required_hours: '',
@@ -106,8 +112,8 @@ const timezones = computed(() => {
     return Array.from(set).sort((a, b) => a.localeCompare(b));
 });
 
-const breakHint = computed(() => BREAK_POLICIES.find((item) => item.value === form.break_policy)?.hint || '');
 const roundingDisabled = computed(() => form.rounding_mode === 'none');
+const timezoneOptions = computed(() => timezones.value.map((zone) => ({ value: zone, label: zone })));
 
 const breakSummary = (policy) => {
     if (policy.break_policy === 'none') return 'None';
@@ -189,11 +195,8 @@ function validate() {
     return Object.keys(errors).length === 0;
 }
 
-async function save() {
-    if (saving.value || !active.value) return;
-    if (!validate()) return;
-
-    const payload = {
+function formPayload() {
+    return {
         required_minutes: hoursToMinutes(form.required_hours),
         start_date: form.start_date,
         target_end_date: form.target_end_date || null,
@@ -210,6 +213,52 @@ async function save() {
         daily_regular_minutes: hoursToMinutes(form.daily_regular_hours),
         overtime_enabled: Boolean(form.overtime_enabled),
     };
+}
+
+function policyPayload(policy) {
+    return {
+        required_minutes: Number(policy.required_minutes ?? 0),
+        start_date: policy.start_date || '',
+        target_end_date: policy.target_end_date || null,
+        workdays: [...(policy.workdays || [])].map(Number).sort((a, b) => a - b),
+        shift_start: policy.shift_start ? policy.shift_start.slice(0, 5) : null,
+        shift_end: policy.shift_end ? policy.shift_end.slice(0, 5) : null,
+        timezone: policy.timezone || 'Asia/Manila',
+        break_policy: policy.break_policy || 'fixed',
+        fixed_break_minutes: Number(policy.fixed_break_minutes ?? 0),
+        breaks_deductible: Boolean(policy.breaks_deductible),
+        grace_minutes: Number(policy.grace_minutes ?? 0),
+        rounding_mode: policy.rounding_mode || 'none',
+        rounding_increment_minutes: Number(policy.rounding_increment_minutes ?? 15),
+        daily_regular_minutes: Number(policy.daily_regular_minutes ?? 480),
+        overtime_enabled: Boolean(policy.overtime_enabled),
+    };
+}
+
+const isDirty = computed(() => {
+    if (!active.value) return false;
+    return JSON.stringify(formPayload()) !== JSON.stringify(policyPayload(active.value));
+});
+
+function requestReset() {
+    if (saving.value) return;
+    if (!isDirty.value) {
+        resetForm();
+        return;
+    }
+    resetConfirmOpen.value = true;
+}
+
+function confirmReset() {
+    resetForm();
+    resetConfirmOpen.value = false;
+}
+
+async function save() {
+    if (saving.value || !active.value) return;
+    if (!validate()) return;
+
+    const payload = formPayload();
 
     saving.value = true;
     formErrors.value = {};
@@ -218,10 +267,24 @@ async function save() {
         applySettings(response.data.data);
         fillForm(active.value);
         const created = Boolean(response.data.meta?.created);
+        const savedVersion = response.data.data.active?.version ?? active.value?.version;
         if (created) {
-            ui.success(response.data.meta?.message || 'A new policy version was saved.');
+            ui.notifyDialog({
+                tone: 'success',
+                title: `Policy v${savedVersion} saved`,
+                message:
+                    'Your updated rules are now active. Sessions recorded from this point on use the new version; existing attendance keeps the policy version it was recorded under.',
+                confirmLabel: 'Continue',
+            });
         } else {
-            ui.info(response.data.meta?.message || 'No changes detected; the active policy was kept.');
+            ui.notifyDialog({
+                tone: 'info',
+                title: 'No changes detected',
+                message:
+                    response.data.meta?.message ||
+                    `The form matches active policy v${savedVersion}. No new version was created.`,
+                confirmLabel: 'OK',
+            });
         }
     } catch (requestError) {
         const errors = fieldErrors(requestError);
@@ -253,11 +316,11 @@ onMounted(load);
 
         <div v-else-if="active" class="space-y-6">
             <!-- How versioning works -->
-            <div class="flex items-start gap-2.5 rounded-xl border border-indigo-200 bg-indigo-50/70 px-4 py-3 text-xs leading-relaxed text-indigo-900 dark:border-indigo-500/30 dark:bg-indigo-500/10 dark:text-indigo-200">
-                <ShieldCheck class="mt-0.5 size-4 shrink-0 text-indigo-500 dark:text-indigo-400" aria-hidden="true" />
+            <div class="notice sm:text-[13px]">
+                <ShieldCheck class="mt-0.5 size-4 shrink-0 text-accent" :stroke-width="1.75" aria-hidden="true" />
                 <span>
-                    You are editing <strong>policy v{{ active.version }}</strong> (active since {{ formatDateTime(active.created_at, tz) }} in {{ tz }}).
-                    Saving changed values creates <strong>v{{ active.version + 1 }}</strong> and keeps older versions untouched.
+                    You are editing <strong class="font-medium text-fg">policy v{{ active.version }}</strong> (active since {{ formatDateTime(active.created_at, tz) }} in {{ tz }}).
+                    Saving changed values creates <strong class="font-medium text-fg">v{{ active.version + 1 }}</strong> and keeps older versions untouched.
                     Existing attendance records are never recalculated — each record keeps the policy version it was recorded under.
                     Changes apply only to sessions recorded after you save.
                 </span>
@@ -268,17 +331,17 @@ onMounted(load);
                     <!-- Left: requirement & schedule -->
                     <div class="space-y-6">
                         <section class="card card-pad">
-                            <div class="flex items-center gap-2.5">
-                                <span class="flex size-8 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300">
-                                    <Check class="size-4" aria-hidden="true" />
+                            <div class="flex items-start gap-3">
+                                <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent">
+                                    <Check class="size-4" :stroke-width="1.75" aria-hidden="true" />
                                 </span>
                                 <div>
                                     <h2 class="card-title">Requirement &amp; schedule</h2>
-                                    <p class="text-xs text-slate-500 dark:text-slate-400">How many hours you need and when you are expected on duty.</p>
+                                    <p class="mt-1 text-xs leading-relaxed text-sub">How many hours you need and when you are expected on duty.</p>
                                 </div>
                             </div>
 
-                            <div class="mt-5 grid gap-4 sm:grid-cols-2">
+                            <div class="mt-6 grid gap-4 sm:grid-cols-2">
                                 <div>
                                     <label for="settings-required" class="label">Required OJT hours</label>
                                     <input
@@ -316,26 +379,23 @@ onMounted(load);
 
                                 <div>
                                     <label for="settings-start" class="label">OJT start date</label>
-                                    <input
+                                    <UiDatePicker
                                         id="settings-start"
                                         v-model="form.start_date"
-                                        type="date"
-                                        class="input"
-                                        :class="{ 'input-error': formErrors.start_date }"
-                                        required
+                                        :invalid="Boolean(formErrors.start_date)"
                                     />
                                     <p v-if="formErrors.start_date" class="field-error">{{ formErrors.start_date }}</p>
                                 </div>
 
                                 <div>
-                                    <label for="settings-target" class="label">Target end date <span class="font-normal text-slate-400">optional</span></label>
-                                    <input
+                                    <label for="settings-target" class="label">Target end date <span class="font-normal text-mute">optional</span></label>
+                                    <UiDatePicker
                                         id="settings-target"
                                         v-model="form.target_end_date"
-                                        type="date"
-                                        class="input"
-                                        :class="{ 'input-error': formErrors.target_end_date }"
+                                        clearable
+                                        placeholder="Optional target date"
                                         :min="form.start_date || undefined"
+                                        :invalid="Boolean(formErrors.target_end_date)"
                                     />
                                     <p v-if="formErrors.target_end_date" class="field-error">{{ formErrors.target_end_date }}</p>
                                     <p v-else class="hint">Used for planning. Completion is always based on rendered hours.</p>
@@ -348,17 +408,26 @@ onMounted(load);
                                     <label
                                         v-for="day in DAYS"
                                         :key="day.value"
-                                        class="flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-sm font-medium transition select-none"
+                                        class="flex cursor-pointer items-center gap-2 rounded-full border px-3.5 py-2 text-sm font-medium transition duration-200 select-none focus-within:ring-4 focus-within:ring-fg/10"
                                         :class="form.workdays.includes(day.value)
-                                            ? 'border-indigo-300 bg-indigo-50 text-indigo-700 dark:border-indigo-500/40 dark:bg-indigo-500/15 dark:text-indigo-200'
-                                            : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300 dark:hover:bg-slate-800/60'"
+                                            ? 'border-fg bg-surface text-fg'
+                                            : 'border-line bg-card text-sub hover:bg-surface/60 hover:text-fg'"
                                     >
                                         <input
                                             v-model="form.workdays"
                                             type="checkbox"
                                             :value="day.value"
-                                            class="size-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 dark:border-slate-600 dark:bg-slate-900"
+                                            class="sr-only"
                                         />
+                                        <span
+                                            class="flex size-3.5 items-center justify-center rounded-full border transition"
+                                            :class="form.workdays.includes(day.value)
+                                                ? 'border-fg bg-btn text-btn-fg'
+                                                : 'border-line-strong'"
+                                            aria-hidden="true"
+                                        >
+                                            <Check v-if="form.workdays.includes(day.value)" class="size-2.5" :stroke-width="2.5" />
+                                        </span>
                                         {{ day.label }}
                                     </label>
                                 </div>
@@ -368,24 +437,30 @@ onMounted(load);
 
                             <div class="mt-5 grid gap-4 sm:grid-cols-2">
                                 <div>
-                                    <label for="settings-shift-start" class="label">Shift start <span class="font-normal text-slate-400">optional</span></label>
-                                    <input
+                                    <label for="settings-shift-start" class="label">Shift start <span class="font-normal text-mute">optional</span></label>
+                                    <UiTimePicker
                                         id="settings-shift-start"
                                         v-model="form.shift_start"
-                                        type="time"
-                                        class="input"
-                                        :class="{ 'input-error': formErrors.shift_start }"
+                                        panel-title="Shift start"
+                                        panel-hint="Local shift time"
+                                        placeholder="Set shift start"
+                                        default-time="08:00"
+                                        :invalid="Boolean(formErrors.shift_start)"
+                                        clearable
                                     />
                                     <p v-if="formErrors.shift_start" class="field-error">{{ formErrors.shift_start }}</p>
                                 </div>
                                 <div>
-                                    <label for="settings-shift-end" class="label">Shift end <span class="font-normal text-slate-400">optional</span></label>
-                                    <input
+                                    <label for="settings-shift-end" class="label">Shift end <span class="font-normal text-mute">optional</span></label>
+                                    <UiTimePicker
                                         id="settings-shift-end"
                                         v-model="form.shift_end"
-                                        type="time"
-                                        class="input"
-                                        :class="{ 'input-error': formErrors.shift_end }"
+                                        panel-title="Shift end"
+                                        panel-hint="Local shift time"
+                                        placeholder="Set shift end"
+                                        default-time="17:00"
+                                        :invalid="Boolean(formErrors.shift_end)"
+                                        clearable
                                     />
                                     <p v-if="formErrors.shift_end" class="field-error">{{ formErrors.shift_end }}</p>
                                 </div>
@@ -394,14 +469,15 @@ onMounted(load);
 
                             <div class="mt-5">
                                 <label for="settings-timezone" class="label">Time zone</label>
-                                <select
+                                <UiSelect
                                     id="settings-timezone"
                                     v-model="form.timezone"
-                                    class="input"
-                                    :class="{ 'input-error': formErrors.timezone }"
-                                >
-                                    <option v-for="zone in timezones" :key="zone" :value="zone">{{ zone }}</option>
-                                </select>
+                                    :options="timezoneOptions"
+                                    searchable
+                                    search-placeholder="Search time zones…"
+                                    placeholder="Choose a time zone"
+                                    :invalid="Boolean(formErrors.timezone)"
+                                />
                                 <p v-if="formErrors.timezone" class="field-error">{{ formErrors.timezone }}</p>
                                 <p v-else class="hint">All displayed times, business dates and reports follow this time zone. Stored timestamps remain UTC.</p>
                             </div>
@@ -409,21 +485,21 @@ onMounted(load);
 
                         <section class="card card-pad">
                             <h2 class="card-title">Breaks, grace &amp; rounding</h2>
-                            <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Rules applied by the server when a session is timed out.</p>
+                            <p class="mt-1 text-xs leading-relaxed text-sub">Rules applied by the server when a session is timed out.</p>
 
                             <div class="mt-5 grid gap-4 sm:grid-cols-2">
                                 <div>
-                                    <label for="settings-break-policy" class="label">Break policy</label>
-                                    <select
-                                        id="settings-break-policy"
-                                        v-model="form.break_policy"
-                                        class="input"
-                                        :class="{ 'input-error': formErrors.break_policy }"
-                                    >
-                                        <option v-for="option in BREAK_POLICIES" :key="option.value" :value="option.value">{{ option.label }}</option>
-                                    </select>
+                                    <fieldset>
+                                        <legend class="label">Break policy</legend>
+                                        <UiRadioGroup
+                                            v-model="form.break_policy"
+                                            name="break_policy"
+                                            :options="BREAK_POLICIES"
+                                            aria-label="Break policy"
+                                            :invalid="Boolean(formErrors.break_policy)"
+                                        />
+                                    </fieldset>
                                     <p v-if="formErrors.break_policy" class="field-error">{{ formErrors.break_policy }}</p>
-                                    <p v-else class="hint">{{ breakHint }}</p>
                                 </div>
 
                                 <div>
@@ -443,11 +519,11 @@ onMounted(load);
                                 </div>
                             </div>
 
-                            <label class="mt-4 flex cursor-pointer items-start gap-2.5 rounded-xl border border-slate-200 px-3.5 py-3 dark:border-slate-800">
-                                <input v-model="form.breaks_deductible" type="checkbox" class="mt-0.5 size-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 dark:border-slate-600 dark:bg-slate-900" />
+                            <label class="mt-4 flex cursor-pointer items-start gap-3 rounded-[16px] border border-line bg-surface/30 px-4 py-3.5 transition duration-200 hover:bg-surface/50">
+                                <input v-model="form.breaks_deductible" type="checkbox" class="mt-0.5 size-4 shrink-0 rounded" />
                                 <span>
-                                    <span class="block text-sm font-medium text-slate-800 dark:text-slate-100">Breaks reduce rendered duty hours</span>
-                                    <span class="mt-0.5 block text-xs text-slate-500 dark:text-slate-400">Uncheck only if break time should still count as duty time.</span>
+                                    <span class="block text-sm font-medium text-fg">Breaks reduce rendered duty hours</span>
+                                    <span class="mt-1 block text-xs leading-relaxed text-sub">Uncheck only if break time should still count as duty time.</span>
                                 </span>
                             </label>
 
@@ -470,14 +546,12 @@ onMounted(load);
 
                                 <div>
                                     <label for="settings-rounding-mode" class="label">Rounding mode</label>
-                                    <select
+                                    <UiSelect
                                         id="settings-rounding-mode"
                                         v-model="form.rounding_mode"
-                                        class="input"
-                                        :class="{ 'input-error': formErrors.rounding_mode }"
-                                    >
-                                        <option v-for="option in ROUNDING_MODES" :key="option.value" :value="option.value">{{ option.label }}</option>
-                                    </select>
+                                        :options="ROUNDING_MODES"
+                                        :invalid="Boolean(formErrors.rounding_mode)"
+                                    />
                                     <p v-if="formErrors.rounding_mode" class="field-error">{{ formErrors.rounding_mode }}</p>
                                     <p v-else class="hint">Applied to rendered minutes after break deduction.</p>
                                 </div>
@@ -500,11 +574,11 @@ onMounted(load);
                                 <p v-else class="hint">{{ roundingDisabled ? 'Ignored while rounding is set to “No rounding”.' : 'Rendered minutes are rounded to a multiple of this value. Default: 15.' }}</p>
                             </div>
 
-                            <label class="mt-5 flex cursor-pointer items-start gap-2.5 rounded-xl border border-slate-200 px-3.5 py-3 dark:border-slate-800">
-                                <input v-model="form.overtime_enabled" type="checkbox" class="mt-0.5 size-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 dark:border-slate-600 dark:bg-slate-900" />
+                            <label class="mt-5 flex cursor-pointer items-start gap-3 rounded-[16px] border border-line bg-surface/30 px-4 py-3.5 transition duration-200 hover:bg-surface/50">
+                                <input v-model="form.overtime_enabled" type="checkbox" class="mt-0.5 size-4 shrink-0 rounded" />
                                 <span>
-                                    <span class="block text-sm font-medium text-slate-800 dark:text-slate-100">Track overtime separately</span>
-                                    <span class="mt-0.5 block text-xs text-slate-500 dark:text-slate-400">When disabled, all rendered minutes count toward your regular required hours.</span>
+                                    <span class="block text-sm font-medium text-fg">Track overtime separately</span>
+                                    <span class="mt-1 block text-xs leading-relaxed text-sub">When disabled, all rendered minutes count toward your regular required hours.</span>
                                 </span>
                             </label>
                         </section>
@@ -512,70 +586,78 @@ onMounted(load);
 
                     <!-- Right: summary + actions -->
                     <div class="space-y-6">
-                        <section class="card card-pad xl:sticky xl:top-6">
-                            <h2 class="card-title">Current active policy</h2>
-                            <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                                Version v{{ active.version }} · saved {{ formatDateTime(active.created_at, tz) }}
-                            </p>
-
-                            <dl class="mt-5 space-y-2.5 border-t border-slate-200 pt-4 text-sm dark:border-slate-800">
-                                <div class="flex items-center justify-between gap-3">
-                                    <dt class="text-slate-500 dark:text-slate-400">Required hours</dt>
-                                    <dd class="font-semibold text-slate-800 tabular-nums dark:text-slate-100">{{ minutesToHM(active.required_minutes) }}</dd>
+                        <section class="card card-pad xl:sticky xl:top-8">
+                            <div class="flex items-start justify-between gap-3">
+                                <div>
+                                    <p class="eyebrow">Active policy</p>
+                                    <h2 class="mt-2 text-xl leading-none font-medium tracking-[-0.035em] text-fg">
+                                        Version v{{ active.version }}
+                                    </h2>
                                 </div>
-                                <div class="flex items-center justify-between gap-3">
-                                    <dt class="text-slate-500 dark:text-slate-400">Period</dt>
-                                    <dd class="text-right font-medium text-slate-800 dark:text-slate-100">
+                                <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent">
+                                    <ShieldCheck class="size-4" :stroke-width="1.75" aria-hidden="true" />
+                                </span>
+                            </div>
+                            <p class="mt-2 text-xs text-sub">Saved {{ formatDateTime(active.created_at, tz) }}</p>
+
+                            <dl class="mt-5 divide-y divide-line border-t border-line text-sm">
+                                <div class="flex items-center justify-between gap-3 py-2.5">
+                                    <dt class="text-sub">Required hours</dt>
+                                    <dd class="font-medium text-fg tabular-nums">{{ minutesToHM(active.required_minutes) }}</dd>
+                                </div>
+                                <div class="flex items-start justify-between gap-3 py-2.5">
+                                    <dt class="shrink-0 text-sub">Period</dt>
+                                    <dd class="text-right font-medium text-fg">
                                         {{ formatDate(active.start_date) }}
                                         <template v-if="active.target_end_date"> → {{ formatDate(active.target_end_date) }}</template>
                                     </dd>
                                 </div>
-                                <div class="flex items-center justify-between gap-3">
-                                    <dt class="text-slate-500 dark:text-slate-400">Workdays</dt>
-                                    <dd class="font-medium text-slate-800 dark:text-slate-100">{{ workdaySummary(active.workdays) }}</dd>
+                                <div class="flex items-start justify-between gap-3 py-2.5">
+                                    <dt class="shrink-0 text-sub">Workdays</dt>
+                                    <dd class="text-right font-medium text-fg">{{ workdaySummary(active.workdays) }}</dd>
                                 </div>
-                                <div class="flex items-center justify-between gap-3">
-                                    <dt class="text-slate-500 dark:text-slate-400">Shift</dt>
-                                    <dd class="font-medium text-slate-800 dark:text-slate-100">{{ shiftSummary(active) }}</dd>
+                                <div class="flex items-center justify-between gap-3 py-2.5">
+                                    <dt class="text-sub">Shift</dt>
+                                    <dd class="font-medium text-fg tabular-nums">{{ shiftSummary(active) }}</dd>
                                 </div>
-                                <div class="flex items-center justify-between gap-3">
-                                    <dt class="text-slate-500 dark:text-slate-400">Time zone</dt>
-                                    <dd class="font-medium text-slate-800 dark:text-slate-100">{{ active.timezone }}</dd>
+                                <div class="flex items-start justify-between gap-3 py-2.5">
+                                    <dt class="shrink-0 text-sub">Time zone</dt>
+                                    <dd class="text-right font-medium break-all text-fg">{{ active.timezone }}</dd>
                                 </div>
-                                <div class="flex items-center justify-between gap-3">
-                                    <dt class="text-slate-500 dark:text-slate-400">Breaks</dt>
-                                    <dd class="text-right font-medium text-slate-800 dark:text-slate-100">{{ breakSummary(active) }}</dd>
+                                <div class="flex items-start justify-between gap-3 py-2.5">
+                                    <dt class="shrink-0 text-sub">Breaks</dt>
+                                    <dd class="text-right font-medium text-fg">{{ breakSummary(active) }}</dd>
                                 </div>
-                                <div class="flex items-center justify-between gap-3">
-                                    <dt class="text-slate-500 dark:text-slate-400">Late grace</dt>
-                                    <dd class="font-medium text-slate-800 dark:text-slate-100">{{ active.grace_minutes }} min</dd>
+                                <div class="flex items-center justify-between gap-3 py-2.5">
+                                    <dt class="text-sub">Late grace</dt>
+                                    <dd class="font-medium text-fg tabular-nums">{{ active.grace_minutes }} min</dd>
                                 </div>
-                                <div class="flex items-center justify-between gap-3">
-                                    <dt class="text-slate-500 dark:text-slate-400">Rounding</dt>
-                                    <dd class="font-medium text-slate-800 dark:text-slate-100">{{ roundingSummary(active) }}</dd>
+                                <div class="flex items-start justify-between gap-3 py-2.5">
+                                    <dt class="shrink-0 text-sub">Rounding</dt>
+                                    <dd class="text-right font-medium text-fg">{{ roundingSummary(active) }}</dd>
                                 </div>
-                                <div class="flex items-center justify-between gap-3">
-                                    <dt class="text-slate-500 dark:text-slate-400">Daily regular</dt>
-                                    <dd class="font-medium text-slate-800 dark:text-slate-100">{{ minutesToHM(active.daily_regular_minutes) }}</dd>
+                                <div class="flex items-center justify-between gap-3 py-2.5">
+                                    <dt class="text-sub">Daily regular</dt>
+                                    <dd class="font-medium text-fg tabular-nums">{{ minutesToHM(active.daily_regular_minutes) }}</dd>
                                 </div>
-                                <div class="flex items-center justify-between gap-3">
-                                    <dt class="text-slate-500 dark:text-slate-400">Overtime tracking</dt>
-                                    <dd class="font-medium text-slate-800 dark:text-slate-100">{{ active.overtime_enabled ? 'Enabled' : 'Disabled' }}</dd>
+                                <div class="flex items-center justify-between gap-3 py-2.5">
+                                    <dt class="text-sub">Overtime tracking</dt>
+                                    <dd class="font-medium text-fg">{{ active.overtime_enabled ? 'Enabled' : 'Disabled' }}</dd>
                                 </div>
                             </dl>
 
-                            <div class="mt-6 flex flex-col gap-2.5 border-t border-slate-200 pt-5 dark:border-slate-800">
+                            <div class="mt-6 flex flex-col gap-2.5 border-t border-line pt-5">
                                 <button type="submit" class="btn btn-primary w-full" :disabled="saving || loading">
                                     <Spinner v-if="saving" />
-                                    <Save v-else class="size-4" aria-hidden="true" />
+                                    <Save v-else class="size-4" :stroke-width="1.75" aria-hidden="true" />
                                     {{ saving ? 'Saving…' : 'Save as new policy version' }}
                                 </button>
-                                <button type="button" class="btn btn-secondary w-full" :disabled="saving" @click="resetForm">
-                                    <RotateCcw class="size-4" aria-hidden="true" />
+                                <button type="button" class="btn btn-secondary w-full" :disabled="saving" @click="requestReset">
+                                    <RotateCcw class="size-4" :stroke-width="1.75" aria-hidden="true" />
                                     Reset form to active policy
                                 </button>
-                                <p class="flex items-start gap-2 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-                                    <Info class="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+                                <p class="mt-1 flex items-start gap-2 text-xs leading-relaxed text-sub">
+                                    <Info class="mt-0.5 size-3.5 shrink-0 text-mute" :stroke-width="1.75" aria-hidden="true" />
                                     <span>If nothing changed, no new version is created. Past sessions keep the policy they were recorded under.</span>
                                 </p>
                             </div>
@@ -586,21 +668,21 @@ onMounted(load);
 
             <!-- Version history -->
             <section class="card overflow-hidden">
-                <div class="flex items-center justify-between gap-3 px-5 py-4 sm:px-6">
-                    <div class="flex items-center gap-2.5">
-                        <History class="size-5 text-slate-400" aria-hidden="true" />
-                        <div>
-                            <h2 class="card-title">Policy version history</h2>
-                            <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                                Immutable snapshots, newest first. {{ history.length }} version{{ history.length === 1 ? '' : 's' }}.
-                            </p>
-                        </div>
+                <div class="flex items-start gap-3 px-5 py-5 sm:px-7">
+                    <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-surface text-sub">
+                        <History class="size-4" :stroke-width="1.75" aria-hidden="true" />
+                    </span>
+                    <div>
+                        <h2 class="card-title">Policy version history</h2>
+                        <p class="mt-1 text-xs leading-relaxed text-sub">
+                            Immutable snapshots, newest first. {{ history.length }} version{{ history.length === 1 ? '' : 's' }}.
+                        </p>
                     </div>
                 </div>
 
-                <div class="overflow-x-auto">
+                <div class="overflow-x-auto border-t border-line">
                     <table class="w-full min-w-[980px]">
-                        <thead class="border-y border-slate-200 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-950/40">
+                        <thead class="border-b border-line bg-surface/40">
                             <tr>
                                 <th class="th">Version</th>
                                 <th class="th">Saved</th>
@@ -614,23 +696,32 @@ onMounted(load);
                                 <th class="th text-right">Daily regular</th>
                             </tr>
                         </thead>
-                        <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
-                            <tr v-for="policy in history" :key="policy.id" :class="policy.id === active.id ? 'bg-indigo-50/40 dark:bg-indigo-500/5' : ''">
+                        <tbody class="divide-y divide-line">
+                            <tr
+                                v-for="policy in history"
+                                :key="policy.id"
+                                class="transition hover:bg-surface/25"
+                                :class="policy.id === active.id ? 'bg-accent-soft/40' : ''"
+                            >
                                 <td class="td whitespace-nowrap">
-                                    <span class="font-semibold text-slate-900 dark:text-slate-100">v{{ policy.version }}</span>
+                                    <span class="font-medium text-fg">v{{ policy.version }}</span>
                                     <span v-if="policy.id === active.id" class="badge badge-indigo ml-2">Active</span>
                                 </td>
-                                <td class="td whitespace-nowrap text-xs">{{ formatDateTime(policy.created_at, policy.timezone || tz) }}</td>
-                                <td class="td text-right font-medium tabular-nums">{{ minutesToHM(policy.required_minutes) }}</td>
-                                <td class="td whitespace-nowrap text-xs">
+                                <td class="td text-xs whitespace-nowrap">{{ formatDateTime(policy.created_at, policy.timezone || tz) }}</td>
+                                <td class="td text-right font-medium text-fg tabular-nums">{{ minutesToHM(policy.required_minutes) }}</td>
+                                <td class="td text-xs whitespace-nowrap">
                                     {{ formatDate(policy.start_date) }}
                                     <template v-if="policy.target_end_date"><br />→ {{ formatDate(policy.target_end_date) }}</template>
                                 </td>
                                 <td class="td text-xs">{{ workdaySummary(policy.workdays) }}</td>
-                                <td class="td whitespace-nowrap text-xs">{{ shiftSummary(policy) }}<br /><span class="text-slate-400">{{ policy.timezone }}</span></td>
+                                <td class="td text-xs whitespace-nowrap tabular-nums">
+                                    {{ shiftSummary(policy) }}<br /><span class="text-mute">{{ policy.timezone }}</span>
+                                </td>
                                 <td class="td text-xs">{{ breakSummary(policy) }}</td>
                                 <td class="td text-right tabular-nums">{{ policy.grace_minutes }} min</td>
-                                <td class="td text-xs">{{ roundingSummary(policy) }}<br /><span class="text-slate-400">OT {{ policy.overtime_enabled ? 'on' : 'off' }}</span></td>
+                                <td class="td text-xs">
+                                    {{ roundingSummary(policy) }}<br /><span class="text-mute">OT {{ policy.overtime_enabled ? 'on' : 'off' }}</span>
+                                </td>
                                 <td class="td text-right tabular-nums">{{ minutesToShort(policy.daily_regular_minutes) }}</td>
                             </tr>
                         </tbody>
@@ -638,5 +729,19 @@ onMounted(load);
                 </div>
             </section>
         </div>
+
+        <ConfirmDialog
+            v-model="resetConfirmOpen"
+            title="Reset the policy form?"
+            :message="
+                active
+                    ? `Your unsaved edits will be discarded and the form will be restored to active policy v${active.version}. No new policy version has been saved.`
+                    : ''
+            "
+            confirm-label="Reset form"
+            cancel-label="Keep editing"
+            tone="danger"
+            @confirm="confirmReset"
+        />
     </div>
 </template>

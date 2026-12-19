@@ -1,23 +1,35 @@
 <!DOCTYPE html>
 <html lang="en">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#0f172a">
-    <title>OJT Duty Hours Tracker</title>
-    <script>
-        (function () {
-            try {
-                var theme = localStorage.getItem('ojt-theme');
-                if (theme === 'dark' || (!theme && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
-                    document.documentElement.classList.add('dark');
-                }
-            } catch (e) {}
-        })();
-    </script>
-</head>
-<body class="min-h-screen bg-slate-50 font-sans text-slate-900 antialiased dark:bg-slate-950 dark:text-slate-100">
-    <div id="app"></div>
-    <script type="module" src="/src/app.js"></script>
-</body>
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="theme-color" content="#f4f1ea" />
+        <link
+            rel="icon"
+            type="image/svg+xml"
+            href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%23161513'/%3E%3Ccircle cx='16' cy='16' r='8.25' fill='none' stroke='%23f4f1ea' stroke-width='2'/%3E%3Cpath d='M16 11.5V16l3 2' fill='none' stroke='%23f4f1ea' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"
+        />
+        <meta
+            name="description"
+            content="OJT Duty Hours Tracker — a calm, dependable log of internship duty time with server-calculated rendered hours."
+        />
+        <title>OJT Duty Hours Tracker</title>
+        <script>
+            (function () {
+                try {
+                    var theme = localStorage.getItem('ojt-theme');
+                    var dark = theme === 'dark' || (!theme && window.matchMedia('(prefers-color-scheme: dark)').matches);
+                    if (dark) {
+                        document.documentElement.classList.add('dark');
+                    }
+                    document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+                    document.documentElement.style.backgroundColor = dark ? '#000000' : '#f4f1ea';
+                } catch (e) {}
+            })();
+        </script>
+    </head>
+    <body class="min-h-screen bg-bg font-sans text-fg antialiased">
+        <div id="app"></div>
+        <script type="module" src="/src/app.js"></script>
+    </body>
 </html>

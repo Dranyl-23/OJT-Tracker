@@ -89,20 +89,28 @@ onMounted(load);
 
 <template>
     <div>
-        <PageHeader title="Calendar" subtitle="See rendered time day by day. Times are shown in your policy timezone." />
+        <PageHeader
+            title="Calendar"
+            subtitle="See rendered time day by day. Times are shown in your policy timezone."
+        />
 
-        <div class="grid gap-6 xl:grid-cols-[1.4fr_0.6fr]">
+        <div class="grid gap-6 xl:grid-cols-[1.38fr_0.62fr]">
             <section class="card overflow-hidden">
-                <div class="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3.5 sm:px-5 dark:border-slate-800">
+                <div class="flex items-center justify-between gap-3 border-b border-line px-4 py-4 sm:px-6">
                     <button type="button" class="btn btn-secondary btn-sm" :disabled="loading" @click="shiftMonth(-1)">
                         <ChevronLeft class="size-4" aria-hidden="true" />
                         <span class="sr-only sm:not-sr-only">Previous</span>
                     </button>
-                    <h2 class="text-base font-semibold tracking-tight text-slate-900 dark:text-white" aria-live="polite">
+                    <h2
+                        class="text-base font-medium tracking-[-0.025em] text-fg sm:text-lg"
+                        aria-live="polite"
+                    >
                         {{ monthLabel }}
                     </h2>
                     <div class="flex items-center gap-2">
-                        <button type="button" class="btn btn-secondary btn-sm" :disabled="loading" @click="goToday">Today</button>
+                        <button type="button" class="btn btn-secondary btn-sm" :disabled="loading" @click="goToday">
+                            Today
+                        </button>
                         <button type="button" class="btn btn-secondary btn-sm" :disabled="loading" @click="shiftMonth(1)">
                             <span class="sr-only sm:not-sr-only">Next</span>
                             <ChevronRight class="size-4" aria-hidden="true" />
@@ -110,96 +118,131 @@ onMounted(load);
                     </div>
                 </div>
 
-                <div class="grid grid-cols-7 border-b border-slate-200 bg-slate-50/70 text-center text-[11px] font-semibold tracking-wider text-slate-500 uppercase dark:border-slate-800 dark:bg-slate-950/40 dark:text-slate-400">
-                    <div v-for="day in WEEKDAYS" :key="day" class="px-1 py-2.5">{{ day }}</div>
+                <div
+                    class="grid grid-cols-7 border-b border-line bg-surface/40 text-center text-[10.5px] font-medium tracking-[0.12em] text-sub uppercase"
+                >
+                    <div v-for="day in WEEKDAYS" :key="day" class="px-1 py-3">{{ day }}</div>
                 </div>
 
                 <LoadingState v-if="loading" label="Loading calendar…" />
                 <ErrorState v-else-if="error" :message="error" @retry="load" />
 
-                <div v-else class="grid grid-cols-7 gap-px bg-slate-200 p-px dark:bg-slate-800">
+                <div v-else class="grid grid-cols-7 gap-px bg-line p-px">
                     <template v-for="(cell, index) in cells" :key="cell ? cell.date : `empty-${index}`">
-                        <div v-if="!cell" class="min-h-20 bg-slate-50/60 sm:min-h-24 dark:bg-slate-950/30"></div>
+                        <div v-if="!cell" class="min-h-[5.5rem] bg-surface/25 sm:min-h-[6.5rem]"></div>
                         <button
                             v-else
                             type="button"
-                            class="flex min-h-20 flex-col items-stretch gap-1 bg-white p-1.5 text-left transition hover:bg-indigo-50/60 focus-visible:z-10 sm:min-h-24 sm:p-2 dark:bg-slate-900 dark:hover:bg-indigo-500/10"
+                            class="group flex min-h-[5.5rem] cursor-pointer flex-col items-stretch gap-1.5 bg-card p-2 text-left transition duration-150 hover:bg-surface/40 focus-visible:z-10 sm:min-h-[6.5rem] sm:p-2.5"
                             :class="{
-                                'bg-indigo-50/70 ring-1 ring-indigo-400 ring-inset dark:bg-indigo-500/10': selectedDate === cell.date,
+                                'bg-surface ring-1 ring-fg ring-inset hover:bg-surface': selectedDate === cell.date,
                             }"
                             :aria-label="`${formatDate(cell.date, { weekday: 'long', month: 'long', day: 'numeric' })}${cell.info ? `, rendered ${minutesToHM(cell.info.rendered_minutes)}` : ', no sessions'}`"
                             :aria-pressed="selectedDate === cell.date"
                             @click="selectDay(cell)"
                         >
                             <span
-                                class="flex size-6 items-center justify-center rounded-full text-xs font-semibold"
-                                :class="cell.date === today ? 'bg-indigo-600 text-white' : 'text-slate-700 dark:text-slate-200'"
+                                class="flex size-7 items-center justify-center rounded-full text-xs font-medium transition"
+                                :class="
+                                    cell.date === today
+                                        ? 'bg-btn text-btn-fg'
+                                        : 'text-fg group-hover:bg-surface'
+                                "
                             >
                                 {{ cell.day }}
                             </span>
 
                             <template v-if="cell.info">
-                                <span class="text-[11px] font-semibold leading-tight text-indigo-700 tabular-nums sm:text-xs dark:text-indigo-300">
+                                <span
+                                    class="text-[11px] leading-tight font-medium text-accent tabular-nums sm:text-xs"
+                                >
                                     {{ minutesToHM(cell.info.rendered_minutes) }}
                                 </span>
                                 <span class="flex flex-wrap gap-1">
-                                    <span v-if="cell.info.records.some((r) => r.status === 'open')" class="size-1.5 rounded-full bg-emerald-500" title="Active session"></span>
-                                    <span v-if="cell.info.records.some((r) => r.is_late)" class="size-1.5 rounded-full bg-amber-500" title="Late arrival"></span>
-                                    <span v-if="cell.info.records.some((r) => r.is_self_corrected)" class="size-1.5 rounded-full bg-sky-500" title="Self-corrected"></span>
+                                    <span
+                                        v-if="cell.info.records.some((r) => r.status === 'open')"
+                                        class="size-1.5 rounded-full bg-success"
+                                        title="Active session"
+                                    ></span>
+                                    <span
+                                        v-if="cell.info.records.some((r) => r.is_late)"
+                                        class="size-1.5 rounded-full bg-warning"
+                                        title="Late arrival"
+                                    ></span>
+                                    <span
+                                        v-if="cell.info.records.some((r) => r.is_self_corrected)"
+                                        class="size-1.5 rounded-full bg-info"
+                                        title="Self-corrected"
+                                    ></span>
                                 </span>
                             </template>
                         </button>
                     </template>
                 </div>
 
-                <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-slate-200 px-4 py-3 text-xs text-slate-500 sm:px-5 dark:border-slate-800 dark:text-slate-400">
-                    <span class="flex items-center gap-1.5"><span class="size-1.5 rounded-full bg-emerald-500"></span> Active / open</span>
-                    <span class="flex items-center gap-1.5"><span class="size-1.5 rounded-full bg-amber-500"></span> Late arrival</span>
-                    <span class="flex items-center gap-1.5"><span class="size-1.5 rounded-full bg-sky-500"></span> Self-corrected</span>
-                    <span class="ml-auto">Open sessions are not counted in rendered totals.</span>
+                <div
+                    class="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-line px-4 py-4 text-xs text-sub sm:px-6"
+                >
+                    <span class="flex items-center gap-2">
+                        <span class="size-1.5 rounded-full bg-success" aria-hidden="true"></span>
+                        Active / open
+                    </span>
+                    <span class="flex items-center gap-2">
+                        <span class="size-1.5 rounded-full bg-warning" aria-hidden="true"></span>
+                        Late arrival
+                    </span>
+                    <span class="flex items-center gap-2">
+                        <span class="size-1.5 rounded-full bg-info" aria-hidden="true"></span>
+                        Self-corrected
+                    </span>
+                    <span class="sm:ml-auto">Open sessions are not counted in rendered totals.</span>
                 </div>
             </section>
 
             <!-- Selected day panel -->
-            <section class="card self-start">
-                <div class="border-b border-slate-200 px-5 py-4 dark:border-slate-800">
-                    <p class="flex items-center gap-2 text-xs font-semibold tracking-wider text-slate-500 uppercase dark:text-slate-400">
-                        <CalendarDays class="size-4" aria-hidden="true" />
+            <section class="card self-start overflow-hidden">
+                <div class="border-b border-line px-5 py-5 sm:px-6">
+                    <p class="eyebrow flex items-center gap-2">
+                        <CalendarDays class="size-3.5" :stroke-width="1.75" aria-hidden="true" />
                         Selected day
                     </p>
-                    <h2 class="mt-1.5 text-base font-semibold text-slate-900 dark:text-white">
+                    <h2 class="mt-2 text-xl leading-tight font-medium tracking-[-0.035em] text-fg">
                         {{ selectedDate ? selectedDateLabel : 'Pick a day' }}
                     </h2>
                 </div>
 
-                <div v-if="!selectedDate" class="px-5 py-8 text-sm text-slate-500 dark:text-slate-400">
+                <div v-if="!selectedDate" class="px-5 py-8 text-sm leading-relaxed text-sub sm:px-6">
                     Select a day on the calendar to see its sessions.
                 </div>
 
-                <div v-else-if="!selectedInfo" class="px-5 py-8">
-                    <p class="text-sm font-medium text-slate-700 dark:text-slate-200">No duty sessions on this day.</p>
-                    <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Time in on a day to begin recording it here.</p>
+                <div v-else-if="!selectedInfo" class="px-5 py-8 sm:px-6">
+                    <p class="text-sm font-medium text-fg">No duty sessions on this day.</p>
+                    <p class="mt-1.5 text-xs leading-relaxed text-sub">
+                        Time in on a day to begin recording it here.
+                    </p>
                 </div>
 
                 <div v-else>
-                    <div class="flex items-center justify-between gap-3 px-5 py-3.5">
-                        <span class="text-sm text-slate-500 dark:text-slate-400">Rendered total</span>
-                        <span class="text-lg font-bold text-slate-900 tabular-nums dark:text-white">{{ minutesToHM(selectedInfo.rendered_minutes) }}</span>
+                    <div class="flex items-center justify-between gap-3 bg-surface/40 px-5 py-4 sm:px-6">
+                        <span class="text-xs text-sub">Rendered total</span>
+                        <span class="text-2xl font-medium tracking-[-0.04em] text-fg tabular-nums">
+                            {{ minutesToHM(selectedInfo.rendered_minutes) }}
+                        </span>
                     </div>
-                    <ul class="divide-y divide-slate-100 border-t border-slate-100 dark:divide-slate-800 dark:border-slate-800">
-                        <li v-for="record in selectedInfo.records" :key="record.id" class="px-5 py-3.5">
-                            <div class="flex items-center justify-between gap-2">
-                                <span class="flex items-center gap-1.5 text-sm font-semibold text-slate-800 tabular-nums dark:text-slate-100">
-                                    <Clock class="size-3.5 text-slate-400" aria-hidden="true" />
+                    <ul class="divide-y divide-line border-t border-line">
+                        <li v-for="record in selectedInfo.records" :key="record.id" class="px-5 py-4 sm:px-6">
+                            <div class="flex items-center justify-between gap-3">
+                                <span class="flex items-center gap-2 text-sm font-medium text-fg tabular-nums">
+                                    <Clock class="size-3.5 text-mute" :stroke-width="1.75" aria-hidden="true" />
                                     {{ formatTime(record.time_in_at, tz) }}
-                                    <template v-if="record.time_out_at"> – {{ formatTime(record.time_out_at, tz) }}</template>
-                                    <template v-else> – in progress</template>
+                                    <template v-if="record.time_out_at">– {{ formatTime(record.time_out_at, tz) }}</template>
+                                    <template v-else>– in progress</template>
                                 </span>
-                                <span class="text-sm font-semibold text-slate-900 tabular-nums dark:text-slate-100">
+                                <span class="text-sm font-medium text-fg tabular-nums">
                                     {{ record.status === 'completed' ? minutesToHM(record.rendered_minutes) : '—' }}
                                 </span>
                             </div>
-                            <div class="mt-2 flex flex-wrap items-center gap-1.5">
+                            <div class="mt-3 flex flex-wrap items-center gap-1.5">
                                 <span class="badge" :class="record.status === 'open' ? 'badge-emerald' : 'badge-slate'">
                                     {{ record.status === 'open' ? 'Active' : 'Completed' }}
                                 </span>
@@ -207,7 +250,7 @@ onMounted(load);
                                 <span v-if="record.is_self_corrected" class="badge badge-sky">Self-corrected</span>
                                 <RouterLink
                                     :to="{ name: 'history', query: { record: record.id } }"
-                                    class="ml-auto text-xs font-semibold text-indigo-600 hover:text-indigo-500 dark:text-indigo-400"
+                                    class="ml-auto text-xs font-medium text-fg underline decoration-line underline-offset-4 transition hover:decoration-fg"
                                 >
                                     Open record
                                 </RouterLink>

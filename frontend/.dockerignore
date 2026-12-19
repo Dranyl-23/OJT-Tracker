@@ -9,4 +9,3 @@ dist-ssr
 .DS_Store
 .git
 Dockerfile
-nginx.conf

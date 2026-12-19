@@ -19,6 +19,16 @@ class User extends Authenticatable
     use HasFactory, Notifiable;
 
     /**
+     * Match the database default so freshly created models expose the role
+     * before a refresh (e.g. the registration response).
+     *
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'role' => 'student',
+    ];
+
+    /**
      * @return array<string, string>
      */
     protected function casts(): array

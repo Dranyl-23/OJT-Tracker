@@ -76,7 +76,8 @@ async function runAction(action, successMessage) {
     acting.value = true;
     try {
         const response = await action();
-        ui.success(typeof successMessage === 'function' ? successMessage(response) : successMessage);
+        const message = typeof successMessage === 'function' ? successMessage(response) : successMessage;
+        if (typeof message === 'string' && message) ui.success(message);
         confirmingTimeOut.value = false;
         await load();
     } catch (requestError) {
@@ -98,7 +99,16 @@ function timeIn() {
 function timeOut() {
     runAction(
         () => attendanceApi.timeOut(),
-        (response) => `Timed out. Rendered time recorded: ${minutesToHM(response.data.data.rendered_minutes)}.`,
+        (response) => {
+            const record = response.data.data;
+            ui.notifyDialog({
+                tone: 'success',
+                title: 'Session completed',
+                message: `You timed out at ${formatTime(record.time_out_at, tz.value)}. The server recorded ${minutesToHM(record.rendered_minutes)} of rendered duty time.`,
+                confirmLabel: 'Done',
+            });
+            return null;
+        },
     );
 }
 
@@ -126,7 +136,10 @@ onBeforeUnmount(() => {
 
 <template>
     <div>
-        <PageHeader title="Attendance" subtitle="Time in and out with server timestamps. Breaks follow your active OJT policy." />
+        <PageHeader
+            title="Attendance"
+            subtitle="Time in and out with server timestamps. Breaks follow your active OJT policy."
+        />
 
         <LoadingState v-if="loading" label="Checking your duty status…" />
 
@@ -136,13 +149,19 @@ onBeforeUnmount(() => {
 
         <div v-else class="space-y-6">
             <!-- Active session / Time in -->
-            <section class="card overflow-hidden">
-                <div v-if="active" class="card-pad">
-                    <div class="flex flex-wrap items-center justify-between gap-4">
-                        <div>
+            <section class="card relative overflow-hidden">
+                <div
+                    class="pointer-events-none absolute -top-28 -right-20 size-80 rounded-full opacity-80 blur-3xl"
+                    style="background: radial-gradient(circle, var(--glow-warm), transparent 65%)"
+                    aria-hidden="true"
+                ></div>
+
+                <div v-if="active" class="relative p-6 sm:p-8">
+                    <div class="flex flex-col gap-8 lg:flex-row lg:items-start lg:justify-between">
+                        <div class="min-w-0">
                             <div class="flex flex-wrap items-center gap-2">
                                 <span class="badge badge-emerald">
-                                    <span class="size-1.5 animate-pulse rounded-full bg-emerald-500" aria-hidden="true"></span>
+                                    <span class="size-1.5 animate-pulse rounded-full bg-success" aria-hidden="true"></span>
                                     On duty
                                 </span>
                                 <span v-if="active.is_late" class="badge badge-amber">Late arrival</span>
@@ -151,26 +170,30 @@ onBeforeUnmount(() => {
                                     On break
                                 </span>
                             </div>
-                            <p class="mt-4 text-xs font-semibold tracking-wider text-slate-500 uppercase dark:text-slate-400">
-                                Elapsed since time in
-                            </p>
-                            <p class="mt-1 font-mono text-4xl font-semibold tracking-tight text-slate-900 tabular-nums sm:text-5xl dark:text-white">
+
+                            <p class="eyebrow mt-6">Elapsed since time in</p>
+                            <p
+                                class="mt-2 text-[clamp(2.9rem,7vw,4.8rem)] leading-none font-medium tracking-[-0.055em] text-fg tabular-nums"
+                            >
                                 {{ formatElapsed(elapsedSeconds) }}
                             </p>
-                            <p class="mt-2 text-sm text-slate-500 dark:text-slate-400">
-                                Timed in at <strong class="text-slate-700 dark:text-slate-200">{{ formatTime(active.time_in_at, tz) }}</strong>
-                                · {{ todayLabel }} · {{ tz }}
+                            <p class="mt-3 text-sm leading-relaxed text-sub">
+                                Timed in at
+                                <strong class="font-medium text-fg">{{ formatTime(active.time_in_at, tz) }}</strong>
+                                <span class="text-mute">·</span> {{ todayLabel }}
+                                <span class="text-mute">·</span> {{ tz }}
                             </p>
-                            <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                                This clock is a display preview. Rendered minutes are calculated and stored by the server on time out.
+                            <p class="mt-2 max-w-lg text-xs leading-relaxed text-sub">
+                                This clock is a display preview. Rendered minutes are calculated and stored by the
+                                server on time out.
                             </p>
                         </div>
 
-                        <div class="flex w-full flex-col gap-2 sm:w-auto sm:min-w-48">
+                        <div class="flex w-full shrink-0 flex-col gap-2.5 sm:w-auto sm:min-w-[220px]">
                             <button
                                 v-if="manualBreaks && !openBreak"
                                 type="button"
-                                class="btn btn-secondary btn-lg"
+                                class="btn btn-secondary btn-lg w-full"
                                 :disabled="acting"
                                 @click="startBreak"
                             >
@@ -180,7 +203,7 @@ onBeforeUnmount(() => {
                             <button
                                 v-if="manualBreaks && openBreak"
                                 type="button"
-                                class="btn btn-success btn-lg"
+                                class="btn btn-success btn-lg w-full"
                                 :disabled="acting"
                                 @click="endBreak"
                             >
@@ -189,19 +212,19 @@ onBeforeUnmount(() => {
                             </button>
                             <button
                                 type="button"
-                                class="btn btn-danger btn-lg"
+                                class="btn btn-danger btn-lg w-full"
                                 :disabled="acting"
                                 @click="confirmingTimeOut = true"
                             >
-                                <Square class="size-4" aria-hidden="true" />
+                                <Square class="size-3.5" aria-hidden="true" />
                                 {{ acting ? 'Please wait…' : 'Time out' }}
                             </button>
                         </div>
                     </div>
 
                     <!-- Policy notes on breaks -->
-                    <div class="mt-6 flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs leading-relaxed text-slate-600 dark:border-slate-800 dark:bg-slate-950/50 dark:text-slate-300">
-                        <Info class="mt-0.5 size-4 shrink-0 text-slate-400" aria-hidden="true" />
+                    <div class="notice relative mt-7">
+                        <Info class="mt-0.5 size-4 shrink-0 text-mute" :stroke-width="1.75" aria-hidden="true" />
                         <span v-if="policy?.break_policy === 'fixed'">
                             Your policy deducts a fixed break of {{ policy.fixed_break_minutes }} minutes
                             {{ policy.breaks_deductible ? '(unpaid, deducted at time out, capped at session length)' : '(recorded but not deducted)' }}.
@@ -217,16 +240,20 @@ onBeforeUnmount(() => {
                     </div>
 
                     <!-- Manual break list -->
-                    <div v-if="manualBreaks && active.breaks?.length" class="mt-5">
-                        <h2 class="text-sm font-semibold text-slate-800 dark:text-slate-200">Breaks this session</h2>
-                        <ul class="mt-2 divide-y divide-slate-100 rounded-xl border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
-                            <li v-for="item in active.breaks" :key="item.id" class="flex items-center justify-between gap-3 px-4 py-2.5 text-sm">
-                                <span class="text-slate-600 dark:text-slate-300">
+                    <div v-if="manualBreaks && active.breaks?.length" class="relative mt-6">
+                        <h2 class="text-sm font-medium text-fg">Breaks this session</h2>
+                        <ul class="mt-3 divide-y divide-line overflow-hidden rounded-[16px] border border-line">
+                            <li
+                                v-for="item in active.breaks"
+                                :key="item.id"
+                                class="flex items-center justify-between gap-3 px-4 py-3 text-sm"
+                            >
+                                <span class="text-sub">
                                     {{ formatTime(item.break_start_at, tz) }}
                                     <template v-if="item.break_end_at">– {{ formatTime(item.break_end_at, tz) }}</template>
-                                    <template v-else>· in progress</template>
+                                    <template v-else><span class="text-mute">·</span> in progress</template>
                                 </span>
-                                <span class="font-semibold text-slate-800 tabular-nums dark:text-slate-100">
+                                <span class="font-medium text-fg tabular-nums">
                                     {{ item.is_open ? '—' : minutesToShort(item.minutes) }}
                                 </span>
                             </li>
@@ -234,25 +261,36 @@ onBeforeUnmount(() => {
                     </div>
                 </div>
 
-                <div v-else class="card-pad">
-                    <div class="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
-                        <div>
+                <div v-else class="relative p-6 sm:p-8">
+                    <div class="flex flex-col items-start gap-7 lg:flex-row lg:items-end lg:justify-between">
+                        <div class="max-w-2xl">
                             <span class="badge badge-slate">
-                                <span class="size-1.5 rounded-full bg-slate-400" aria-hidden="true"></span>
+                                <span class="size-1.5 rounded-full bg-mute" aria-hidden="true"></span>
                                 Off duty
                             </span>
-                            <h2 class="mt-4 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">You have no active duty session</h2>
-                            <p class="mt-1 max-w-xl text-sm text-slate-500 dark:text-slate-400">
-                                Timing in records the current server time and opens a session. You can only have one active session at a time.
+                            <h2
+                                class="mt-5 text-[clamp(2rem,3.8vw,3rem)] leading-[1.04] font-medium tracking-[-0.048em] text-fg"
+                            >
+                                You have no active duty session.
+                            </h2>
+                            <p class="mt-3 max-w-xl text-sm leading-relaxed text-sub">
+                                Timing in records the current server time and opens a session. You can only have one
+                                active session at a time.
                             </p>
-                            <p v-if="policy" class="mt-2 text-xs text-slate-500 dark:text-slate-400">
-                                Active policy v{{ policy.version }} · required {{ minutesToHM(policy.required_minutes) }} · break policy:
+                            <p v-if="policy" class="mt-3 text-xs leading-relaxed text-sub">
+                                Active policy v{{ policy.version }} <span class="text-mute">·</span> required
+                                {{ minutesToHM(policy.required_minutes) }} <span class="text-mute">·</span> break policy:
                                 <template v-if="policy.break_policy === 'fixed'">fixed {{ policy.fixed_break_minutes }} min</template>
                                 <template v-else-if="policy.break_policy === 'manual'">manual breaks</template>
                                 <template v-else>none</template>
                             </p>
                         </div>
-                        <button type="button" class="btn btn-primary btn-lg w-full shrink-0 sm:w-auto" :disabled="acting" @click="timeIn">
+                        <button
+                            type="button"
+                            class="btn btn-primary btn-lg w-full shrink-0 sm:w-auto"
+                            :disabled="acting"
+                            @click="timeIn"
+                        >
                             <Play class="size-4" aria-hidden="true" />
                             {{ acting ? 'Timing in…' : 'Time in now' }}
                         </button>
@@ -261,13 +299,15 @@ onBeforeUnmount(() => {
             </section>
 
             <!-- Today's sessions -->
-            <section class="card">
-                <div class="flex items-center justify-between gap-3 px-5 pt-5 sm:px-6">
+            <section class="card overflow-hidden">
+                <div class="flex items-center justify-between gap-3 px-5 py-5 sm:px-7">
                     <div>
                         <h2 class="card-title">Today's sessions</h2>
-                        <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{{ todayLabel }} · times shown in {{ tz }}</p>
+                        <p class="mt-1 text-xs text-sub">{{ todayLabel }} <span class="text-mute">·</span> times shown in {{ tz }}</p>
                     </div>
-                    <Timer class="size-5 text-slate-400" aria-hidden="true" />
+                    <span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-surface/70 text-sub">
+                        <Timer class="size-[18px]" :stroke-width="1.75" aria-hidden="true" />
+                    </span>
                 </div>
 
                 <EmptyState
@@ -276,26 +316,31 @@ onBeforeUnmount(() => {
                     description="Your sessions for today will be listed here after you time in."
                 />
 
-                <ul v-else class="mt-3 divide-y divide-slate-100 dark:divide-slate-800">
-                    <li v-for="record in todayRecords" :key="record.id" class="flex flex-wrap items-center justify-between gap-3 px-5 py-3 sm:px-6">
-                        <div>
-                            <p class="text-sm font-semibold text-slate-800 dark:text-slate-100">
+                <ul v-else class="divide-y divide-line border-t border-line">
+                    <li
+                        v-for="record in todayRecords"
+                        :key="record.id"
+                        class="flex flex-wrap items-center justify-between gap-4 px-5 py-4 transition hover:bg-surface/30 sm:px-7"
+                    >
+                        <div class="min-w-0">
+                            <p class="text-sm font-medium text-fg">
                                 {{ formatTime(record.time_in_at, tz) }}
                                 <template v-if="record.time_out_at"> – {{ formatTime(record.time_out_at, tz) }}</template>
-                                <template v-else> · in progress</template>
+                                <template v-else><span class="text-mute">·</span> in progress</template>
                             </p>
-                            <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                            <p class="mt-1 text-xs leading-relaxed text-sub">
                                 <template v-if="record.status === 'completed'">
-                                    Gross {{ minutesToShort(record.gross_minutes) }} · break {{ minutesToShort(record.break_minutes) }}
+                                    Gross {{ minutesToShort(record.gross_minutes) }} <span class="text-mute">·</span> break
+                                    {{ minutesToShort(record.break_minutes) }}
                                 </template>
                                 <template v-else>Session is open. Rendered time is calculated when you time out.</template>
                             </p>
                         </div>
-                        <div class="flex items-center gap-2">
+                        <div class="flex shrink-0 flex-wrap items-center gap-1.5">
                             <span v-if="record.is_late" class="badge badge-amber">Late</span>
                             <span v-if="record.is_self_corrected" class="badge badge-sky">Self-corrected</span>
                             <span v-if="record.status === 'open'" class="badge badge-emerald">Active</span>
-                            <span v-else class="text-sm font-semibold text-slate-800 tabular-nums dark:text-slate-100">
+                            <span v-else class="text-sm font-medium text-fg tabular-nums">
                                 {{ minutesToHM(record.rendered_minutes) }} rendered
                             </span>
                         </div>

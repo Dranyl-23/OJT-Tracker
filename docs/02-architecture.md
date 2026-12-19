@@ -177,29 +177,31 @@ Full column-level schema: [03-database-schema.md](03-database-schema.md).
 
 ```
 frontend/
-  index.html              app mount point + pre-paint dark-mode bootstrap
+  index.html              app mount point + pre-paint dark-mode bootstrap + inline SVG favicon
   vite.config.js          Vue + Tailwind plugins, @ alias, dev :5173, preview :4173 with /api proxy
   .env.development        VITE_API_BASE_URL=http://localhost:8000/api
   .env.production         VITE_API_BASE_URL=/api
   nginx.conf              production SPA + /api reverse proxy
   src/
     app.js                imports app.css, createApp + Pinia + Router
-    App.vue               RouterView + ToastHost
-    assets/css/app.css    Tailwind 4 entry, self-hosted Instrument Sans @font-face, components
-    assets/fonts/         Instrument Sans woff2 (400/500/600/700)
-    router/index.js       route guards (requiresAuth / guestOnly)
+    App.vue               RouterView + ToastHost + NotificationDialog
+    assets/css/app.css    Tailwind 4 entry, self-hosted Geist @font-face, design tokens, components, dark theme
+    assets/fonts/         Geist variable woff2 (latin + latin-ext)
+    router/index.js       public landing (/), guestOnly (/login, /register), requiresAuth (/dashboard, ...)
     services/api.js       axios instance (base URL from env), CSRF cookie priming, 401 handling
     services/endpoints.js per-module API wrappers
     stores/auth.js        session user, login/register/logout, CSRF priming
-    stores/ui.js          toasts + theme (light/dark)
-    layouts/              AppLayout (sidebar + mobile nav), AuthLayout
-    components/           UiCard, UiButton, UiModal, UiBadge, UiSpinner,
-                          EmptyState, ErrorState, ProgressRing, ToastHost, …
-    pages/                Login, Register, Dashboard, Attendance, History,
+    stores/ui.js          toasts + notification dialog + theme (light/dark) with color-scheme / theme-color sync
+    layouts/              AppLayout (sidebar + mobile nav), AuthLayout (editorial split panel)
+    components/           PageHeader, NavMenu, UiModal, ConfirmDialog, NotificationDialog, EmptyState,
+                          ErrorState, LoadingState, ProgressRing, Spinner, ToastHost,
+                          UiDatePicker, UiTimePicker, UiSelect, UiRadioGroup
+    pages/                Landing, Login, Register, Dashboard, Attendance, History,
                           Calendar, Activities, Reports, Settings, Profile, Audit, NotFound
     utils/format.js       minutes → "12h 30m", dates, labels
 ```
 
+- Visual design: a warm editorial system driven by semantic CSS variables in `app.css` (paper `#F4F1EA` / ink `#161513` light; true-black `#000` with `#0E0E0E` cards dark; hairline borders; restrained warm accent `#B34E1F` / `#FF9A5C`) mapped through Tailwind 4 `@theme inline`. Typography is self-hosted **Geist** (variable 300–700, `woff2`) bundled by Vite, so there are no third-party font requests and the CSP stays `'self'`-only for fonts. `index.html` and `ui.js` keep `color-scheme`, root background and `meta[name="theme-color"]` in sync with the stored theme; the public landing page (`/`) uses GSAP + ScrollTrigger (wrapped in `gsap.matchMedia`) and all motion respects `prefers-reduced-motion`.
 - No business calculations on the client. The active-session timer is a display-only elapsed clock derived from the server's `time_in_at`.
 - Pending states disable Time In/Out buttons to prevent accidental double submits; the server remains the final guard (409 on duplicates).
 - Server state is reconciled after every mutation by re-fetching the authoritative resource.
@@ -222,5 +224,5 @@ frontend/
 | 2 Foundation | Auth, profile, student profile, versioned policy, policies, tests. |
 | 3 Attendance domain | Time In/Out, breaks, calculator, duplicate protection, corrections, audit, tests. |
 | 4 UX | All pages wired to the real API; loading/empty/error/success states. |
-| 5 Verification | PHPUnit unit + feature suites (165 tests), cross-origin smoke (25 checks), same-origin preview smoke (15 checks), production build. |
-| 6 Release | Split layout, CORS/CSRF config, trusted proxies, Docker Compose + nginx, dev scripts, deployment/backup guide, security review, user guide, test report. |
+| 5 Verification | PHPUnit unit + feature suites (165 tests / 1665 assertions), pre-split monolith smoke (31 checks), cross-origin split dev smoke (25), same-origin preview smoke (15), Docker Compose smoke (41), production build, and a headless-Chrome UI redesign pass (light/dark, desktop/mobile, empty/error states). |
+| 6 Release | Split layout, CORS/CSRF config, trusted proxies, Docker Compose + nginx (validated in WSL2 Docker Engine), dev scripts, deployment/backup guide, security review, user guide, test report. |

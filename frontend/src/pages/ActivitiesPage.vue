@@ -7,7 +7,9 @@ import ErrorState from '@/components/ErrorState.vue';
 import LoadingState from '@/components/LoadingState.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import Spinner from '@/components/Spinner.vue';
+import UiDatePicker from '@/components/UiDatePicker.vue';
 import UiModal from '@/components/UiModal.vue';
+import UiSelect from '@/components/UiSelect.vue';
 import { activitiesApi, attendanceApi } from '@/services/endpoints';
 import { errorMessage, fieldErrors } from '@/services/api';
 import { useOjtStore } from '@/stores/ojt';
@@ -61,6 +63,28 @@ const editing = ref(null);
 const form = reactive({ log_date: '', title: '', description: '', duration_minutes: '', attendance_record_id: '' });
 const formErrors = ref({});
 const saving = ref(false);
+
+const linkSelectOptions = computed(() => {
+    const options = [
+        { value: '', label: 'No linked session', hint: 'Keep this activity independent of attendance.' },
+    ];
+    const seen = new Set();
+    for (const record of linkOptions.value) {
+        seen.add(String(record.id));
+        options.push({
+            value: record.id,
+            label: `${formatDate(record.attendance_date)} · ${minutesToShort(record.rendered_minutes)} rendered`,
+        });
+    }
+    if (
+        form.attendance_record_id !== '' &&
+        form.attendance_record_id !== null &&
+        !seen.has(String(form.attendance_record_id))
+    ) {
+        options.push({ value: form.attendance_record_id, label: linkLabel(form.attendance_record_id) });
+    }
+    return options;
+});
 
 function openCreate() {
     editing.value = null;
@@ -148,16 +172,22 @@ onMounted(() => {
 
 <template>
     <div>
-        <PageHeader title="Daily activities" subtitle="Document what you worked on each day. Logs never add or change duty hours.">
+        <PageHeader
+            title="Daily activities"
+            subtitle="Document what you worked on each day. Logs never add or change duty hours."
+        >
             <button type="button" class="btn btn-primary" @click="openCreate">
                 <Plus class="size-4" aria-hidden="true" />
                 Log activity
             </button>
         </PageHeader>
 
-        <div class="mb-6 flex items-start gap-2.5 rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs leading-relaxed text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
-            <Info class="mt-0.5 size-4 shrink-0 text-slate-400" aria-hidden="true" />
-            <span>Activity logs are a diary of your tasks and are tracked separately from attendance. The duration field is informational only — rendered hours come strictly from Time In / Time Out sessions.</span>
+        <div class="notice mb-6">
+            <Info class="mt-0.5 size-4 shrink-0 text-mute" :stroke-width="1.75" aria-hidden="true" />
+            <span>
+                Activity logs are a diary of your tasks and are tracked separately from attendance. The duration
+                field is informational only — rendered hours come strictly from Time In / Time Out sessions.
+            </span>
         </div>
 
         <section class="card overflow-hidden">
@@ -169,7 +199,7 @@ onMounted(() => {
                 title="No activities logged yet"
                 description="Keep a short record of what you did each day — useful for weekly reports and your OJT journal."
             >
-                <template #icon><NotebookPen class="size-8" aria-hidden="true" /></template>
+                <template #icon><NotebookPen class="size-6" aria-hidden="true" /></template>
                 <template #action>
                     <button type="button" class="btn btn-primary" @click="openCreate">
                         <Plus class="size-4" aria-hidden="true" />
@@ -179,27 +209,48 @@ onMounted(() => {
             </EmptyState>
 
             <template v-else>
-                <ul class="divide-y divide-slate-100 dark:divide-slate-800">
-                    <li v-for="activity in activities" :key="activity.id" class="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-start sm:justify-between sm:px-6">
+                <ul class="divide-y divide-line">
+                    <li
+                        v-for="activity in activities"
+                        :key="activity.id"
+                        class="flex flex-col gap-4 px-5 py-5 transition hover:bg-surface/25 sm:flex-row sm:items-start sm:justify-between sm:px-7"
+                    >
                         <div class="min-w-0">
                             <div class="flex flex-wrap items-center gap-2">
-                                <p class="text-sm font-semibold text-slate-900 dark:text-slate-100">{{ activity.title }}</p>
+                                <p class="text-[15px] font-medium tracking-[-0.01em] text-fg">{{ activity.title }}</p>
                                 <span v-if="activity.duration_minutes !== null" class="badge badge-slate">
                                     {{ minutesToShort(activity.duration_minutes) }} · informational
                                 </span>
                             </div>
-                            <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                            <p class="mt-1 text-xs text-sub">
                                 {{ formatDate(activity.log_date, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) }}
-                                <template v-if="activity.attendance_record_id"> · linked session: {{ linkLabel(activity.attendance_record_id) }}</template>
+                                <template v-if="activity.attendance_record_id">
+                                    <span class="text-mute">·</span> linked session: {{ linkLabel(activity.attendance_record_id) }}
+                                </template>
                             </p>
-                            <p v-if="activity.description" class="mt-2 text-sm leading-relaxed whitespace-pre-line text-slate-600 dark:text-slate-300">{{ activity.description }}</p>
+                            <p
+                                v-if="activity.description"
+                                class="mt-2.5 max-w-2xl text-sm leading-relaxed whitespace-pre-line text-sub"
+                            >
+                                {{ activity.description }}
+                            </p>
                         </div>
                         <div class="flex shrink-0 items-center gap-1.5">
-                            <button type="button" class="btn btn-ghost btn-sm" :aria-label="`Edit ${activity.title}`" @click="openEdit(activity)">
+                            <button
+                                type="button"
+                                class="btn btn-ghost btn-sm"
+                                :aria-label="`Edit ${activity.title}`"
+                                @click="openEdit(activity)"
+                            >
                                 <Pencil class="size-3.5" aria-hidden="true" />
                                 Edit
                             </button>
-                            <button type="button" class="btn btn-ghost btn-sm text-rose-600 hover:bg-rose-50 hover:text-rose-700 dark:text-rose-400 dark:hover:bg-rose-500/10" :aria-label="`Delete ${activity.title}`" @click="deleteTarget = activity">
+                            <button
+                                type="button"
+                                class="btn btn-ghost btn-sm text-danger hover:bg-danger-soft hover:text-danger"
+                                :aria-label="`Delete ${activity.title}`"
+                                @click="deleteTarget = activity"
+                            >
                                 <Trash2 class="size-3.5" aria-hidden="true" />
                                 Delete
                             </button>
@@ -207,16 +258,30 @@ onMounted(() => {
                     </li>
                 </ul>
 
-                <div v-if="meta && meta.last_page > 1" class="flex flex-col items-center justify-between gap-3 border-t border-slate-200 px-5 py-4 sm:flex-row dark:border-slate-800">
-                    <p class="text-xs text-slate-500 dark:text-slate-400">
-                        Page {{ meta.current_page }} of {{ meta.last_page }} · {{ meta.total }} activit{{ meta.total === 1 ? 'y' : 'ies' }}
+                <div
+                    v-if="meta && meta.last_page > 1"
+                    class="flex flex-col items-center justify-between gap-3 border-t border-line px-5 py-4 sm:flex-row sm:px-7"
+                >
+                    <p class="text-xs text-sub">
+                        Page {{ meta.current_page }} of {{ meta.last_page }} <span class="text-mute">·</span>
+                        {{ meta.total }} activit{{ meta.total === 1 ? 'y' : 'ies' }}
                     </p>
                     <div class="flex items-center gap-2">
-                        <button type="button" class="btn btn-secondary btn-sm" :disabled="meta.current_page <= 1 || loading" @click="load(meta.current_page - 1)">
+                        <button
+                            type="button"
+                            class="btn btn-secondary btn-sm"
+                            :disabled="meta.current_page <= 1 || loading"
+                            @click="load(meta.current_page - 1)"
+                        >
                             <ChevronLeft class="size-4" aria-hidden="true" />
                             Previous
                         </button>
-                        <button type="button" class="btn btn-secondary btn-sm" :disabled="meta.current_page >= meta.last_page || loading" @click="load(meta.current_page + 1)">
+                        <button
+                            type="button"
+                            class="btn btn-secondary btn-sm"
+                            :disabled="meta.current_page >= meta.last_page || loading"
+                            @click="load(meta.current_page + 1)"
+                        >
                             Next
                             <ChevronRight class="size-4" aria-hidden="true" />
                         </button>
@@ -227,16 +292,31 @@ onMounted(() => {
 
         <!-- Form modal -->
         <UiModal v-model="formOpen" :title="editing ? 'Edit activity' : 'Log activity'" size="lg">
-            <form id="activity-form" class="space-y-4" novalidate @submit.prevent="save">
+            <form id="activity-form" class="space-y-5" novalidate @submit.prevent="save">
                 <div class="grid gap-4 sm:grid-cols-2">
                     <div>
                         <label for="activity-date" class="label">Date</label>
-                        <input id="activity-date" v-model="form.log_date" type="date" class="input" :class="{ 'input-error': formErrors.log_date }" required />
+                        <UiDatePicker
+                            id="activity-date"
+                            v-model="form.log_date"
+                            :invalid="Boolean(formErrors.log_date)"
+                        />
                         <p v-if="formErrors.log_date" class="field-error">{{ formErrors.log_date }}</p>
                     </div>
                     <div>
-                        <label for="activity-duration" class="label">Time spent (minutes) <span class="font-normal text-slate-400">optional</span></label>
-                        <input id="activity-duration" v-model="form.duration_minutes" type="number" min="0" max="1440" class="input" :class="{ 'input-error': formErrors.duration_minutes }" placeholder="e.g. 90" />
+                        <label for="activity-duration" class="label">
+                            Time spent (minutes) <span class="font-normal text-mute">optional</span>
+                        </label>
+                        <input
+                            id="activity-duration"
+                            v-model="form.duration_minutes"
+                            type="number"
+                            min="0"
+                            max="1440"
+                            class="input"
+                            :class="{ 'input-error': formErrors.duration_minutes }"
+                            placeholder="e.g. 90"
+                        />
                         <p v-if="formErrors.duration_minutes" class="field-error">{{ formErrors.duration_minutes }}</p>
                         <p v-else class="hint">Informational only; never counted as duty hours.</p>
                     </div>
@@ -244,24 +324,46 @@ onMounted(() => {
 
                 <div>
                     <label for="activity-title" class="label">Title</label>
-                    <input id="activity-title" v-model.trim="form.title" type="text" maxlength="160" class="input" :class="{ 'input-error': formErrors.title }" required placeholder="e.g. Built the login page layout" />
+                    <input
+                        id="activity-title"
+                        v-model.trim="form.title"
+                        type="text"
+                        maxlength="160"
+                        class="input"
+                        :class="{ 'input-error': formErrors.title }"
+                        required
+                        placeholder="e.g. Built the login page layout"
+                    />
                     <p v-if="formErrors.title" class="field-error">{{ formErrors.title }}</p>
                 </div>
 
                 <div>
-                    <label for="activity-description" class="label">Description <span class="font-normal text-slate-400">optional</span></label>
-                    <textarea id="activity-description" v-model="form.description" rows="4" maxlength="5000" class="input" :class="{ 'input-error': formErrors.description }" placeholder="What did you work on? Tools used, tickets handled, things learned…"></textarea>
+                    <label for="activity-description" class="label">
+                        Description <span class="font-normal text-mute">optional</span>
+                    </label>
+                    <textarea
+                        id="activity-description"
+                        v-model="form.description"
+                        rows="4"
+                        maxlength="5000"
+                        class="input"
+                        :class="{ 'input-error': formErrors.description }"
+                        placeholder="What did you work on? Tools used, tickets handled, things learned…"
+                    ></textarea>
                     <p v-if="formErrors.description" class="field-error">{{ formErrors.description }}</p>
                 </div>
 
                 <div>
-                    <label for="activity-link" class="label">Link to a duty session <span class="font-normal text-slate-400">optional</span></label>
-                    <select id="activity-link" v-model="form.attendance_record_id" class="input" :class="{ 'input-error': formErrors.attendance_record_id }">
-                        <option value="">No linked session</option>
-                        <option v-for="record in linkOptions" :key="record.id" :value="record.id">
-                            {{ formatDate(record.attendance_date) }} · {{ minutesToShort(record.rendered_minutes) }} rendered
-                        </option>
-                    </select>
+                    <label for="activity-link" class="label">
+                        Link to a duty session <span class="font-normal text-mute">optional</span>
+                    </label>
+                    <UiSelect
+                        id="activity-link"
+                        v-model="form.attendance_record_id"
+                        :options="linkSelectOptions"
+                        placeholder="No linked session"
+                        :invalid="Boolean(formErrors.attendance_record_id)"
+                    />
                     <p v-if="formErrors.attendance_record_id" class="field-error">{{ formErrors.attendance_record_id }}</p>
                 </div>
             </form>

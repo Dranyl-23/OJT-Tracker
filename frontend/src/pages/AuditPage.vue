@@ -99,10 +99,10 @@ onMounted(() => {
             </button>
         </PageHeader>
 
-        <div class="mb-6 flex items-start gap-2.5 rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs leading-relaxed text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
-            <ShieldCheck class="mt-0.5 size-4 shrink-0 text-slate-400" aria-hidden="true" />
+        <div class="notice mb-6">
+            <ShieldCheck class="mt-0.5 size-4 shrink-0 text-mute" :stroke-width="1.75" aria-hidden="true" />
             <span>
-                Entries are append-only and shown in <strong class="font-semibold text-slate-700 dark:text-slate-200">{{ tz }}</strong>.
+                Entries are append-only and shown in <strong class="font-medium text-fg">{{ tz }}</strong>.
                 The “before” and “after” snapshots let you see exactly what changed — they never include passwords.
             </span>
         </div>
@@ -121,52 +121,54 @@ onMounted(() => {
                 title="No recorded events yet"
                 description="Actions like timing in, saving settings, or requesting a correction will appear here."
             >
-                <template #icon><FileSearch class="size-8" aria-hidden="true" /></template>
+                <template #icon><FileSearch class="size-6" aria-hidden="true" /></template>
             </EmptyState>
 
             <template v-else>
                 <div
                     v-if="error"
-                    class="flex items-center justify-between gap-3 border-b border-rose-200 bg-rose-50 px-5 py-3 text-sm text-rose-800 sm:px-6 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-200"
+                    class="flex items-center justify-between gap-3 border-b border-danger/25 bg-danger-soft px-5 py-3 text-sm text-danger sm:px-7"
                     role="alert"
                 >
                     <span>{{ error }}</span>
                     <button type="button" class="btn btn-secondary btn-sm" @click="load(meta?.current_page || 1)">Retry</button>
                 </div>
 
-                <ol class="divide-y divide-slate-100 dark:divide-slate-800" :class="{ 'opacity-60': loading }">
-                    <li v-for="log in logs" :key="log.id" class="px-5 py-4 sm:px-6">
-                        <div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+                <ol class="divide-y divide-line" :class="{ 'opacity-60': loading }">
+                    <li v-for="log in logs" :key="log.id" class="px-5 py-5 sm:px-7">
+                        <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
                             <div class="min-w-0">
                                 <div class="flex flex-wrap items-center gap-2">
                                     <span class="badge" :class="actionMeta(log.action).tone">{{ actionMeta(log.action).label }}</span>
-                                    <code class="text-[11px] text-slate-400 dark:text-slate-500">{{ log.action }}</code>
+                                    <code class="font-mono text-[11px] text-mute">{{ log.action }}</code>
                                 </div>
-                                <p class="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
+                                <p class="mt-2 text-xs leading-relaxed text-sub">
                                     <template v-if="log.auditable_type">
                                         {{ log.auditable_type }} <span class="tabular-nums">#{{ log.auditable_id }}</span>
                                     </template>
                                     <template v-else>Account-level event</template>
-                                    <template v-if="log.ip"> · IP {{ log.ip }}</template>
+                                    <template v-if="log.ip"> <span class="text-mute">·</span> IP {{ log.ip }}</template>
                                 </p>
                             </div>
-                            <p class="shrink-0 text-xs font-medium text-slate-500 tabular-nums sm:text-right dark:text-slate-400">
+                            <p class="shrink-0 text-xs text-sub tabular-nums sm:text-right">
                                 {{ formatDateTime(log.created_at, tz) }}
                             </p>
                         </div>
 
                         <details v-if="hasSnapshot(log)" class="group mt-3">
-                            <summary class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-semibold text-indigo-600 transition select-none hover:bg-indigo-50 dark:text-indigo-400 dark:hover:bg-indigo-500/10">
-                                <span class="transition group-open:rotate-90" aria-hidden="true">▸</span>
+                            <summary
+                                class="inline-flex cursor-pointer list-none items-center gap-2 rounded-full border border-line bg-surface/50 px-3 py-1.5 text-xs font-medium text-fg transition select-none hover:bg-surface [&::-webkit-details-marker]:hidden"
+                            >
+                                <span class="text-[10px] text-sub transition group-open:rotate-90" aria-hidden="true">▸</span>
                                 Before / after snapshot
                             </summary>
-                            <div class="mt-2 grid gap-3 md:grid-cols-2">
+                            <div class="mt-3 grid gap-3 md:grid-cols-2">
                                 <div>
-                                    <p class="mb-1 text-[11px] font-semibold tracking-wider text-slate-500 uppercase dark:text-slate-400">Before</p>
+                                    <p class="eyebrow mb-1.5">Before</p>
                                     <pre class="code-block">{{ prettyJson(log.before) }}</pre>
                                 </div>
                                 <div>
-                                    <p class="mb-1 text-[11px] font-semibold tracking-wider text-slate-500 uppercase dark:text-slate-400">After</p>
+                                    <p class="eyebrow mb-1.5">After</p>
                                     <pre class="code-block">{{ prettyJson(log.after) }}</pre>
                                 </div>
                             </div>
@@ -176,11 +178,12 @@ onMounted(() => {
 
                 <div
                     v-if="meta"
-                    class="flex flex-col items-center justify-between gap-3 border-t border-slate-200 px-5 py-4 sm:flex-row sm:px-6 dark:border-slate-800"
+                    class="flex flex-col items-center justify-between gap-3 border-t border-line px-5 py-4 sm:flex-row sm:px-7"
                 >
-                    <p class="text-xs text-slate-500 dark:text-slate-400">
-                        Page {{ meta.current_page }} of {{ meta.last_page }} · {{ meta.total }} event{{ meta.total === 1 ? '' : 's' }}
-                        <template v-if="meta.from && meta.to"> · showing {{ meta.from }}–{{ meta.to }}</template>
+                    <p class="text-xs text-sub">
+                        Page {{ meta.current_page }} of {{ meta.last_page }} <span class="text-mute">·</span>
+                        {{ meta.total }} event{{ meta.total === 1 ? '' : 's' }}
+                        <template v-if="meta.from && meta.to"> <span class="text-mute">·</span> showing {{ meta.from }}–{{ meta.to }}</template>
                     </p>
                     <div class="flex items-center gap-2">
                         <button

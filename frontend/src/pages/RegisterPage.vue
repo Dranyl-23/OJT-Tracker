@@ -28,7 +28,13 @@ async function submit() {
     try {
         await auth.register({ ...form.value });
         ojt.clear();
-        ui.success('Account created. Review your OJT settings so the defaults match your school.');
+        ui.notifyDialog({
+            tone: 'success',
+            title: 'Account created',
+            message:
+                'Your account is ready. Review your OJT settings so the required hours, schedule, breaks and time zone match your school before you start timing in.',
+            action: { label: 'Review settings', to: { name: 'settings' } },
+        });
         router.replace({ name: 'dashboard' });
     } catch (error) {
         errors.value = fieldErrors(error);
@@ -42,24 +48,30 @@ async function submit() {
 </script>
 
 <template>
-    <div class="card card-pad sm:p-8">
-        <h1 class="text-xl font-bold tracking-tight">Create your account</h1>
-        <p class="muted mt-1">Start tracking your OJT duty hours with a personal, auditable record.</p>
+    <div class="card p-7 sm:p-8">
+        <h1 class="text-[2rem] leading-[1.08] font-medium tracking-[-0.045em] text-fg">Create your account.</h1>
+        <p class="mt-2.5 text-sm leading-relaxed text-sub">
+            Start tracking your OJT duty hours with a personal, auditable record.
+        </p>
 
         <div
             v-if="generalError"
-            class="mt-5 flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-3 text-sm text-rose-800 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-200"
+            class="mt-6 flex items-start gap-2.5 rounded-[16px] border border-danger/25 bg-danger-soft px-4 py-3 text-sm text-danger"
             role="alert"
         >
-            <AlertCircle class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            <AlertCircle class="mt-0.5 size-4 shrink-0" :stroke-width="1.75" aria-hidden="true" />
             <span>{{ generalError }}</span>
         </div>
 
-        <form class="mt-6 space-y-4" novalidate @submit.prevent="submit">
+        <form class="mt-7 space-y-4" novalidate @submit.prevent="submit">
             <div>
                 <label for="register-name" class="label">Full name</label>
                 <div class="relative">
-                    <UserRound class="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+                    <UserRound
+                        class="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-mute"
+                        :stroke-width="1.75"
+                        aria-hidden="true"
+                    />
                     <input
                         id="register-name"
                         v-model.trim="form.name"
@@ -79,7 +91,11 @@ async function submit() {
             <div>
                 <label for="register-email" class="label">Email address</label>
                 <div class="relative">
-                    <Mail class="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+                    <Mail
+                        class="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-mute"
+                        :stroke-width="1.75"
+                        aria-hidden="true"
+                    />
                     <input
                         id="register-email"
                         v-model.trim="form.email"
@@ -100,7 +116,11 @@ async function submit() {
                 <div>
                     <label for="register-password" class="label">Password</label>
                     <div class="relative">
-                        <Lock class="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+                        <Lock
+                            class="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-mute"
+                            :stroke-width="1.75"
+                            aria-hidden="true"
+                        />
                         <input
                             id="register-password"
                             v-model="form.password"
@@ -115,12 +135,12 @@ async function submit() {
                         />
                         <button
                             type="button"
-                            class="absolute top-1/2 right-2 -translate-y-1/2 rounded-lg p-2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                            class="absolute top-1/2 right-2 -translate-y-1/2 cursor-pointer rounded-full p-2 text-sub transition hover:bg-surface hover:text-fg"
                             :aria-label="showPassword ? 'Hide password' : 'Show password'"
                             @click="showPassword = !showPassword"
                         >
-                            <EyeOff v-if="showPassword" class="size-4" aria-hidden="true" />
-                            <Eye v-else class="size-4" aria-hidden="true" />
+                            <EyeOff v-if="showPassword" class="size-4" :stroke-width="1.75" aria-hidden="true" />
+                            <Eye v-else class="size-4" :stroke-width="1.75" aria-hidden="true" />
                         </button>
                     </div>
                 </div>
@@ -141,17 +161,15 @@ async function submit() {
             <p v-if="errors.password" class="field-error">{{ errors.password }}</p>
             <p v-else class="hint">Use at least 8 characters with both letters and numbers.</p>
 
-            <button type="submit" class="btn btn-primary w-full" :disabled="submitting">
+            <button type="submit" class="btn btn-primary btn-lg w-full" :disabled="submitting">
                 <Spinner v-if="submitting" />
                 {{ submitting ? 'Creating account…' : 'Create account' }}
             </button>
         </form>
 
-        <p class="mt-6 text-center text-sm text-slate-500 dark:text-slate-400">
+        <p class="mt-7 border-t border-line pt-6 text-center text-sm text-sub">
             Already have an account?
-            <RouterLink :to="{ name: 'login' }" class="font-semibold text-indigo-600 hover:text-indigo-500 dark:text-indigo-400">
-                Sign in
-            </RouterLink>
+            <RouterLink :to="{ name: 'login' }" class="text-link ml-0.5">Sign in</RouterLink>
         </p>
     </div>
 </template>

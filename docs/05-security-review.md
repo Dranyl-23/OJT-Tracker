@@ -90,14 +90,14 @@ No public endpoint exposes another user's data, and the health endpoint reveals 
 ## 8. Infrastructure controls
 
 - `frontend/nginx.conf` adds `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, and a restrictive CSP (`default-src 'self'`, no third-party origins, `frame-ancestors 'none'`, `form-action 'self'`). Only `/assets/*` is long-cached/immutable; `index.html` is `no-cache`.
-- nginx proxies only `/api/*` to `backend:8000`; the backend is not published to the host in Compose and runs as unprivileged `www-data` via `su-exec`. MySQL is also internal-only with a named volume.
+- nginx proxies only `/api/*` to `backend:8000`; the backend is not published to the host in Compose and runs as unprivileged `www-data` via `su-exec` (verified in Compose: the `artisan serve` master and all 4 workers run as uid 82 / `www-data`). MySQL is also internal-only with a named volume.
 - In Compose, `SESSION_ENCRYPT=true` encrypts session payloads at rest in the `sessions` table.
 - HTTPS/TLS must be terminated in front of nginx in production (or configured inside nginx); see [06-deployment-and-backup.md](06-deployment-and-backup.md).
 
 ## 9. Residual risks and unresolved items
 
-1. **Docker Compose stack unverified in this environment.** Docker/nginx are not installed on the authoring machine, so `docker compose up --build` and the nginx config were not executed. YAML syntax was parsed; the underlying `php artisan optimize` (config/route/view cache) path was verified locally with PHP 8.5/Composer. Treat first Compose startup as a deployment test.
-2. **`artisan serve` in the Compose image is a single-server runtime.** It is acceptable for local/demo use (`PHP_CLI_SERVER_WORKERS=4` helps concurrency) but is not hardened for public traffic; use php-fpm + nginx (or Laravel Cloud) for production.
+1. **Docker Compose validated in WSL2 only.** Docker Engine 29.1.3 + Compose 2.40.3 in WSL2 Ubuntu 26.04 built and ran the full stack: all three services reached healthy, 41/41 smoke checks passed through nginx, a MySQL outage/restart drill recovered without a crash loop, and a dump→scratch restore drill matched non-session row counts. Docker Desktop was not available on the authoring Windows host, so Docker Desktop-specific networking/volumes and production traffic/load remain untested; treat the first run on the target host as a deployment check.
+2. **`artisan serve` in the Compose image is a single-server runtime.** With `pcntl`/`posix` installed, `PHP_CLI_SERVER_WORKERS=4` was verified to run 4 worker processes (plus the master) as `www-data`. It is acceptable for local/demo use but is not hardened for public traffic; use php-fpm + nginx (or Laravel Cloud) for production.
 3. **No HTTPS in the bundled Compose file.** TLS is expected at a host/edge reverse proxy. When adding one, set `SESSION_SECURE_COOKIE=true`, `APP_URL=https://...`, `FRONTEND_URL=https://...`, and pass `X-Forwarded-Proto` correctly (adjust nginx `proxy_set_header X-Forwarded-Proto` to preserve the edge's value).
 4. **CSP allows `'unsafe-inline'`** for scripts/styles because of the inline theme bootstrap and Vue inline style bindings. Moving the theme snippet to an external file or hash would allow tightening `script-src`.
 5. **Self-approved corrections are not independent verification.** The owner can apply their own correction; records are marked `is_self_corrected = true` and `verification_status = unverified` in the UI and API. Supervisor approval is schema-ready (`role`, `reviewed_by`, `verification_status`) but not implemented.
@@ -107,4 +107,4 @@ No public endpoint exposes another user's data, and the health endpoint reveals 
 9. **Rate limiting uses the database cache store** in production, so limits are per-database, not distributed; fine for a single-user tracker, revisit behind multiple app servers.
 10. **Dependency vulnerability scans** (`composer audit`, `npm audit`) and a load/concurrency test on MySQL were not part of this pass; the row-lock invariant is covered by code review and functional tests only.
 11. **Security headers are only applied by nginx**, not by Vite dev server or direct API access. Ensure the production edge uses the provided nginx config (or equivalent).
-12. **Backups are documented, not automated.** No backup cron/retention job or restore drill has been run; see the deployment guide for a suggested procedure.
+12. **Backups are documented, not automated.** One Compose dump→scratch restore drill was completed on 2026-12-19 (15/16 table counts matched; only live `sessions` drifted after the dump), but no scheduled backup/retention job or off-machine copy exists yet; see the deployment guide for a suggested procedure.

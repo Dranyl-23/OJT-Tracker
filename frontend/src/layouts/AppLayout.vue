@@ -18,6 +18,7 @@ import {
     X,
 } from '@lucide/vue';
 import NavMenu from '@/components/NavMenu.vue';
+import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import { useAuthStore } from '@/stores/auth';
 import { useOjtStore } from '@/stores/ojt';
 import { useUiStore } from '@/stores/ui';
@@ -30,6 +31,7 @@ const ui = useUiStore();
 
 const mobileOpen = ref(false);
 const signingOut = ref(false);
+const confirmLogoutOpen = ref(false);
 
 const navGroups = [
     {
@@ -80,15 +82,22 @@ function handleUnauthenticated() {
 }
 
 async function signOut() {
+    if (signingOut.value) return;
     signingOut.value = true;
     try {
         await auth.logout();
         ojt.clear();
+        confirmLogoutOpen.value = false;
         router.replace({ name: 'login' });
         ui.success('You have been signed out.');
     } finally {
         signingOut.value = false;
     }
+}
+
+function requestSignOut() {
+    mobileOpen.value = false;
+    confirmLogoutOpen.value = true;
 }
 
 watch(
@@ -110,46 +119,69 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-    <div class="min-h-screen">
+    <div class="relative min-h-screen bg-bg text-fg">
+        <!-- Quiet ambient color behind the page -->
+        <div class="pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
+            <div
+                class="absolute -top-48 right-[-8%] size-[560px] rounded-full opacity-70 blur-3xl"
+                style="background: radial-gradient(circle, var(--glow-warm), transparent 65%)"
+            ></div>
+            <div
+                class="absolute bottom-[-22%] left-[22%] size-[520px] rounded-full opacity-60 blur-3xl"
+                style="background: radial-gradient(circle, var(--glow-cool), transparent 65%)"
+            ></div>
+        </div>
+
         <!-- Desktop sidebar -->
         <aside
-            class="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-slate-200 bg-white lg:flex dark:border-slate-800 dark:bg-slate-900"
+            class="fixed inset-y-0 left-0 z-30 hidden w-[268px] flex-col border-r border-line bg-bg/80 backdrop-blur-xl lg:flex"
         >
-            <RouterLink :to="{ name: 'dashboard' }" class="flex items-center gap-3 px-5 py-5">
-                <span class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-sm">
-                    <Clock class="size-5" aria-hidden="true" />
+            <RouterLink :to="{ name: 'dashboard' }" class="group flex items-center gap-3 px-6 py-6">
+                <span
+                    class="flex size-10 shrink-0 items-center justify-center rounded-full bg-btn text-btn-fg transition duration-300 group-hover:scale-105"
+                >
+                    <Clock class="size-[18px]" :stroke-width="1.75" aria-hidden="true" />
                 </span>
                 <span>
-                    <span class="block text-sm font-bold tracking-tight text-slate-900 dark:text-white">OJT Tracker</span>
-                    <span class="block text-xs text-slate-500 dark:text-slate-400">Duty hours log</span>
+                    <span class="block text-[15px] leading-tight font-medium tracking-[-0.025em] text-fg">
+                        OJT Tracker
+                    </span>
+                    <span class="mt-0.5 block text-xs text-sub">Duty hours log</span>
                 </span>
             </RouterLink>
 
             <NavMenu :groups="navGroups" />
 
-            <div class="border-t border-slate-200 p-3 dark:border-slate-800">
-                <div class="flex items-center gap-3 rounded-xl px-2 py-2">
-                    <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-xs font-bold text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
+            <div class="border-t border-line p-4">
+                <div class="flex items-center gap-3 px-2 py-1.5">
+                    <span
+                        class="flex size-9 shrink-0 items-center justify-center rounded-full bg-btn text-xs font-medium tracking-wide text-btn-fg"
+                    >
                         {{ initials() }}
                     </span>
                     <div class="min-w-0 flex-1">
-                        <p class="truncate text-sm font-semibold text-slate-800 dark:text-slate-100">{{ auth.user?.name }}</p>
-                        <p class="truncate text-xs text-slate-500 dark:text-slate-400">{{ auth.user?.email }}</p>
+                        <p class="truncate text-sm font-medium text-fg">{{ auth.user?.name }}</p>
+                        <p class="truncate text-xs text-sub">{{ auth.user?.email }}</p>
                     </div>
                 </div>
-                <div class="mt-1 flex items-center gap-1">
+                <div class="mt-3 grid grid-cols-2 gap-2">
                     <button
                         type="button"
-                        class="btn btn-ghost btn-sm flex-1"
+                        class="btn btn-secondary btn-sm w-full"
                         :aria-label="ui.theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'"
                         @click="ui.toggleTheme()"
                     >
-                        <Sun v-if="ui.theme === 'dark'" class="size-4" aria-hidden="true" />
-                        <Moon v-else class="size-4" aria-hidden="true" />
-                        {{ ui.theme === 'dark' ? 'Light' : 'Dark' }} mode
+                        <Sun v-if="ui.theme === 'dark'" class="size-3.5" aria-hidden="true" />
+                        <Moon v-else class="size-3.5" aria-hidden="true" />
+                        {{ ui.theme === 'dark' ? 'Light' : 'Dark' }}
                     </button>
-                    <button type="button" class="btn btn-ghost btn-sm" :disabled="signingOut" @click="signOut">
-                        <LogOut class="size-4" aria-hidden="true" />
+                    <button
+                        type="button"
+                        class="btn btn-secondary btn-sm w-full"
+                        :disabled="signingOut"
+                        @click="requestSignOut"
+                    >
+                        <LogOut class="size-3.5" aria-hidden="true" />
                         Sign out
                     </button>
                 </div>
@@ -160,82 +192,129 @@ onBeforeUnmount(() => {
         <Teleport to="body">
             <Transition name="drawer">
                 <div v-if="mobileOpen" class="fixed inset-0 z-50 lg:hidden">
-                    <div class="absolute inset-0 bg-slate-950/50" @click="mobileOpen = false"></div>
-                    <div class="relative flex h-full w-72 max-w-[85vw] flex-col bg-white shadow-2xl dark:bg-slate-900">
-                        <div class="flex items-center justify-between px-5 py-4">
-                            <span class="flex items-center gap-2.5">
-                                <span class="flex size-9 items-center justify-center rounded-xl bg-indigo-600 text-white">
-                                    <Clock class="size-4" aria-hidden="true" />
+                    <div class="absolute inset-0 bg-black/45 backdrop-blur-sm dark:bg-black/70" @click="mobileOpen = false"></div>
+                    <div
+                        class="safe-bottom relative flex h-full w-[300px] max-w-[86vw] flex-col border-r border-line bg-bg text-fg shadow-[var(--float-shadow)]"
+                    >
+                        <div class="flex items-center justify-between px-5 py-5">
+                            <span class="flex items-center gap-3">
+                                <span class="flex size-9 items-center justify-center rounded-full bg-btn text-btn-fg">
+                                    <Clock class="size-4" :stroke-width="1.75" aria-hidden="true" />
                                 </span>
-                                <span class="text-sm font-bold">OJT Tracker</span>
+                                <span class="text-[15px] font-medium tracking-[-0.025em]">OJT Tracker</span>
                             </span>
                             <button
                                 type="button"
-                                class="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+                                class="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-sub transition hover:bg-surface hover:text-fg"
                                 aria-label="Close navigation"
                                 @click="mobileOpen = false"
                             >
-                                <X class="size-5" aria-hidden="true" />
+                                <X class="size-5" :stroke-width="1.75" aria-hidden="true" />
                             </button>
                         </div>
                         <NavMenu :groups="navGroups" />
-                        <div class="border-t border-slate-200 p-3 dark:border-slate-800">
-                            <p class="truncate px-2 text-sm font-semibold">{{ auth.user?.name }}</p>
-                            <p class="truncate px-2 text-xs text-slate-500 dark:text-slate-400">{{ auth.user?.email }}</p>
-                            <button type="button" class="btn btn-secondary btn-sm mt-3 w-full" :disabled="signingOut" @click="signOut">
-                                <LogOut class="size-4" aria-hidden="true" />
-                                Sign out
-                            </button>
+                        <div class="border-t border-line p-4">
+                            <div class="flex items-center gap-3 px-1">
+                                <span
+                                    class="flex size-9 shrink-0 items-center justify-center rounded-full bg-btn text-xs font-medium text-btn-fg"
+                                >
+                                    {{ initials() }}
+                                </span>
+                                <div class="min-w-0">
+                                    <p class="truncate text-sm font-medium">{{ auth.user?.name }}</p>
+                                    <p class="truncate text-xs text-sub">{{ auth.user?.email }}</p>
+                                </div>
+                            </div>
+                            <div class="mt-4 grid grid-cols-2 gap-2">
+                                <button
+                                    type="button"
+                                    class="btn btn-secondary btn-sm w-full"
+                                    :aria-label="ui.theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'"
+                                    @click="ui.toggleTheme()"
+                                >
+                                    <Sun v-if="ui.theme === 'dark'" class="size-3.5" aria-hidden="true" />
+                                    <Moon v-else class="size-3.5" aria-hidden="true" />
+                                    {{ ui.theme === 'dark' ? 'Light' : 'Dark' }}
+                                </button>
+                                <button
+                                    type="button"
+                                    class="btn btn-secondary btn-sm w-full"
+                                    :disabled="signingOut"
+                                    @click="requestSignOut"
+                                >
+                                    <LogOut class="size-3.5" aria-hidden="true" />
+                                    Sign out
+                                </button>
+                            </div>
                         </div>
                     </div>
                 </div>
             </Transition>
         </Teleport>
 
-        <div class="lg:pl-64">
+        <div class="relative z-10 lg:pl-[268px]">
             <!-- Mobile header -->
             <header
-                class="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-slate-200 bg-white/90 px-4 backdrop-blur sm:px-6 lg:hidden dark:border-slate-800 dark:bg-slate-900/90"
+                class="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-line bg-bg/85 px-4 backdrop-blur-xl sm:px-6 lg:hidden"
             >
-                <button
-                    type="button"
-                    class="rounded-xl p-2 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
-                    aria-label="Open navigation"
-                    @click="mobileOpen = true"
-                >
-                    <Menu class="size-5" aria-hidden="true" />
+                <button type="button" class="icon-btn" aria-label="Open navigation" @click="mobileOpen = true">
+                    <Menu class="size-[18px]" :stroke-width="1.75" aria-hidden="true" />
                 </button>
-                <span class="flex items-center gap-2 text-sm font-bold">
-                    <span class="flex size-8 items-center justify-center rounded-lg bg-indigo-600 text-white">
-                        <Clock class="size-4" aria-hidden="true" />
+                <span class="flex items-center gap-2.5">
+                    <span class="flex size-7 items-center justify-center rounded-full bg-btn text-btn-fg">
+                        <Clock class="size-3.5" :stroke-width="1.75" aria-hidden="true" />
                     </span>
-                    OJT Tracker
+                    <span class="text-sm font-medium tracking-[-0.02em]">OJT Tracker</span>
                 </span>
                 <button
                     type="button"
-                    class="rounded-xl p-2 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+                    class="icon-btn"
                     :aria-label="ui.theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'"
                     @click="ui.toggleTheme()"
                 >
-                    <Sun v-if="ui.theme === 'dark'" class="size-5" aria-hidden="true" />
-                    <Moon v-else class="size-5" aria-hidden="true" />
+                    <Sun v-if="ui.theme === 'dark'" class="size-[18px]" :stroke-width="1.75" aria-hidden="true" />
+                    <Moon v-else class="size-[18px]" :stroke-width="1.75" aria-hidden="true" />
                 </button>
             </header>
 
-            <main class="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+            <main class="mx-auto w-full max-w-[1200px] px-4 py-7 sm:px-6 lg:px-10 lg:py-10">
                 <RouterView />
             </main>
         </div>
+
+        <ConfirmDialog
+            v-model="confirmLogoutOpen"
+            title="Sign out?"
+            :message="
+                auth.user
+                    ? `You are signed in as ${auth.user.email}. Your session will end and you will need to sign in again to record duty time.`
+                    : 'Your session will end and you will need to sign in again.'
+            "
+            confirm-label="Sign out"
+            cancel-label="Stay signed in"
+            tone="primary"
+            :icon="LogOut"
+            :loading="signingOut"
+            @confirm="signOut"
+        />
     </div>
 </template>
 
 <style scoped>
 .drawer-enter-active,
 .drawer-leave-active {
-    transition: opacity 0.2s ease;
+    transition: opacity 0.22s ease;
+}
+.drawer-enter-active > div:last-child,
+.drawer-leave-active > div:last-child {
+    transition: transform 0.26s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .drawer-enter-from,
 .drawer-leave-to {
     opacity: 0;
+}
+.drawer-enter-from > div:last-child,
+.drawer-leave-to > div:last-child {
+    transform: translateX(-100%);
 }
 </style>

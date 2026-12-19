@@ -22,7 +22,7 @@ const dashOffset = computed(() => circumference.value * (1 - clamped.value / 100
                 :r="radius"
                 fill="none"
                 :stroke-width="stroke"
-                class="stroke-slate-200 dark:stroke-slate-800"
+                class="stroke-surface"
             />
             <circle
                 :cx="size / 2"
@@ -33,7 +33,7 @@ const dashOffset = computed(() => circumference.value * (1 - clamped.value / 100
                 stroke-linecap="round"
                 :stroke-dasharray="circumference"
                 :stroke-dashoffset="dashOffset"
-                class="stroke-indigo-500 transition-[stroke-dashoffset] duration-700 ease-out dark:stroke-indigo-400"
+                class="stroke-accent transition-[stroke-dashoffset] duration-700 ease-out"
             />
         </svg>
         <div class="absolute inset-0 flex flex-col items-center justify-center text-center">

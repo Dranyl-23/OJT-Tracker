@@ -21,4 +21,3 @@ tests
 .phpunit.cache
 .phpactor.json
 Dockerfile
-docker
