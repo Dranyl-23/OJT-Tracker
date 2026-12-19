@@ -1,9 +1,17 @@
 #!/bin/sh
-# Runs php-fpm + internal nginx as the unprivileged app user with clean shutdown
-# handling for SIGTERM/SIGINT from Docker.
+# Runs php-fpm + internal nginx masters cleanly so stderr logs bind reliably,
+# while both pools execute request workers as the unprivileged www-data user.
 set -eu
 
 mkdir -p \
+    /var/lib/nginx/logs \
+    /tmp/nginx-client-body \
+    /tmp/nginx-proxy \
+    /tmp/nginx-fastcgi \
+    /tmp/nginx-uwsgi \
+    /tmp/nginx-scgi
+
+chown -R www-data:www-data \
     /tmp/nginx-client-body \
     /tmp/nginx-proxy \
     /tmp/nginx-fastcgi \
@@ -13,7 +21,7 @@ mkdir -p \
 php-fpm -F &
 FPM_PID=$!
 
-nginx -c /etc/nginx/ojt-backend.conf -g "daemon off;" &
+nginx -e stderr -c /etc/nginx/ojt-backend.conf -g "daemon off;" &
 NGINX_PID=$!
 
 shutdown() {

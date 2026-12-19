@@ -78,4 +78,10 @@ fi
 echo "Caching configuration, routes, views, and events..."
 run_as_app php artisan optimize --ansi
 
+# ojt-start-web opens container stderr logs as master and drops php-fpm/nginx
+# worker pools to www-data; CLI commands (queue/scheduler) drop upfront here.
+if [ "${1:-}" = "ojt-start-web" ]; then
+    exec "$@"
+fi
+
 exec su-exec www-data "$@"

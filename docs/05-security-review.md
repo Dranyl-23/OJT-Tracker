@@ -96,7 +96,7 @@ No public endpoint exposes another user's data, and the health endpoint reveals 
 ## 8. Infrastructure controls
 
 - `frontend/nginx.conf` adds `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, and a strict CSP (`default-src 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self'`, `object-src 'none'`, `frame-ancestors 'none'`, `form-action 'self'`, without `'unsafe-inline'`). Only `/assets/*` is long-cached/immutable; `index.html` is `no-cache`.
-- nginx proxies only `/api/*` to `backend:8000`; the backend (`php-fpm` + internal `nginx`) and `queue` worker run unprivileged as `www-data` via `su-exec` with Docker `json-file` log rotation (`10m × 3`) and are not published to the host in Compose. MySQL is also internal-only with a named volume.
+- nginx proxies only `/api/*` to `backend:8000`; `php-fpm` and internal `nginx` run request-handling worker pools unprivileged as `www-data`, while `queue` and `scheduler` drop upfront to `www-data` via `su-exec` with Docker `json-file` log rotation (`10m × 3`) and are not published to the host in Compose. MySQL is also internal-only with a named volume.
 - In Compose, `SESSION_ENCRYPT=true` encrypts session payloads at rest in the `sessions` table.
 - HTTPS/TLS must be terminated in front of nginx in production (or configured inside nginx); see [06-deployment-and-backup.md](06-deployment-and-backup.md).
 
