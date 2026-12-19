@@ -2,9 +2,11 @@
 
 namespace App\Providers;
 
+use App\Support\AuthMailBuilder;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Http\Middleware\TrustProxies;
+use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 
@@ -30,15 +32,7 @@ class AppServiceProvider extends ServiceProvider
     private function configureSpaAuthLinks(): void
     {
         ResetPassword::createUrlUsing(function (object $notifiable, string $token): string {
-            $frontend = rtrim((string) config('app.frontend_url'), '/');
-            $email = method_exists($notifiable, 'getEmailForPasswordReset')
-                ? $notifiable->getEmailForPasswordReset()
-                : '';
-
-            return $frontend.'/reset-password?'.http_build_query([
-                'token' => $token,
-                'email' => $email,
-            ]);
+            return AuthMailBuilder::resetPasswordUrl($notifiable, $token);
         });
 
         VerifyEmail::createUrlUsing(function (object $notifiable): string {
@@ -65,6 +59,14 @@ class AppServiceProvider extends ServiceProvider
                 'expires' => $query['expires'] ?? null,
                 'signature' => $query['signature'] ?? null,
             ]);
+        });
+
+        ResetPassword::toMailUsing(function (object $notifiable, string $token): MailMessage {
+            return AuthMailBuilder::resetPassword($notifiable, AuthMailBuilder::resetPasswordUrl($notifiable, $token));
+        });
+
+        VerifyEmail::toMailUsing(function (object $notifiable, string $url): MailMessage {
+            return AuthMailBuilder::verifyEmail($notifiable, $url);
         });
     }
 

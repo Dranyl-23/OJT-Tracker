@@ -91,7 +91,7 @@ Run each from the stated directory.
 | Frontend production build | `cd frontend && npm run build` (output in `frontend/dist`) |
 | Frontend preview with `/api` proxy | `cd frontend && npm run preview` → `http://localhost:4173` |
 
-Last verified state (2026-12-19): **171 backend tests / 1803 assertions passing**, Pint clean,
+Last verified state (2026-12-19): **171 backend tests / 1812 assertions passing**, Pint clean,
 `php artisan optimize` succeeds, frontend build succeeds, **112/112 HTTP smoke checks** passed
 across the pre-split monolith (31), split dev (25), same-origin preview (15) and the Docker Compose
 stack (41: nginx `:8080` → Laravel API → MySQL 8.4), and headless Chrome CDP verified avatar uploads, password reset, and toggleable email verification. Details:

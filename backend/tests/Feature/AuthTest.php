@@ -742,6 +742,20 @@ class AuthTest extends TestCase
         $this->postJson('/api/email/verification-notification')->assertOk();
         Notification::assertSentTo($intern->fresh(), VerifyEmail::class);
 
+        // Verify custom warm-editorial HTML + plain-text email templates render cleanly with inline brand mark.
+        $verifyHtml = (string) (new VerifyEmail)->toMail($intern->fresh())->render();
+        $this->assertStringContainsString('#f4f1ea', $verifyHtml);
+        $this->assertStringContainsString('#161513', $verifyHtml);
+        $this->assertStringContainsString('Verify your email.', $verifyHtml);
+        $this->assertStringContainsString('Hi Public,', $verifyHtml);
+        $this->assertStringContainsString('data:image/png;base64,', $verifyHtml);
+        $this->assertStringNotContainsString('All rights reserved.', $verifyHtml);
+
+        $resetHtml = (string) (new ResetPassword('sample-reset-token'))->toMail($intern->fresh())->render();
+        $this->assertStringContainsString('Reset your password.', $resetHtml);
+        $this->assertStringContainsString('sample-reset-token', $resetHtml);
+        $this->assertStringContainsString('data:image/png;base64,', $resetHtml);
+
         // Verify MailManager resolves SMTP schemes cleanly without requiring extra SDK packages.
         config([
             'mail.default' => 'smtp',
