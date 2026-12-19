@@ -6,9 +6,13 @@ use App\Models\AuditLog;
 use App\Models\OjtPolicy;
 use App\Models\StudentProfile;
 use App\Models\User;
+use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -188,6 +192,7 @@ class AuthTest extends TestCase
             ['getJson', '/api/reports/export?format=csv&from=2026-01-01&to=2026-01-31'],
             ['getJson', '/api/audit-logs'],
             ['putJson', '/api/profile'],
+            ['postJson', '/api/email/verification-notification'],
             ['putJson', '/api/profile/password'],
             ['putJson', '/api/profile/student'],
             ['getJson', '/api/profile/avatar'],
@@ -426,7 +431,7 @@ class AuthTest extends TestCase
         $this->assertStringStartsWith("avatars/{$user->id}/", $firstPath);
         $this->assertStringEndsWith('.png', $firstPath);
         $this->assertStringNotContainsString('evil-name', $firstPath);
-        Storage::disk('local')->assertExists($firstPath);
+        $this->assertTrue(Storage::disk('local')->exists($firstPath));
 
         $served = $this->get('/api/profile/avatar')
             ->assertOk()
@@ -448,8 +453,8 @@ class AuthTest extends TestCase
         $secondPath = $user->avatar_path;
         $this->assertNotNull($secondPath);
         $this->assertStringEndsWith('.webp', $secondPath);
-        Storage::disk('local')->assertMissing($firstPath);
-        Storage::disk('local')->assertExists($secondPath);
+        $this->assertFalse(Storage::disk('local')->exists($firstPath));
+        $this->assertTrue(Storage::disk('local')->exists($secondPath));
         $this->get('/api/profile/avatar')->assertOk()->assertHeader('Content-Type', 'image/webp');
 
         $jpgFile = UploadedFile::fake()->createWithContent(
@@ -462,8 +467,8 @@ class AuthTest extends TestCase
         $thirdPath = $user->avatar_path;
         $this->assertNotNull($thirdPath);
         $this->assertStringEndsWith('.jpg', $thirdPath);
-        Storage::disk('local')->assertMissing($secondPath);
-        Storage::disk('local')->assertExists($thirdPath);
+        $this->assertFalse(Storage::disk('local')->exists($secondPath));
+        $this->assertTrue(Storage::disk('local')->exists($thirdPath));
         $this->get('/api/profile/avatar')->assertOk()->assertHeader('Content-Type', 'image/jpeg');
 
         $this->deleteJson('/api/profile/avatar')
@@ -471,7 +476,7 @@ class AuthTest extends TestCase
             ->assertJsonPath('data.avatar_url', null);
 
         $this->assertNull($user->fresh()->avatar_path);
-        Storage::disk('local')->assertMissing($thirdPath);
+        $this->assertFalse(Storage::disk('local')->exists($thirdPath));
         $this->get('/api/profile/avatar')->assertNotFound();
 
         $this->deleteJson('/api/profile/avatar')->assertOk()->assertJsonPath('data.avatar_url', null);
@@ -536,7 +541,7 @@ class AuthTest extends TestCase
             ->assertJsonPath('data.id', $user->id);
 
         $this->assertNotNull($user->fresh()->avatar_path);
-        Storage::disk('local')->assertExists($user->fresh()->avatar_path);
+        $this->assertTrue(Storage::disk('local')->exists($user->fresh()->avatar_path));
     }
 
     public function test_profile_avatar_is_scoped_to_authenticated_user_and_not_mass_assignable(): void
@@ -565,5 +570,185 @@ class AuthTest extends TestCase
         ])->assertOk();
 
         $this->assertNull($other->fresh()->avatar_path);
+    }
+
+    public function test_forgot_and_reset_password_flow_uses_spa_url_and_invalidates_sessions(): void
+    {
+        Notification::fake();
+        config(['app.frontend_url' => 'https://ojt.example.com']);
+
+        $user = $this->makeUser([
+            'email' => 'student@example.com',
+            'password' => 'oldpass123',
+        ]);
+
+        // Ensure anti-enumeration on unknown email.
+        $this->postJson('/api/forgot-password', ['email' => 'missing@example.com'])
+            ->assertOk()
+            ->assertJsonStructure(['message']);
+        Notification::assertNothingSent();
+
+        // Request reset for existing user (mixed case input normalizes to lowercase).
+        $this->postJson('/api/forgot-password', ['email' => '  Student@Example.com  '])
+            ->assertOk()
+            ->assertJsonStructure(['message']);
+
+        $capturedToken = null;
+        Notification::assertSentTo($user, ResetPassword::class, function (ResetPassword $notification) use ($user, &$capturedToken): bool {
+            $capturedToken = $notification->token;
+            $mail = $notification->toMail($user);
+            $this->assertStringStartsWith('https://ojt.example.com/reset-password?', $mail->actionUrl);
+            $this->assertStringContainsString('email=student%40example.com', $mail->actionUrl);
+
+            return true;
+        });
+        $this->assertNotNull($capturedToken);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'auth.password_reset_requested', 'actor_id' => $user->id]);
+
+        // Simulate an active database session to verify reset revokes existing sessions.
+        config(['session.driver' => 'database']);
+        DB::table('sessions')->insert([
+            'id' => 'old-session-id',
+            'user_id' => $user->id,
+            'ip_address' => '127.0.0.1',
+            'user_agent' => 'TestBrowser',
+            'payload' => base64_encode('test'),
+            'last_activity' => time(),
+        ]);
+
+        // Invalid token fails cleanly with 422.
+        $this->postJson('/api/reset-password', [
+            'token' => 'wrong-token',
+            'email' => 'student@example.com',
+            'password' => 'newpass123',
+            'password_confirmation' => 'newpass123',
+        ])->assertUnprocessable()->assertJsonValidationErrors('email');
+
+        // Valid token resets password, revokes DB sessions, and logs audit event.
+        $this->postJson('/api/reset-password', [
+            'token' => $capturedToken,
+            'email' => 'student@example.com',
+            'password' => 'newpass123',
+            'password_confirmation' => 'newpass123',
+        ])->assertOk()->assertJsonPath('message', 'Your password has been reset. You can sign in now.');
+
+        $this->assertTrue(Hash::check('newpass123', $user->fresh()->password));
+        $this->assertDatabaseMissing('sessions', ['id' => 'old-session-id']);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'auth.password_reset', 'actor_id' => $user->id]);
+
+        // Old token cannot be reused.
+        $this->postJson('/api/reset-password', [
+            'token' => $capturedToken,
+            'email' => 'student@example.com',
+            'password' => 'another123',
+            'password_confirmation' => 'another123',
+        ])->assertUnprocessable()->assertJsonValidationErrors('email');
+
+        // Can sign in with the new password.
+        $this->postJson('/api/login', [
+            'email' => 'student@example.com',
+            'password' => 'newpass123',
+        ])->assertOk();
+    }
+
+    public function test_email_verification_is_optional_by_default_and_enforced_when_enabled(): void
+    {
+        Notification::fake();
+        config(['app.frontend_url' => 'https://ojt.example.com']);
+
+        // Default: require_email_verification = false (instant access after signup).
+        $this->assertFalse((bool) config('auth.require_email_verification'));
+        $instantReg = $this->postJson('/api/register', [
+            'name' => 'Instant Student',
+            'email' => 'instant@example.com',
+            'password' => 'secret123',
+            'password_confirmation' => 'secret123',
+        ])->assertCreated();
+
+        $instantReg->assertJsonPath('data.verification_required', false);
+        $this->getJson('/api/dashboard')->assertOk();
+        Notification::assertNothingSent();
+
+        // Log out before testing enforced mode.
+        $this->postJson('/api/logout')->assertOk();
+
+        // Enable email verification policy.
+        config(['auth.require_email_verification' => true]);
+
+        $verifiedReg = $this->postJson('/api/register', [
+            'name' => 'Public Intern',
+            'email' => 'intern@example.com',
+            'password' => 'secret123',
+            'password_confirmation' => 'secret123',
+        ])->assertCreated()
+            ->assertJsonPath('data.email_verified', false)
+            ->assertJsonPath('data.verification_required', true);
+
+        $intern = User::findOrFail($verifiedReg->json('data.id'));
+
+        $spaUrl = null;
+        Notification::assertSentTo($intern, VerifyEmail::class, function (VerifyEmail $notification) use ($intern, &$spaUrl): bool {
+            $spaUrl = $notification->toMail($intern)->actionUrl;
+            $this->assertStringStartsWith('https://ojt.example.com/verify-email?', $spaUrl);
+
+            return true;
+        });
+        $this->assertNotNull($spaUrl);
+
+        // Unverified user is blocked from domain routes with machine-readable 403,
+        // while /me, /logout, PUT /profile, and resend remain reachable.
+        $this->getJson('/api/dashboard')
+            ->assertForbidden()
+            ->assertJsonPath('code', 'email_not_verified');
+        $this->getJson('/api/me')->assertOk()->assertJsonPath('data.email_verified', false);
+
+        // Tampered hash or signature fails.
+        $verificationQuery = parse_url((string) $spaUrl, PHP_URL_QUERY);
+        parse_str(is_string($verificationQuery) ? $verificationQuery : '', $params);
+        $this->getJson("/api/email/verify/{$params['id']}/wrong-hash?expires={$params['expires']}&signature={$params['signature']}")
+            ->assertForbidden();
+        $this->getJson("/api/email/verify/{$params['id']}/{$params['hash']}?expires={$params['expires']}&signature=bad")
+            ->assertForbidden();
+
+        // Valid signed link verifies cleanly (even from a separate unauthenticated context) without auto-login.
+        $this->postJson('/api/logout')->assertOk();
+        $this->getJson("/api/email/verify/{$params['id']}/{$params['hash']}?expires={$params['expires']}&signature={$params['signature']}")
+            ->assertOk()
+            ->assertJsonPath('verified', true);
+
+        $this->assertGuest('web');
+        $this->assertTrue($intern->fresh()->hasVerifiedEmail());
+        $this->assertDatabaseHas('audit_logs', ['action' => 'auth.email_verified', 'actor_id' => $intern->id]);
+
+        // Sign back in -> domain routes now succeed.
+        $this->actingAs($intern->fresh(), 'web');
+        $this->getJson('/api/dashboard')->assertOk();
+
+        // Changing email resets verification and sends a new verification link.
+        Notification::fake();
+        $this->putJson('/api/profile', [
+            'name' => 'Public Intern',
+            'email' => 'intern-new@example.com',
+        ])->assertOk()
+            ->assertJsonPath('data.email_verified', false);
+
+        Notification::assertSentTo($intern->fresh(), VerifyEmail::class);
+        $this->getJson('/api/dashboard')
+            ->assertForbidden()
+            ->assertJsonPath('code', 'email_not_verified');
+
+        // Resending verification works while unverified.
+        Notification::fake();
+        $this->postJson('/api/email/verification-notification')->assertOk();
+        Notification::assertSentTo($intern->fresh(), VerifyEmail::class);
+
+        // Verify MailManager resolves SMTP schemes cleanly without requiring extra SDK packages.
+        config([
+            'mail.default' => 'smtp',
+            'mail.mailers.smtp.host' => '127.0.0.1',
+            'mail.mailers.smtp.port' => 587,
+            'mail.mailers.smtp.scheme' => '',
+        ]);
+        $this->assertNotNull(app('mail.manager')->mailer('smtp')->getSymfonyTransport());
     }
 }

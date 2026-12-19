@@ -36,6 +36,44 @@ const routes = [
         ],
     },
     {
+        path: '/forgot-password',
+        component: AuthLayout,
+        meta: { guestOnly: true },
+        children: [
+            {
+                path: '',
+                name: 'forgot-password',
+                component: () => import('@/pages/ForgotPasswordPage.vue'),
+                meta: { title: 'Reset password' },
+            },
+        ],
+    },
+    {
+        path: '/reset-password',
+        component: AuthLayout,
+        meta: { guestOnly: true },
+        children: [
+            {
+                path: '',
+                name: 'reset-password',
+                component: () => import('@/pages/ResetPasswordPage.vue'),
+                meta: { title: 'Choose new password' },
+            },
+        ],
+    },
+    {
+        path: '/verify-email',
+        component: AuthLayout,
+        children: [
+            {
+                path: '',
+                name: 'verify-email',
+                component: () => import('@/pages/VerifyEmailPage.vue'),
+                meta: { title: 'Verify email' },
+            },
+        ],
+    },
+    {
         path: '/dashboard',
         component: AppLayout,
         meta: { requiresAuth: true },
@@ -128,8 +166,12 @@ router.beforeEach(async (to) => {
         };
     }
 
+    if (to.meta.requiresAuth && auth.mustVerifyEmail) {
+        return { name: 'verify-email' };
+    }
+
     if (to.meta.guestOnly && auth.isAuthenticated) {
-        return { name: 'dashboard' };
+        return auth.mustVerifyEmail ? { name: 'verify-email' } : { name: 'dashboard' };
     }
 
     return true;

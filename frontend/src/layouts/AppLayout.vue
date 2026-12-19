@@ -78,6 +78,13 @@ function handleUnauthenticated() {
     }
 }
 
+async function handleUnverified() {
+    await auth.fetchUser();
+    if (auth.mustVerifyEmail && route.name !== 'verify-email') {
+        router.replace({ name: 'verify-email' });
+    }
+}
+
 async function signOut() {
     if (signingOut.value) return;
     signingOut.value = true;
@@ -145,10 +152,12 @@ onMounted(() => {
     if (!auth.initialized) auth.fetchUser();
     if (auth.isAuthenticated) ojt.fetchPolicy();
     window.addEventListener('ojt:unauthenticated', handleUnauthenticated);
+    window.addEventListener('ojt:unverified', handleUnverified);
 });
 
 onBeforeUnmount(() => {
     window.removeEventListener('ojt:unauthenticated', handleUnauthenticated);
+    window.removeEventListener('ojt:unverified', handleUnverified);
 });
 </script>
 

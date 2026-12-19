@@ -91,10 +91,10 @@ Run each from the stated directory.
 | Frontend production build | `cd frontend && npm run build` (output in `frontend/dist`) |
 | Frontend preview with `/api` proxy | `cd frontend && npm run preview` → `http://localhost:4173` |
 
-Last verified state (2026-12-19): **165 backend tests / 1665 assertions passing**, Pint clean,
-`php artisan optimize` succeeds, frontend build succeeds, and **112/112 HTTP smoke checks** passed
+Last verified state (2026-12-19): **171 backend tests / 1803 assertions passing**, Pint clean,
+`php artisan optimize` succeeds, frontend build succeeds, **112/112 HTTP smoke checks** passed
 across the pre-split monolith (31), split dev (25), same-origin preview (15) and the Docker Compose
-stack (41: nginx `:8080` → Laravel API → MySQL 8.4). Details:
+stack (41: nginx `:8080` → Laravel API → MySQL 8.4), and headless Chrome CDP verified avatar uploads, password reset, and toggleable email verification. Details:
 [docs/08-test-report.md](docs/08-test-report.md).
 
 ## Docker Compose (local/demo full stack)
@@ -125,10 +125,10 @@ docker compose ps
 
 | File | Used by | Key variables |
 |---|---|---|
-| `backend/.env` (from `backend/.env.example`) | Local API | `APP_KEY`, `DB_*`, `FRONTEND_URL` (allowed SPA origins, comma-separated), `TRUSTED_PROXIES` (empty unless behind a proxy), session/cookie settings |
+| `backend/.env` (from `backend/.env.example`) | Local API | `APP_KEY`, `DB_*`, `FRONTEND_URL` (allowed SPA origins, comma-separated), `TRUSTED_PROXIES`, `MAIL_*`, `AUTH_REQUIRE_EMAIL_VERIFICATION`, `AVATAR_DISK`, session/cookie settings |
 | `frontend/.env.development` (committed) | Vite dev server | `VITE_API_BASE_URL=http://localhost:8000/api` |
 | `frontend/.env.production` (committed) | Production build | `VITE_API_BASE_URL=/api` (same-origin via nginx/preview proxy) |
-| root `.env` (from root `.env.example`) | Docker Compose only | `APP_PORT`, `APP_KEY`, `DB_*` credentials, `SESSION_*`, `FRONTEND_URL` |
+| root `.env` (from root `.env.example`) | Docker Compose only | `APP_PORT`, `APP_KEY`, `DB_*` credentials, `SESSION_*`, `FRONTEND_URL`, `MAIL_*`, `AUTH_REQUIRE_EMAIL_VERIFICATION`, `AVATAR_DISK` |
 
 Secrets and real `.env` files are git-ignored. `VITE_*` values are inlined at build time — never put
 secrets there.

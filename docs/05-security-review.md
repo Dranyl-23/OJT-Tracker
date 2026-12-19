@@ -9,6 +9,8 @@ Scope: the split `backend/` (Laravel 13 API) + `frontend/` (Vue 3 SPA) applicati
 | Password storage | Laravel `hashed` cast → bcrypt; `BCRYPT_ROUNDS=12` in `.env.example`. Passwords never serialized (`User::$hidden`) or returned in resources. |
 | Password strength | Registration/change require ≥8 chars with letters and numbers (`Password::min(8)->letters()->numbers()`); change requires `current_password` and must differ from the old one. |
 | Login | `Auth::attempt` via the `web` session guard; generic `auth.failed` error avoids distinguishing unknown email vs wrong password. |
+| Password recovery | `POST /api/forgot-password` returns a generic response regardless of account existence (anti-enumeration); `POST /api/reset-password` revokes active DB sessions and rotates `remember_token`. |
+| Email verification | Toggleable via `AUTH_REQUIRE_EMAIL_VERIFICATION` (`false` default before SMTP setup; `true` enforces signed verification links via `EnsureEmailIsVerifiedWhenRequired`). Changing account email clears `email_verified_at`. |
 | Session fixation | `session()->regenerate()` after login and registration; `invalidate()` + `regenerateToken()` on logout. |
 | Session storage | `SESSION_DRIVER=database` (Laravel creates the `sessions` table); optional `SESSION_ENCRYPT=true` (set in Docker Compose, recommended for production). |
 | Cookies | Session cookie is `HttpOnly`, `SameSite=Lax`, host-only by default (`SESSION_DOMAIN=null`). `SESSION_PATH=/`; `SESSION_LIFETIME=120` minutes. |
@@ -70,7 +72,8 @@ Controls verified by `backend/tests/Feature/CrossOriginAuthTest.php` and the 25-
 
 | Surface | Control |
 |---|---|
-| Registration | `throttle:6,1` (6/min per client) |
+| Registration / Forgot / Reset / Resend verify | `throttle:6,1` (6/min per client) |
+| Signed email verification click | `throttle:10,1` + `signed:relative` (`APP_KEY` HMAC) |
 | Login | 5 failed attempts per 60 seconds per lowercased email + IP, cleared on success; bcrypt cost 12 |
 | Time in / Time out | `throttle:30,1` per user |
 | Break start / end | `throttle:60,1` per user |
@@ -100,10 +103,10 @@ No public endpoint exposes another user's data, and the health endpoint reveals 
 
 1. **Docker Compose validated in WSL2 only.** Docker Engine 29.1.3 + Compose 2.40.3 in WSL2 Ubuntu 26.04 built and ran the full stack: all three services reached healthy, 41/41 smoke checks passed through nginx, a MySQL outage/restart drill recovered without a crash loop, and a dump→scratch restore drill matched non-session row counts. Docker Desktop was not available on the authoring Windows host, so Docker Desktop-specific networking/volumes and production traffic/load remain untested; treat the first run on the target host as a deployment check.
 2. **`artisan serve` in the Compose image is a single-server runtime.** With `pcntl`/`posix` installed, `PHP_CLI_SERVER_WORKERS=4` was verified to run 4 worker processes (plus the master) as `www-data`. It is acceptable for local/demo use but is not hardened for public traffic; use php-fpm + nginx (or Laravel Cloud) for production.
-3. **No HTTPS in the bundled Compose file.** TLS is expected at a host/edge reverse proxy. When adding one, set `SESSION_SECURE_COOKIE=true`, `APP_URL=https://...`, `FRONTEND_URL=https://...`, and pass `X-Forwarded-Proto` correctly (adjust nginx `proxy_set_header X-Forwarded-Proto` to preserve the edge's value).
+3. **No HTTPS in the bundled Compose file.** TLS is expected at a host/edge reverse proxy. When adding one, set `SESSION_SECURE_COOKIE=true`, `APP_URL=https://...`, `FRONTEND_URL=https://...`. (`frontend/nginx.conf` preserves incoming `X-Forwarded-Proto` when present, falling back to `$scheme`.)
 4. **CSP allows `'unsafe-inline'`** for scripts/styles because of the inline theme bootstrap and Vue inline style bindings. Moving the theme snippet to an external file or hash would allow tightening `script-src`.
 5. **Self-approved corrections are not independent verification.** The owner can apply their own correction; records are marked `is_self_corrected = true` and `verification_status = unverified` in the UI and API. Supervisor approval is schema-ready (`role`, `reviewed_by`, `verification_status`) but not implemented.
-6. **Account lifecycle gaps** (by scope): no email verification, no password reset flow, no 2FA, no account deletion/retention policy, and no session/device list. Registration's unique-email validation reveals whether an email exists.
+6. **Remaining account lifecycle gaps** (by scope): no 2FA, no self-service account deletion/retention policy yet (FR-22), and no active device/session list UI. Forgot password + reset and toggleable email verification are implemented; registration's unique-email validation still reveals whether an email exists.
 7. **Audit durability depends on database operators.** Audit rows are append-only through the API and survive user/record deletion via `nullOnDelete`, but a database administrator can still alter them; no hash-chaining or external log shipping is implemented.
 8. **Cookie-related edge cases:** session lifetime is 120 minutes (sliding); there is no explicit remember-me hardening beyond Laravel defaults. Running dev with mixed `localhost`/`127.0.0.1` breaks cookies (documented).
 9. **Rate limiting uses the database cache store** in production, so limits are per-database, not distributed; fine for a single-user tracker, revisit behind multiple app servers.

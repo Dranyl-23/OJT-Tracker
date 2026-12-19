@@ -1,6 +1,6 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
-import { RouterLink } from 'vue-router';
+import { RouterLink, useRouter } from 'vue-router';
 import {
     Camera,
     Check,
@@ -28,6 +28,7 @@ import { useOjtStore } from '@/stores/ojt';
 import { useUiStore } from '@/stores/ui';
 import { formatDate } from '@/utils/format';
 
+const router = useRouter();
 const auth = useAuthStore();
 const ojt = useOjtStore();
 const ui = useUiStore();
@@ -247,6 +248,11 @@ async function saveAccount() {
         const response = await authApi.updateProfile({ name: accountForm.name, email: accountForm.email });
         auth.setUser(response.data.data);
         fillForms();
+        if (auth.mustVerifyEmail) {
+            ui.info('Please verify your new email address to continue.');
+            router.replace({ name: 'verify-email' });
+            return;
+        }
         ui.success('Account details updated.');
     } catch (requestError) {
         const errors = fieldErrors(requestError);
@@ -494,7 +500,21 @@ onMounted(load);
                         <p v-if="accountErrors.name" class="field-error">{{ accountErrors.name }}</p>
                     </div>
                     <div>
-                        <label for="profile-email" class="label">Email address</label>
+                        <div class="mb-1.5 flex items-center justify-between gap-2">
+                            <label for="profile-email" class="label !mb-0">Email address</label>
+                            <span
+                                v-if="auth.user?.email_verified"
+                                class="rounded-full bg-success-soft px-2 py-0.5 text-[11px] font-medium text-success"
+                            >
+                                Verified
+                            </span>
+                            <span
+                                v-else-if="auth.user?.verification_required"
+                                class="rounded-full bg-warning-soft px-2 py-0.5 text-[11px] font-medium text-warning"
+                            >
+                                Verification required
+                            </span>
+                        </div>
                         <input
                             id="profile-email"
                             v-model.trim="accountForm.email"

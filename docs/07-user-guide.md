@@ -7,7 +7,7 @@ This guide is for the student using the OJT Duty Hours Tracker. The app is a web
 1. Open the app (`/` displays the landing page) and choose **Get started** or **Create your account** (or **Sign in** if you already have an account; sign-in/registration pages also include a **Back to home** link to return to `/`).
 2. Enter your name, email, and a password of at least 8 characters containing letters and numbers. Confirm the password.
 3. After registering you are signed in automatically. New accounts start with the default policy: **486 required hours**, timezone **Asia/Manila**, **Monday–Friday** workdays, a **fixed 60-minute deductible break**, no overtime, no rounding.
-4. Use **Sign in** with your email/password on later visits. **Log out** is in the sidebar/profile menu; it ends the server session.
+4. Use **Sign in** with your email/password on later visits. If you forget your password, click **Forgot password?** on Sign in (`/forgot-password`) to receive a password reset link pointing to `/reset-password`. If your deployment requires email verification (`AUTH_REQUIRE_EMAIL_VERIFICATION=true`), confirm the link sent to your inbox at `/verify-email` before using the dashboard. **Log out** is in the sidebar/profile menu; it ends the server session.
 
 If you see “Your session expired” (HTTP 419), refresh the page and try again. Sessions last 120 minutes by default.
 

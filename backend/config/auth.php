@@ -114,4 +114,21 @@ return [
 
     'password_timeout' => env('AUTH_PASSWORD_TIMEOUT', 10800),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Public Email Verification Policy
+    |--------------------------------------------------------------------------
+    |
+    | When false (default), newly registered users enter the dashboard right
+    | away so the system works before transactional SMTP/Resend email is wired.
+    | Set AUTH_REQUIRE_EMAIL_VERIFICATION=true once outbound mail is enabled.
+    |
+    */
+
+    'require_email_verification' => (bool) env('AUTH_REQUIRE_EMAIL_VERIFICATION', false),
+
+    'verification' => [
+        'expire' => (int) env('AUTH_VERIFICATION_EXPIRE', 60),
+    ],
+
 ];

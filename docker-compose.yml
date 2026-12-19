@@ -62,13 +62,21 @@ services:
       SESSION_DOMAIN: ${SESSION_DOMAIN:-null}
       SESSION_SECURE_COOKIE: ${SESSION_SECURE_COOKIE:-false}
       SESSION_SAME_SITE: ${SESSION_SAME_SITE:-lax}
+      AUTH_REQUIRE_EMAIL_VERIFICATION: ${AUTH_REQUIRE_EMAIL_VERIFICATION:-false}
       CACHE_STORE: database
       QUEUE_CONNECTION: sync
       BROADCAST_CONNECTION: log
-      MAIL_MAILER: log
+      MAIL_MAILER: ${MAIL_MAILER:-log}
+      MAIL_SCHEME: ${MAIL_SCHEME:-}
+      MAIL_HOST: ${MAIL_HOST:-127.0.0.1}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USERNAME: ${MAIL_USERNAME:-null}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-null}
+      MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-no-reply@example.com}
       FILESYSTEM_DISK: local
+      AVATAR_DISK: ${AVATAR_DISK:-local}
       # The backend port is not published; only the nginx frontend can reach it.
-      TRUSTED_PROXIES: "*"
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-*}
       # Multiple PHP workers for artisan serve under the healthcheck + SPA load.
       PHP_CLI_SERVER_WORKERS: "4"
     depends_on:

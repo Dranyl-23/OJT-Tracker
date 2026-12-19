@@ -12,6 +12,7 @@ use App\Http\Resources\UserResource;
 use App\Models\StudentProfile;
 use App\Models\User;
 use App\Services\AuditLogService;
+use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -47,11 +48,22 @@ class ProfileController extends Controller
         $before = ['name' => $user->name, 'email' => $user->email];
 
         $user->fill($validated);
+        $emailChanged = $user->isDirty('email');
         $changed = $user->isDirty();
+
+        if ($emailChanged) {
+            $user->email_verified_at = null;
+        }
+
         $user->save();
 
         if ($changed) {
             $this->audit->log($user, 'profile.updated', $user, $before, $validated);
+        }
+
+        if ($emailChanged && config('auth.require_email_verification', false)) {
+            $user->sendEmailVerificationNotification();
+            $this->audit->log($user, 'auth.verification_sent', $user);
         }
 
         return new UserResource($user->load('studentProfile'));
@@ -96,7 +108,8 @@ class ProfileController extends Controller
 
         abort_if(! is_string($path) || ! str_starts_with($path, "avatars/{$user->id}/"), 404, 'Profile photo not found.');
 
-        $disk = Storage::disk('local');
+        /** @var FilesystemAdapter $disk */
+        $disk = Storage::disk($this->avatarDisk());
         abort_if(! $disk->exists($path), 404, 'Profile photo not found.');
 
         $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
@@ -123,7 +136,7 @@ class ProfileController extends Controller
 
         abort_if($typeMeta === null || $file === null, 422, 'Unsupported image format.');
 
-        $disk = Storage::disk('local');
+        $disk = Storage::disk($this->avatarDisk());
         $filename = Str::uuid()->toString().'.'.$typeMeta['ext'];
         $newPath = $disk->putFileAs("avatars/{$user->id}", $file, $filename);
 
@@ -183,9 +196,14 @@ class ProfileController extends Controller
                 );
             });
 
-            Storage::disk('local')->delete($oldPath);
+            Storage::disk($this->avatarDisk())->delete($oldPath);
         }
 
         return new UserResource($user->load('studentProfile'));
+    }
+
+    private function avatarDisk(): string
+    {
+        return (string) config('filesystems.avatar_disk', 'local');
     }
 }

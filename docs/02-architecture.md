@@ -224,5 +224,5 @@ frontend/
 | 2 Foundation | Auth, profile, student profile, versioned policy, policies, tests. |
 | 3 Attendance domain | Time In/Out, breaks, calculator, duplicate protection, corrections, audit, tests. |
 | 4 UX | All pages wired to the real API; loading/empty/error/success states. |
-| 5 Verification | PHPUnit unit + feature suites (169 tests / 1747 assertions), pre-split monolith smoke (31 checks), cross-origin split dev smoke (25), same-origin preview smoke (15), Docker Compose smoke (41), production build, and headless-Chrome verification passes (light/dark, desktop/mobile, empty/error states, landing/auth navigation, avatar upload & preview). |
+| 5 Verification | PHPUnit unit + feature suites (171 tests / 1803 assertions), pre-split monolith smoke (31 checks), cross-origin split dev smoke (25), same-origin preview smoke (15), Docker Compose smoke (41), production build, and headless-Chrome verification passes (light/dark, desktop/mobile, empty/error states, landing/auth navigation, avatar upload & preview, password reset & email verification). |
 | 6 Release | Split layout, CORS/CSRF config, trusted proxies, Docker Compose + nginx (validated in WSL2 Docker Engine), dev scripts, deployment/backup guide, security review, user guide, test report. |

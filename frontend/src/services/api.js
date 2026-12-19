@@ -41,6 +41,11 @@ api.interceptors.response.use(
     (error) => {
         if (error?.response?.status === 401) {
             window.dispatchEvent(new CustomEvent('ojt:unauthenticated'));
+        } else if (
+            error?.response?.status === 403 &&
+            error?.response?.data?.code === 'email_not_verified'
+        ) {
+            window.dispatchEvent(new CustomEvent('ojt:unverified'));
         }
         return Promise.reject(error);
     },

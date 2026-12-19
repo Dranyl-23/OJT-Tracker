@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\HealthController;
 use App\Http\Controllers\Api\ProfileController;
 use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\SettingsController;
+use App\Http\Middleware\EnsureEmailIsVerifiedWhenRequired;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -30,46 +31,55 @@ Route::prefix('api')->group(function () {
 
     Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:6,1');
     Route::post('/login', [AuthController::class, 'login']);
+    Route::post('/forgot-password', [AuthController::class, 'forgotPassword'])->middleware('throttle:6,1');
+    Route::post('/reset-password', [AuthController::class, 'resetPassword'])->middleware('throttle:6,1');
+    Route::get('/email/verify/{id}/{hash}', [AuthController::class, 'verifyEmail'])
+        ->middleware(['signed:relative', 'throttle:10,1'])
+        ->name('verification.verify');
 
     Route::middleware('auth')->group(function () {
         Route::post('/logout', [AuthController::class, 'logout']);
         Route::get('/me', [AuthController::class, 'me']);
-
         Route::put('/profile', [ProfileController::class, 'update']);
-        Route::put('/profile/password', [ProfileController::class, 'updatePassword']);
-        Route::put('/profile/student', [ProfileController::class, 'updateStudentProfile']);
-        Route::get('/profile/avatar', [ProfileController::class, 'showAvatar']);
-        Route::post('/profile/avatar', [ProfileController::class, 'updateAvatar'])->middleware('throttle:20,1');
-        Route::delete('/profile/avatar', [ProfileController::class, 'destroyAvatar'])->middleware('throttle:20,1');
+        Route::post('/email/verification-notification', [AuthController::class, 'resendVerification'])
+            ->middleware('throttle:6,1');
 
-        Route::get('/settings', [SettingsController::class, 'show']);
-        Route::put('/settings', [SettingsController::class, 'update']);
-        Route::get('/settings/history', [SettingsController::class, 'history']);
+        Route::middleware(EnsureEmailIsVerifiedWhenRequired::class)->group(function () {
+            Route::put('/profile/password', [ProfileController::class, 'updatePassword']);
+            Route::put('/profile/student', [ProfileController::class, 'updateStudentProfile']);
+            Route::get('/profile/avatar', [ProfileController::class, 'showAvatar']);
+            Route::post('/profile/avatar', [ProfileController::class, 'updateAvatar'])->middleware('throttle:20,1');
+            Route::delete('/profile/avatar', [ProfileController::class, 'destroyAvatar'])->middleware('throttle:20,1');
 
-        Route::get('/dashboard', [DashboardController::class, 'index']);
+            Route::get('/settings', [SettingsController::class, 'show']);
+            Route::put('/settings', [SettingsController::class, 'update']);
+            Route::get('/settings/history', [SettingsController::class, 'history']);
 
-        Route::get('/attendance/active', [AttendanceController::class, 'active']);
-        Route::post('/attendance/time-in', [AttendanceController::class, 'timeIn'])->middleware('throttle:30,1');
-        Route::post('/attendance/time-out', [AttendanceController::class, 'timeOut'])->middleware('throttle:30,1');
-        Route::get('/attendance', [AttendanceController::class, 'index']);
-        Route::patch('/attendance/breaks/{break}/end', [AttendanceController::class, 'endBreak'])->middleware('throttle:60,1');
-        Route::get('/attendance/{attendance}', [AttendanceController::class, 'show']);
-        Route::patch('/attendance/{attendance}/remarks', [AttendanceController::class, 'updateRemarks']);
-        Route::post('/attendance/{attendance}/breaks', [AttendanceController::class, 'startBreak'])->middleware('throttle:60,1');
-        Route::post('/attendance/{attendance}/corrections', [CorrectionController::class, 'store'])->middleware('throttle:20,1');
+            Route::get('/dashboard', [DashboardController::class, 'index']);
 
-        Route::get('/corrections', [CorrectionController::class, 'index']);
-        Route::post('/corrections/{correction}/apply', [CorrectionController::class, 'apply']);
-        Route::post('/corrections/{correction}/reject', [CorrectionController::class, 'reject']);
+            Route::get('/attendance/active', [AttendanceController::class, 'active']);
+            Route::post('/attendance/time-in', [AttendanceController::class, 'timeIn'])->middleware('throttle:30,1');
+            Route::post('/attendance/time-out', [AttendanceController::class, 'timeOut'])->middleware('throttle:30,1');
+            Route::get('/attendance', [AttendanceController::class, 'index']);
+            Route::patch('/attendance/breaks/{break}/end', [AttendanceController::class, 'endBreak'])->middleware('throttle:60,1');
+            Route::get('/attendance/{attendance}', [AttendanceController::class, 'show']);
+            Route::patch('/attendance/{attendance}/remarks', [AttendanceController::class, 'updateRemarks']);
+            Route::post('/attendance/{attendance}/breaks', [AttendanceController::class, 'startBreak'])->middleware('throttle:60,1');
+            Route::post('/attendance/{attendance}/corrections', [CorrectionController::class, 'store'])->middleware('throttle:20,1');
 
-        Route::get('/activities', [ActivityLogController::class, 'index']);
-        Route::post('/activities', [ActivityLogController::class, 'store']);
-        Route::put('/activities/{activity}', [ActivityLogController::class, 'update']);
-        Route::delete('/activities/{activity}', [ActivityLogController::class, 'destroy']);
+            Route::get('/corrections', [CorrectionController::class, 'index']);
+            Route::post('/corrections/{correction}/apply', [CorrectionController::class, 'apply']);
+            Route::post('/corrections/{correction}/reject', [CorrectionController::class, 'reject']);
 
-        Route::get('/calendar', [CalendarController::class, 'index']);
-        Route::get('/reports/summary', [ReportController::class, 'summary']);
-        Route::get('/reports/export', [ReportController::class, 'export']);
-        Route::get('/audit-logs', [AuditLogController::class, 'index']);
+            Route::get('/activities', [ActivityLogController::class, 'index']);
+            Route::post('/activities', [ActivityLogController::class, 'store']);
+            Route::put('/activities/{activity}', [ActivityLogController::class, 'update']);
+            Route::delete('/activities/{activity}', [ActivityLogController::class, 'destroy']);
+
+            Route::get('/calendar', [CalendarController::class, 'index']);
+            Route::get('/reports/summary', [ReportController::class, 'summary']);
+            Route::get('/reports/export', [ReportController::class, 'export']);
+            Route::get('/audit-logs', [AuditLogController::class, 'index']);
+        });
     });
 });

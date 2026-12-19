@@ -10,6 +10,7 @@ export const useAuthStore = defineStore('auth', {
     }),
     getters: {
         isAuthenticated: (state) => state.user !== null,
+        mustVerifyEmail: (state) => Boolean(state.user && state.user.verification_required && !state.user.email_verified),
         firstName: (state) => (state.user?.name ? state.user.name.split(' ')[0] : ''),
     },
     actions: {
@@ -39,6 +40,18 @@ export const useAuthStore = defineStore('auth', {
             this.user = response.data.data;
             this.initialized = true;
             return this.user;
+        },
+        async forgotPassword(payload) {
+            await ensureCsrfCookie();
+            return authApi.forgotPassword(payload);
+        },
+        async resetPassword(payload) {
+            await ensureCsrfCookie();
+            return authApi.resetPassword(payload);
+        },
+        async resendVerification() {
+            await ensureCsrfCookie();
+            return authApi.resendVerification();
         },
         async logout() {
             try {

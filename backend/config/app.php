@@ -56,6 +56,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Primary SPA URL
+    |--------------------------------------------------------------------------
+    |
+    | Used to generate password reset and email verification links that open
+    | in the standalone Vue SPA. If FRONTEND_URL lists comma-separated CORS
+    | origins, the first entry is treated as the canonical frontend URL.
+    |
+    */
+
+    'frontend_url' => trim((string) (explode(',', (string) env('FRONTEND_URL', 'http://localhost:5173'))[0] ?? 'http://localhost:5173')),
+
+    /*
+    |--------------------------------------------------------------------------
     | Application Timezone
     |--------------------------------------------------------------------------
     |

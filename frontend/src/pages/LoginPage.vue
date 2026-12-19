@@ -26,6 +26,11 @@ async function submit() {
 
     try {
         await auth.login({ ...form.value });
+        if (auth.mustVerifyEmail) {
+            ui.info('Please verify your email address to access your dashboard.');
+            router.replace({ name: 'verify-email' });
+            return;
+        }
         ui.success('Welcome back!');
         const redirect =
             typeof route.query.redirect === 'string' &&
@@ -88,7 +93,12 @@ async function submit() {
             </div>
 
             <div>
-                <label for="login-password" class="label">Password</label>
+                <div class="mb-1.5 flex items-center justify-between gap-2">
+                    <label for="login-password" class="label !mb-0">Password</label>
+                    <RouterLink :to="{ name: 'forgot-password' }" class="text-xs font-medium text-sub transition hover:text-fg">
+                        Forgot password?
+                    </RouterLink>
+                </div>
                 <div class="relative">
                     <Lock
                         class="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-mute"

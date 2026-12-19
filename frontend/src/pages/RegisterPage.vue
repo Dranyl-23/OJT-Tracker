@@ -28,6 +28,11 @@ async function submit() {
     try {
         await auth.register({ ...form.value });
         ojt.clear();
+        if (auth.mustVerifyEmail) {
+            ui.info('Check your inbox to verify your email address.');
+            router.replace({ name: 'verify-email' });
+            return;
+        }
         ui.notifyDialog({
             tone: 'success',
             title: 'Account created',

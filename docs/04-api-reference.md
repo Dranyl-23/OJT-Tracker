@@ -56,6 +56,8 @@ Timestamps are ISO-8601 UTC (e.g. `2026-12-19T03:51:11Z`); business dates are `Y
 | Scope | Limit |
 |---|---|
 | `POST /api/register` | `throttle:6,1` (6 requests/minute per client) |
+| `POST /api/forgot-password`, `POST /api/reset-password`, `POST /api/email/verification-notification` | `throttle:6,1` |
+| `GET /api/email/verify/{id}/{hash}` | `throttle:10,1` + `signed:relative` |
 | `POST /api/login` | 5 failed attempts per minute per email + IP (cleared on success); `429`/validation lockout message after that |
 | `POST /api/attendance/time-in`, `POST /api/attendance/time-out` | `throttle:30,1` |
 | `POST /api/attendance/{attendance}/breaks`, `PATCH /api/attendance/breaks/{break}/end` | `throttle:60,1` |
@@ -75,18 +77,24 @@ Authenticated throttles are keyed per user.
 
 | Method | Path | Auth | Body / notes |
 |---|---|---|---|
-| POST | `/api/register` | Guest | `name` (required, ≤120), `email` (required, email, ≤190, unique), `password` (required, confirmed, ≥8 with letters + numbers). Creates the user, initial policy version 1 (`required_minutes = 29160`, `Asia/Manila`, Mon–Fri, fixed 60-min deductible break, no overtime), logs `auth.registered`, logs the user in and regenerates the session. **`201`** `{ "data": User }`. |
+| POST | `/api/register` | Guest | `name` (required, ≤120), `email` (required, email, ≤190, unique, normalized lowercase), `password` (required, confirmed, ≥8 with letters + numbers). Creates the user, initial policy version 1 (`required_minutes = 29160`, `Asia/Manila`, Mon–Fri, fixed 60-min deductible break, no overtime), logs `auth.registered`, logs the user in and regenerates the session. If `AUTH_REQUIRE_EMAIL_VERIFICATION=true`, also sends a signed verification link (`auth.verification_sent`). **`201`** `{ "data": User }`. |
 | POST | `/api/login` | Guest | `email` (required, email), `password` (required). Optional `remember` boolean. On success regenerates the session and logs `auth.login`. **`200`** `{ "data": User }`. Invalid credentials `422` on `email`; throttling message included when locked out. |
+| POST | `/api/forgot-password` | Guest | `email` (required, email, ≤190). When a matching account exists, emails a reset link targeting `{FRONTEND_URL}/reset-password?token=...&email=...` and logs `auth.password_reset_requested`. Always returns a generic **`200`** `{ "message": "..." }` to prevent email enumeration. |
+| POST | `/api/reset-password` | Guest | `token` (required), `email` (required, email, ≤190), `password` (required, confirmed, ≥8 with letters + numbers). Updates password, rotates `remember_token`, invalidates active DB sessions, logs `auth.password_reset`. **`200`** `{ "message": "..." }`; invalid/expired token → `422`. |
 | POST | `/api/logout` | Required | Logs `auth.logout`, logs out the `web` guard, invalidates the session and regenerates the CSRF token. **`200`** `{ "message": "Logged out." }`. |
 | GET | `/api/me` | Required | **`200`** `{ "data": User }` with `student_profile` loaded. |
+| POST | `/api/email/verification-notification` | Required | Resends verification email targeting `{FRONTEND_URL}/verify-email?...` and logs `auth.verification_sent`. **`200`** `{ "message": "..." }`. |
+| GET | `/api/email/verify/{id}/{hash}` | Signed URL | `signed:relative` query params (`expires`, `signature`). Marks user verified, fires `Verified`, logs `auth.email_verified`. **`200`** `{ "message": "...", "verified": true }`; invalid signature/hash → `403`. |
 
-`User` resource: `id`, `name`, `email`, `role` (`student`), `avatar_url` (`null` or `/api/profile/avatar?v=<hash>`), `student_profile` (`null` or `{ student_no, school, course, company, supervisor_name, contact_number, id }`), `created_at`.
+When `AUTH_REQUIRE_EMAIL_VERIFICATION=true`, unverified authenticated users still access `GET /api/me`, `POST /api/logout`, `PUT /api/profile`, and `POST /api/email/verification-notification`, while domain routes return `403` (`{ "code": "email_not_verified" }`).
+
+`User` resource: `id`, `name`, `email`, `role` (`student`), `email_verified` (`bool`), `email_verified_at`, `verification_required` (`bool`), `avatar_url` (`null` or `/api/profile/avatar?v=<hash>`), `student_profile` (`null` or `{ student_no, school, course, company, supervisor_name, contact_number, id }`), `created_at`.
 
 ## Profile
 
 | Method | Path | Body | Response |
 |---|---|---|---|
-| PUT | `/api/profile` | `name` required ≤120; `email` required email ≤190 unique (ignoring self). Logs `profile.updated` when changed. | `200` `{ "data": User }` |
+| PUT | `/api/profile` | `name` required ≤120; `email` required email ≤190 unique (ignoring self). Resets `email_verified_at` when email changes (and sends a new verification link if verification is enabled). Logs `profile.updated` when changed. | `200` `{ "data": User }` |
 | PUT | `/api/profile/password` | `current_password` required + must match; `password` required, confirmed, different from current, ≥8 with letters + numbers. Logs `auth.password_changed`. | `200` `{ "message": "Password updated." }` |
 | PUT | `/api/profile/student` | All optional/nullable strings: `student_no` ≤60, `school` ≤160, `course` ≤160, `company` ≤160, `supervisor_name` ≤160, `contact_number` ≤40. Creates or updates the 1:1 profile, logs `profile.student_updated`. | `200` `{ "data": StudentProfile }` |
 | GET | `/api/profile/avatar` | — | `200` private inline image stream (`image/jpeg`, `image/png`, or `image/webp`) with `X-Content-Type-Options: nosniff`, `Cache-Control: private, max-age=86400`, and restrictive CSP; `404` when no photo is set. |
@@ -273,4 +281,4 @@ PDF format: A4 landscape rendered from `backend/resources/views/reports/attendan
 }
 ```
 
-`auditable_type` is stored as the full class name and returned as the short class name. Logged actions: `auth.registered`, `auth.login`, `auth.logout`, `auth.password_changed`, `profile.updated`, `profile.avatar_updated`, `profile.avatar_removed`, `profile.student_updated`, `settings.policy_version_created`, `attendance.time_in`, `attendance.time_out`, `attendance.break_started`, `attendance.break_ended`, `attendance.remarks_updated`, `correction.requested`, `correction.applied`, `correction.rejected`, `activity.created`, `activity.updated`, `activity.deleted`, `reports.exported`. Only the authenticated owner's entries are returned.
+`auditable_type` is stored as the full class name and returned as the short class name. Logged actions: `auth.registered`, `auth.login`, `auth.logout`, `auth.password_changed`, `auth.password_reset_requested`, `auth.password_reset`, `auth.verification_sent`, `auth.email_verified`, `profile.updated`, `profile.avatar_updated`, `profile.avatar_removed`, `profile.student_updated`, `settings.policy_version_created`, `attendance.time_in`, `attendance.time_out`, `attendance.break_started`, `attendance.break_ended`, `attendance.remarks_updated`, `correction.requested`, `correction.applied`, `correction.rejected`, `activity.created`, `activity.updated`, `activity.deleted`, `reports.exported`. Only the authenticated owner's entries are returned.

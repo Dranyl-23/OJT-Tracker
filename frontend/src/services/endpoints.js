@@ -19,6 +19,11 @@ export const authApi = {
     login: (payload) => api.post('/login', payload),
     register: (payload) => api.post('/register', payload),
     logout: () => api.post('/logout'),
+    forgotPassword: (payload) => api.post('/forgot-password', payload),
+    resetPassword: (payload) => api.post('/reset-password', payload),
+    resendVerification: () => api.post('/email/verification-notification'),
+    verifyEmail: ({ id, hash, expires, signature }) =>
+        api.get(`/email/verify/${id}/${hash}`, { params: { expires, signature } }),
     updateProfile: (payload) => api.put('/profile', payload),
     updatePassword: (payload) => api.put('/profile/password', payload),
     updateStudentProfile: (payload) => api.put('/profile/student', payload),

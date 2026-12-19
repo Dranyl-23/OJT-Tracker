@@ -75,7 +75,7 @@ Open **http://localhost:5173**. The backend serves `/api/*` only (visiting `http
 
 ```powershell
 # terminal 1 running backend, terminal 2 running Vite
-cd backend; php artisan test        # 169 tests (in-memory SQLite; no MySQL needed)
+cd backend; php artisan test        # 171 tests (in-memory SQLite; no MySQL needed)
 cd backend; vendor/bin/pint         # style check/fix
 cd frontend; npm run build          # production bundle in frontend/dist
 cd frontend; npm run preview        # http://localhost:4173 with /api proxied to :8000
@@ -94,7 +94,9 @@ Health check: `curl http://localhost:8000/api/health` → `{"status":"ok","datab
 | `DB_CONNECTION=mysql`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` | MySQL connection. |
 | `SESSION_DRIVER=database`, `SESSION_LIFETIME`, `SESSION_ENCRYPT`, `SESSION_PATH=/`, `SESSION_DOMAIN`, `SESSION_SECURE_COOKIE`, `SESSION_SAME_SITE` | Cookie/session behaviour; see the matrix in [05-security-review.md](05-security-review.md#session-cookie-matrix). |
 | `TRUSTED_PROXIES` | Empty when the API is reached directly; comma-separated proxy IPs/CIDRs (or `*` only when the backend is unreachable except through the proxy) behind nginx/load balancers. Used for client IPs in audit logs and HTTPS detection. |
-| `CACHE_STORE`, `QUEUE_CONNECTION`, `LOG_CHANNEL`, `LOG_LEVEL`, `MAIL_MAILER` | Framework runtime. No queue worker is required by current features; keep `QUEUE_CONNECTION=sync` or `database`. |
+| `AUTH_REQUIRE_EMAIL_VERIFICATION` | `false` by default (instant signup before mail is configured). Set `true` once `MAIL_MAILER=smtp` is live so new public sign-ups must verify their inbox before accessing `/api/dashboard` and domain routes. |
+| `AVATAR_DISK` | Private avatar disk (`local` default → `storage/app/private/avatars`; or `s3` for S3/Cloudflare R2 on ephemeral PaaS hosts when S3 driver + credentials are configured). |
+| `CACHE_STORE`, `QUEUE_CONNECTION`, `LOG_CHANNEL`, `LOG_LEVEL`, `MAIL_*` | Framework runtime and outbound email (`log` locally; configure `smtp` with blank `MAIL_SCHEME` for public password resets and email verification). No background queue worker is required by default (`QUEUE_CONNECTION=sync` in Compose). |
 | `BOOST_ENABLED=false` | Optional extra guard in production (Boost is also absent after `composer install --no-dev`). |
 
 **Frontend (build-time)**
@@ -155,12 +157,13 @@ docker compose up -d --build         # rebuilds images; backend entrypoint runs 
 
 The bundled compose file listens on plain HTTP and is meant for localhost/demo use. For a public deployment:
 
-1. Put a TLS-terminating reverse proxy (Caddy, Traefik, nginx on the host, or a cloud load balancer) in front of the published frontend port and obtain certificates (e.g. Let's Encrypt). Preserve `X-Forwarded-Proto: https` to the frontend nginx. Note the bundled nginx currently sets `X-Forwarded-Proto $scheme` when proxying to the backend; if TLS terminates in front of it, change that line to pass the incoming `X-Forwarded-Proto` value (e.g. `proxy_set_header X-Forwarded-Proto $http_x_forwarded_proto;` or use a map).
-2. In root `.env`: set `APP_URL=https://app.example.com`, `FRONTEND_URL=https://app.example.com`, `SESSION_SECURE_COOKIE=true`, `SESSION_SAME_SITE=lax` (same-site), and keep `SESSION_ENCRYPT=true`. If the SPA and API are on different subdomains, set `SESSION_DOMAIN=.example.com`.
-3. Keep `APP_DEBUG=false`, `APP_ENV=production`, and a persistent `APP_KEY` stored in a secret manager. Losing/changing `APP_KEY` invalidates sessions (and encrypted session payloads).
-4. Add HSTS at the TLS edge. Review the CSP in `frontend/nginx.conf` if you add external assets.
-5. For higher traffic, replace `artisan serve` with php-fpm + nginx in the backend image (or deploy the backend to Laravel Cloud/PHP hosting). `artisan serve` is a development server; `PHP_CLI_SERVER_WORKERS=4` only helps light concurrency.
-6. Only expose the TLS edge; keep MySQL and the backend on the private network. `TRUSTED_PROXIES=*` in Compose is safe only while the backend is unpublished.
+1. Put a TLS-terminating reverse proxy (Caddy, Traefik, nginx on the host, or a cloud load balancer) in front of the published frontend port and obtain certificates (e.g. Let's Encrypt). `frontend/nginx.conf` preserves an incoming `X-Forwarded-Proto` header when present and falls back to `$scheme`.
+2. In root `.env`: set `APP_URL=https://app.example.com`, `FRONTEND_URL=https://app.example.com`, `SESSION_SECURE_COOKIE=true`, `SESSION_SAME_SITE=lax` (same-site), and keep `SESSION_ENCRYPT=true`. If the SPA and API are on split subdomains (e.g. `ojt.example.com` + `api-ojt.example.com`), set `SESSION_DOMAIN=.example.com`, `APP_URL=https://api-ojt.example.com`, and `FRONTEND_URL=https://ojt.example.com`.
+3. Configure outbound mail (`MAIL_MAILER=smtp`, leave `MAIL_SCHEME=` empty so Laravel picks `smtps` on `465` or STARTTLS on `587`, set `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS`) so Forgot Password links work, then set `AUTH_REQUIRE_EMAIL_VERIFICATION=true` when you want public sign-ups to verify their email address.
+4. Keep `APP_DEBUG=false`, `APP_ENV=production`, and a persistent `APP_KEY` stored in a secret manager. Losing/changing `APP_KEY` invalidates sessions (and encrypted session payloads).
+5. Add HSTS at the TLS edge. Review the CSP in `frontend/nginx.conf` if you add external assets.
+6. For higher traffic, replace `artisan serve` with php-fpm + nginx in the backend image (or deploy the backend to Laravel Cloud/PHP hosting). `artisan serve` is a development server; `PHP_CLI_SERVER_WORKERS=4` only helps light concurrency.
+7. Only expose the TLS edge; keep MySQL and the backend on the private network. `TRUSTED_PROXIES=*` in Compose is safe only while the backend is unpublished.
 
 ### 4.4 Non-Docker production sketch (php-fpm + nginx)
 
