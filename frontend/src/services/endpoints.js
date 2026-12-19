@@ -14,6 +14,19 @@ export function resolveApiAssetUrl(path) {
     return path.startsWith('/') ? `${baseUrl}${path}` : `${baseUrl}/${path}`;
 }
 
+export function googleAuthUrl({ redirect = null, mode = null } = {}) {
+    const base = resolveApiAssetUrl('/auth/google/redirect');
+    const query = new URLSearchParams();
+    if (redirect && String(redirect).startsWith('/') && !String(redirect).startsWith('//')) {
+        query.set('redirect', String(redirect));
+    }
+    if (mode === 'link') {
+        query.set('mode', 'link');
+    }
+    const qs = query.toString();
+    return qs ? `${base}?${qs}` : base;
+}
+
 export const configApi = {
     get: () => api.get('/config'),
 };
@@ -25,6 +38,7 @@ export const telemetryApi = {
 export const authApi = {
     me: () => api.get('/me'),
     login: (payload) => api.post('/login', payload),
+    twoFactorChallenge: (payload) => api.post('/two-factor-challenge', payload),
     register: (payload) => api.post('/register', payload),
     logout: () => api.post('/logout'),
     forgotPassword: (payload) => api.post('/forgot-password', payload),
@@ -42,6 +56,15 @@ export const authApi = {
         return api.post('/profile/avatar', formData);
     },
     removeAvatar: () => api.delete('/profile/avatar'),
+    exportArchive: () => api.get('/profile/export', { responseType: 'blob' }),
+    deleteAccount: (payload) => api.delete('/profile', { data: payload }),
+};
+
+export const twoFactorApi = {
+    setup: () => api.post('/profile/two-factor/setup'),
+    confirm: (code) => api.post('/profile/two-factor/confirm', { code }),
+    regenerateRecoveryCodes: (payload) => api.post('/profile/two-factor/recovery-codes', payload),
+    disable: (payload) => api.delete('/profile/two-factor', { data: payload }),
 };
 
 export const termsApi = {

@@ -15,7 +15,10 @@ class OjtProgressService
         1 => 'Mon', 2 => 'Tue', 3 => 'Wed', 4 => 'Thu', 5 => 'Fri', 6 => 'Sat', 7 => 'Sun',
     ];
 
-    public function __construct(private readonly OjtPolicyService $policies) {}
+    public function __construct(
+        private readonly OjtPolicyService $policies,
+        private readonly DutyHoursCalculatorService $calculator = new DutyHoursCalculatorService,
+    ) {}
 
     /**
      * Aggregate progress for a user/term. Rendered totals include completed sessions only.
@@ -114,18 +117,7 @@ class OjtProgressService
             ];
         }
 
-        $startMinutes = $this->toMinutesFromMidnight($policy->shift_start);
-        $endMinutes = $this->toMinutesFromMidnight($policy->shift_end);
-        $shiftMinutes = $endMinutes <= $startMinutes
-            ? (1440 - $startMinutes) + $endMinutes
-            : $endMinutes - $startMinutes;
-
-        $deduction = 0;
-        if ($policy->break_policy === 'fixed' && $policy->breaks_deductible) {
-            $deduction = min((int) $policy->fixed_break_minutes, $shiftMinutes);
-        }
-
-        $perDay = $shiftMinutes - $deduction;
+        $perDay = $this->calculator->scheduledDailyMinutes($policy);
 
         if ($perDay <= 0) {
             return [
@@ -202,13 +194,6 @@ class OjtProgressService
             'skipped_overrides' => $skippedOverrides,
             'assumptions' => $assumptions,
         ];
-    }
-
-    private function toMinutesFromMidnight(string $time): int
-    {
-        [$hours, $minutes] = array_pad(array_map('intval', explode(':', $time)), 2, 0);
-
-        return ($hours * 60) + $minutes;
     }
 
     private function safeTimezone(?string $timezone): string

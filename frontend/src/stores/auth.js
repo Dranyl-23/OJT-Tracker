@@ -7,6 +7,7 @@ export const useAuthStore = defineStore('auth', {
         user: null,
         initialized: false,
         loading: false,
+        twoFactorPending: false,
     }),
     getters: {
         isAuthenticated: (state) => state.user !== null,
@@ -20,6 +21,7 @@ export const useAuthStore = defineStore('auth', {
             try {
                 const response = await authApi.me();
                 this.user = response.data.data;
+                this.twoFactorPending = false;
             } catch (error) {
                 if (error?.response?.status === 401) this.user = null;
             } finally {
@@ -31,9 +33,23 @@ export const useAuthStore = defineStore('auth', {
             setSelectedTermId(null);
             await ensureCsrfCookie();
             const response = await authApi.login(credentials);
+            if (response.data?.two_factor) {
+                this.twoFactorPending = true;
+                return { two_factor: true };
+            }
+            this.twoFactorPending = false;
             this.user = response.data.data;
             this.initialized = true;
-            return this.user;
+            return { two_factor: false, user: this.user };
+        },
+        async verifyTwoFactor(payload) {
+            setSelectedTermId(null);
+            await ensureCsrfCookie();
+            const response = await authApi.twoFactorChallenge(payload);
+            this.twoFactorPending = false;
+            this.user = response.data.data;
+            this.initialized = true;
+            return { user: this.user, redirect: response.data?.redirect || null };
         },
         async register(payload) {
             setSelectedTermId(null);

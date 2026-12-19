@@ -1,13 +1,18 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
-import { RouterLink, useRouter } from 'vue-router';
+import { RouterLink, useRoute, useRouter } from 'vue-router';
 import {
+    AlertTriangle,
     BellRing,
     Camera,
     Check,
     CircleCheck,
+    Copy,
+    Download,
     GraduationCap,
     KeyRound,
+    Link2,
+    RefreshCw,
     Save,
     ShieldCheck,
     Trash2,
@@ -18,12 +23,14 @@ import {
 import AvatarPreviewModal from '@/components/AvatarPreviewModal.vue';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import ErrorState from '@/components/ErrorState.vue';
-import LoadingState from '@/components/LoadingState.vue';
 import PageHeader from '@/components/PageHeader.vue';
+import SkeletonLoader from '@/components/SkeletonLoader.vue';
 import Spinner from '@/components/Spinner.vue';
+import UiModal from '@/components/UiModal.vue';
 import UiSelect from '@/components/UiSelect.vue';
 import UserAvatar from '@/components/UserAvatar.vue';
-import { authApi } from '@/services/endpoints';
+import { getRuntimeConfig } from '@/services/config';
+import { authApi, googleAuthUrl, twoFactorApi } from '@/services/endpoints';
 import { errorMessage, fieldErrors } from '@/services/api';
 import {
     enableBrowserNotifications,
@@ -36,6 +43,7 @@ import { useOjtStore } from '@/stores/ojt';
 import { useUiStore } from '@/stores/ui';
 import { formatDate } from '@/utils/format';
 
+const route = useRoute();
 const router = useRouter();
 const auth = useAuthStore();
 const ojt = useOjtStore();
@@ -334,17 +342,23 @@ async function savePassword() {
     savingPassword.value = true;
     passwordErrors.value = {};
     try {
-        const response = await authApi.updatePassword({
-            current_password: passwordForm.current_password,
+        const payload = {
             password: passwordForm.password,
             password_confirmation: passwordForm.password_confirmation,
-        });
+        };
+        if (auth.user?.has_password !== false) {
+            payload.current_password = passwordForm.current_password;
+        }
+        const response = await authApi.updatePassword(payload);
+        if (response.data?.data) {
+            auth.setUser(response.data.data);
+        }
         passwordForm.current_password = '';
         passwordForm.password = '';
         passwordForm.password_confirmation = '';
         ui.notifyDialog({
             tone: 'success',
-            title: 'Password updated',
+            title: 'Password saved',
             message: response.data.message || 'Your password was updated and recorded in your audit trail.',
             confirmLabel: 'Done',
         });
@@ -386,7 +400,215 @@ async function saveStudent() {
     }
 }
 
-onMounted(load);
+/* ------------------------------ Google OAuth & 2FA ------------------------------ */
+const googleOAuthEnabled = ref(false);
+const googleLinkHref = computed(() => googleAuthUrl({ mode: 'link' }));
+const twoFactorSetup = ref(null);
+const startingTwoFactor = ref(false);
+const confirmingTwoFactor = ref(false);
+const twoFactorConfirmCode = ref('');
+const twoFactorConfirmError = ref('');
+const recoveryCodesShown = ref([]);
+const twoFactorActionModalOpen = ref(false);
+const twoFactorActionType = ref('disable'); // 'disable' | 'regenerate'
+const twoFactorActionForm = reactive({ current_password: '', code: '' });
+const twoFactorActionErrors = ref({});
+const twoFactorActionBusy = ref(false);
+
+async function copyText(text, label) {
+    try {
+        await navigator.clipboard.writeText(text);
+        ui.success(`${label} copied.`);
+    } catch {
+        ui.info('Copy manually from the box above.');
+    }
+}
+
+function downloadRecoveryCodes() {
+    if (!recoveryCodesShown.value.length) return;
+    const content = [
+        'OJT Duty Hours Tracker — Two-Factor Recovery Codes',
+        `Generated: ${new Date().toISOString()}`,
+        'Keep these single-use backup codes in a safe password manager.',
+        '',
+        ...recoveryCodesShown.value,
+        '',
+    ].join('\n');
+    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'ojt-tracker-recovery-codes.txt';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+
+async function beginTwoFactorSetup() {
+    if (startingTwoFactor.value) return;
+    startingTwoFactor.value = true;
+    twoFactorConfirmError.value = '';
+    twoFactorConfirmCode.value = '';
+    try {
+        const response = await twoFactorApi.setup();
+        twoFactorSetup.value = response.data.data;
+    } catch (requestError) {
+        ui.error(errorMessage(requestError, 'Unable to start two-factor setup.'));
+    } finally {
+        startingTwoFactor.value = false;
+    }
+}
+
+async function confirmTwoFactorSetup() {
+    if (confirmingTwoFactor.value) return;
+    confirmingTwoFactor.value = true;
+    twoFactorConfirmError.value = '';
+    try {
+        const response = await twoFactorApi.confirm(twoFactorConfirmCode.value.trim());
+        auth.setUser(response.data.data);
+        twoFactorSetup.value = null;
+        twoFactorConfirmCode.value = '';
+        recoveryCodesShown.value = response.data.recovery_codes || [];
+        ui.success('Two-factor authentication is now active. Save your recovery codes.');
+    } catch (requestError) {
+        const mapped = fieldErrors(requestError);
+        twoFactorConfirmError.value = mapped.code?.[0] || errorMessage(requestError, 'Unable to verify code.');
+    } finally {
+        confirmingTwoFactor.value = false;
+    }
+}
+
+function openTwoFactorAction(type) {
+    twoFactorActionType.value = type;
+    twoFactorActionForm.current_password = '';
+    twoFactorActionForm.code = '';
+    twoFactorActionErrors.value = {};
+    twoFactorActionModalOpen.value = true;
+}
+
+async function submitTwoFactorAction() {
+    if (twoFactorActionBusy.value) return;
+    twoFactorActionBusy.value = true;
+    twoFactorActionErrors.value = {};
+
+    const payload =
+        auth.user?.has_password !== false
+            ? { current_password: twoFactorActionForm.current_password }
+            : { code: twoFactorActionForm.code.trim() };
+
+    try {
+        if (twoFactorActionType.value === 'regenerate') {
+            const response = await twoFactorApi.regenerateRecoveryCodes(payload);
+            recoveryCodesShown.value = response.data.recovery_codes || [];
+            twoFactorActionModalOpen.value = false;
+            ui.success('New recovery codes generated. Previous codes are no longer valid.');
+        } else {
+            const response = await twoFactorApi.disable(payload);
+            auth.setUser(response.data.data);
+            recoveryCodesShown.value = [];
+            twoFactorSetup.value = null;
+            twoFactorActionModalOpen.value = false;
+            ui.success('Two-factor authentication disabled.');
+        }
+    } catch (requestError) {
+        const mapped = fieldErrors(requestError);
+        twoFactorActionErrors.value = mapped;
+        if (Object.keys(mapped).length === 0) {
+            ui.error(errorMessage(requestError, 'Unable to complete two-factor action.'));
+        }
+    } finally {
+        twoFactorActionBusy.value = false;
+    }
+}
+
+/* ------------------------------ Archive export & account deletion ----------------------------- */
+const exportingArchive = ref(false);
+const deleteModalOpen = ref(false);
+const deletingAccount = ref(false);
+const deleteForm = reactive({ current_password: '', two_factor_code: '', confirmation: '' });
+const deleteErrors = ref({});
+
+async function downloadArchive() {
+    if (exportingArchive.value) return;
+    exportingArchive.value = true;
+    try {
+        const response = await authApi.exportArchive();
+        const blob = response.data instanceof Blob ? response.data : new Blob([response.data]);
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `ojt-tracker-archive-${new Date().toISOString().slice(0, 10)}.zip`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+        ui.success('Complete personal archive (.zip) downloaded.');
+    } catch (requestError) {
+        let message = errorMessage(requestError, 'Unable to download your personal archive.');
+        const data = requestError?.response?.data;
+        if (data instanceof Blob && data.type?.includes('json')) {
+            try {
+                const parsed = JSON.parse(await data.text());
+                if (parsed?.message) message = parsed.message;
+            } catch {
+                // Keep generic message.
+            }
+        }
+        ui.error(message);
+    } finally {
+        exportingArchive.value = false;
+    }
+}
+
+function openDeleteModal() {
+    deleteForm.current_password = '';
+    deleteForm.two_factor_code = '';
+    deleteForm.confirmation = '';
+    deleteErrors.value = {};
+    deleteModalOpen.value = true;
+}
+
+async function submitDeleteAccount() {
+    if (deletingAccount.value) return;
+    deletingAccount.value = true;
+    deleteErrors.value = {};
+    try {
+        const payload = { confirmation: deleteForm.confirmation };
+        if (auth.user?.has_password !== false) {
+            payload.current_password = deleteForm.current_password;
+        } else if (auth.user?.two_factor_enabled) {
+            payload.two_factor_code = deleteForm.two_factor_code.trim();
+        }
+        await authApi.deleteAccount(payload);
+        deleteModalOpen.value = false;
+        auth.clear();
+        ui.success('Your account and all associated OJT records have been permanently deleted.');
+        router.replace({ name: 'landing' });
+    } catch (requestError) {
+        const mapped = fieldErrors(requestError);
+        deleteErrors.value = mapped;
+        if (Object.keys(mapped).length === 0) {
+            ui.error(errorMessage(requestError, 'Unable to delete your account.'));
+        }
+    } finally {
+        deletingAccount.value = false;
+    }
+}
+
+onMounted(async () => {
+    await load();
+    const cfg = await getRuntimeConfig();
+    googleOAuthEnabled.value = Boolean(cfg?.oauth?.google);
+    if (route.query.google_linked === '1') {
+        await auth.fetchUser();
+        ui.success('Google account linked to your profile.');
+        router.replace({ name: 'profile' });
+    } else if (typeof route.query.oauth_error === 'string' && route.query.oauth_error.trim() !== '') {
+        ui.error(route.query.oauth_error.trim());
+        router.replace({ name: 'profile' });
+    }
+});
 </script>
 
 <template>
@@ -396,7 +618,7 @@ onMounted(load);
             subtitle="Manage your sign-in details, password, and OJT student information."
         />
 
-        <LoadingState v-if="loading && !auth.user" label="Loading your profile…" />
+        <SkeletonLoader v-if="loading && !auth.user" variant="profile" label="Loading your profile…" />
 
         <div v-else-if="loadError" class="card">
             <ErrorState :message="loadError" :show-retry="false" />
@@ -614,15 +836,19 @@ onMounted(load);
                         <KeyRound class="size-4" :stroke-width="1.75" aria-hidden="true" />
                     </span>
                     <div>
-                        <h2 class="card-title">Change password</h2>
+                        <h2 class="card-title">{{ auth.user?.has_password === false ? 'Set a local password' : 'Change password' }}</h2>
                         <p class="mt-1 text-xs leading-relaxed text-sub">
-                            At least 8 characters with letters and numbers.
+                            {{
+                                auth.user?.has_password === false
+                                    ? 'Optional: set a password to sign in with email as well as Google.'
+                                    : 'At least 8 characters with letters and numbers.'
+                            }}
                         </p>
                     </div>
                 </div>
 
                 <form class="mt-6 space-y-4" novalidate @submit.prevent="savePassword">
-                    <div>
+                    <div v-if="auth.user?.has_password !== false">
                         <label for="profile-current-password" class="label">Current password</label>
                         <input
                             id="profile-current-password"
@@ -666,17 +892,223 @@ onMounted(load);
 
                     <p class="flex items-start gap-2.5 rounded-[14px] border border-line bg-surface/30 px-4 py-3 text-xs leading-relaxed text-sub">
                         <ShieldCheck class="mt-0.5 size-3.5 shrink-0 text-accent" :stroke-width="1.75" aria-hidden="true" />
-                        <span>Your current password is required. Changing it is recorded in your audit trail.</span>
+                        <span>
+                            {{
+                                auth.user?.has_password === false
+                                    ? 'You currently sign in with Google. Setting a password is recorded in your audit trail.'
+                                    : 'Your current password is required. Changing it is recorded in your audit trail.'
+                            }}
+                        </span>
                     </p>
 
                     <div class="flex justify-end pt-1">
                         <button type="submit" class="btn btn-primary" :aria-disabled="savingPassword">
                             <Spinner v-if="savingPassword" />
                             <KeyRound v-else class="size-4" :stroke-width="1.75" aria-hidden="true" />
-                            Update password
+                            {{ auth.user?.has_password === false ? 'Set password' : 'Update password' }}
                         </button>
                     </div>
                 </form>
+            </section>
+
+            <!-- Security: 2FA & Google Sign-In -->
+            <section class="card card-pad xl:col-span-2" aria-labelledby="security-auth-heading">
+                <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                    <div class="flex items-start gap-3">
+                        <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-success-soft text-success">
+                            <ShieldCheck class="size-4" :stroke-width="1.75" aria-hidden="true" />
+                        </span>
+                        <div>
+                            <h2 id="security-auth-heading" class="card-title">Two-factor authentication &amp; Google Sign-In</h2>
+                            <p class="mt-1 text-xs leading-relaxed text-sub">
+                                Protect your account with a TOTP authenticator app and manage your Google Sign-In link.
+                            </p>
+                        </div>
+                    </div>
+                    <span
+                        class="badge self-start sm:mt-1 sm:self-auto"
+                        :class="auth.user?.two_factor_enabled ? 'badge-emerald' : 'badge-slate'"
+                    >
+                        {{ auth.user?.two_factor_enabled ? '2FA active' : '2FA optional' }}
+                    </span>
+                </div>
+
+                <div class="mt-6 grid gap-5 lg:grid-cols-12">
+                    <!-- TOTP 2FA -->
+                    <div class="rounded-[18px] border border-line bg-surface/35 p-4 sm:p-5 lg:col-span-7">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <p class="text-sm font-medium text-fg">Authenticator app (TOTP)</p>
+                                <p class="mt-1 text-xs leading-relaxed text-sub">
+                                    Works offline with Google Authenticator, Authy, 1Password, or Apple Passwords.
+                                </p>
+                            </div>
+                            <span
+                                v-if="auth.user?.two_factor_enabled"
+                                class="badge badge-emerald"
+                            >
+                                Enabled
+                            </span>
+                        </div>
+
+                        <!-- Enrollment setup -->
+                        <div v-if="twoFactorSetup && !auth.user?.two_factor_enabled" class="mt-4 space-y-4 border-t border-line pt-4">
+                            <div class="flex flex-col gap-4 sm:flex-row sm:items-center">
+                                <div class="w-fit shrink-0 rounded-[14px] border border-line bg-white p-2.5">
+                                    <img
+                                        :src="twoFactorSetup.qr_data_uri"
+                                        alt="Authenticator QR code"
+                                        class="size-40 block"
+                                    />
+                                </div>
+                                <div class="min-w-0 flex-1 space-y-2.5">
+                                    <p class="text-xs leading-relaxed text-sub">
+                                        1. Scan this QR code in your authenticator app, or enter the setup key manually:
+                                    </p>
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <code class="rounded-[10px] border border-line bg-card px-2.5 py-1.5 font-mono text-xs text-fg break-all">
+                                            {{ twoFactorSetup.secret }}
+                                        </code>
+                                        <button
+                                            type="button"
+                                            class="btn btn-ghost btn-sm"
+                                            @click="copyText(twoFactorSetup.secret, 'Setup key')"
+                                        >
+                                            <Copy class="size-3.5" aria-hidden="true" />
+                                            Copy key
+                                        </button>
+                                    </div>
+                                    <form class="flex flex-wrap items-end gap-2 pt-1" novalidate @submit.prevent="confirmTwoFactorSetup">
+                                        <div class="min-w-[160px] flex-1">
+                                            <label for="two-factor-code" class="label">2. Enter 6-digit code</label>
+                                            <input
+                                                id="two-factor-code"
+                                                v-model.trim="twoFactorConfirmCode"
+                                                type="text"
+                                                inputmode="numeric"
+                                                maxlength="12"
+                                                class="input tracking-[0.2em] tabular-nums"
+                                                :class="{ 'input-error': twoFactorConfirmError }"
+                                                placeholder="123456"
+                                                required
+                                            />
+                                        </div>
+                                        <button type="submit" class="btn btn-primary" :disabled="confirmingTwoFactor">
+                                            <Spinner v-if="confirmingTwoFactor" />
+                                            Verify &amp; enable
+                                        </button>
+                                        <button type="button" class="btn btn-secondary" @click="twoFactorSetup = null">
+                                            Cancel
+                                        </button>
+                                    </form>
+                                    <p v-if="twoFactorConfirmError" class="field-error">{{ twoFactorConfirmError }}</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Enabled state & recovery actions -->
+                        <div v-else-if="auth.user?.two_factor_enabled" class="mt-4 space-y-4 border-t border-line pt-4">
+                            <p v-if="auth.user.two_factor_confirmed_at" class="text-xs text-sub">
+                                Activated on {{ formatDate(auth.user.two_factor_confirmed_at.slice(0, 10)) }}.
+                            </p>
+
+                            <div v-if="recoveryCodesShown.length > 0" class="rounded-[14px] border border-warning/35 bg-card p-3.5">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <p class="text-xs font-medium text-fg">Single-use recovery codes (save these now)</p>
+                                    <div class="flex gap-1.5">
+                                        <button
+                                            type="button"
+                                            class="btn btn-ghost btn-sm"
+                                            @click="copyText(recoveryCodesShown.join('\n'), 'Recovery codes')"
+                                        >
+                                            <Copy class="size-3.5" aria-hidden="true" />
+                                            Copy
+                                        </button>
+                                        <button type="button" class="btn btn-ghost btn-sm" @click="downloadRecoveryCodes">
+                                            <Download class="size-3.5" aria-hidden="true" />
+                                            Save .txt
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="mt-2.5 grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+                                    <code
+                                        v-for="item in recoveryCodesShown"
+                                        :key="item"
+                                        class="rounded-lg border border-line bg-surface/60 px-2 py-1 text-center font-mono text-xs text-fg"
+                                    >
+                                        {{ item }}
+                                    </code>
+                                </div>
+                            </div>
+
+                            <div class="flex flex-wrap gap-2">
+                                <button type="button" class="btn btn-secondary btn-sm" @click="openTwoFactorAction('regenerate')">
+                                    <RefreshCw class="size-3.5" aria-hidden="true" />
+                                    Regenerate recovery codes
+                                </button>
+                                <button
+                                    type="button"
+                                    class="btn btn-secondary btn-sm text-danger hover:border-danger/40"
+                                    @click="openTwoFactorAction('disable')"
+                                >
+                                    Disable 2FA
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Disabled initial prompt -->
+                        <div v-else class="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+                            <span class="text-xs text-sub">
+                                Adds a 6-digit authenticator verification step on every sign-in (email or Google).
+                            </span>
+                            <button type="button" class="btn btn-primary btn-sm" :disabled="startingTwoFactor" @click="beginTwoFactorSetup">
+                                <Spinner v-if="startingTwoFactor" />
+                                <ShieldCheck v-else class="size-3.5" aria-hidden="true" />
+                                Set up 2FA
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Google Sign-In Status -->
+                    <div class="flex flex-col justify-between gap-4 rounded-[18px] border border-line bg-card p-4 sm:p-5 lg:col-span-5">
+                        <div>
+                            <div class="flex items-center justify-between gap-2">
+                                <div class="flex items-center gap-2">
+                                    <Link2 class="size-4 text-sub" aria-hidden="true" />
+                                    <p class="text-sm font-medium text-fg">Google Sign-In</p>
+                                </div>
+                                <span
+                                    class="badge"
+                                    :class="auth.user?.google_connected ? 'badge-emerald' : 'badge-slate'"
+                                >
+                                    {{ auth.user?.google_connected ? 'Connected' : 'Not linked' }}
+                                </span>
+                            </div>
+                            <p class="mt-1.5 text-xs leading-relaxed text-sub">
+                                {{
+                                    auth.user?.google_connected
+                                        ? 'Your Google account can sign straight into this tracker (subject to 2FA if enabled).'
+                                        : googleOAuthEnabled
+                                          ? 'Link a Google account with one click for faster sign-in without typing your password.'
+                                          : 'Google OAuth is available once GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are set on the server.'
+                                }}
+                            </p>
+                        </div>
+
+                        <div class="flex items-center justify-end border-t border-line pt-4">
+                            <a
+                                v-if="!auth.user?.google_connected && googleOAuthEnabled"
+                                :href="googleLinkHref"
+                                class="btn btn-secondary btn-sm"
+                            >
+                                Connect Google account
+                            </a>
+                            <span v-else class="text-xs text-sub">
+                                {{ auth.user?.google_connected ? 'Active via Google OAuth' : 'Configured via server env' }}
+                            </span>
+                        </div>
+                    </div>
+                </div>
             </section>
 
             <!-- Student profile -->
@@ -822,7 +1254,205 @@ onMounted(load);
                     </div>
                 </form>
             </section>
+
+            <!-- Data export & account deletion -->
+            <section class="card card-pad xl:col-span-2" aria-labelledby="account-data-heading">
+                <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                    <div class="flex items-start gap-3">
+                        <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-surface text-fg">
+                            <Download class="size-4" :stroke-width="1.75" aria-hidden="true" />
+                        </span>
+                        <div>
+                            <h2 id="account-data-heading" class="card-title">Personal archive &amp; account deletion</h2>
+                            <p class="mt-1 text-xs leading-relaxed text-sub">
+                                Download a complete ZIP archive of all your terms, policies, attendance sessions,
+                                activity diary, calendar overrides, corrections, audit history, and profile photo — or
+                                permanently erase your account.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-6 grid gap-4 lg:grid-cols-2">
+                    <div class="flex flex-col justify-between gap-4 rounded-[18px] border border-line bg-surface/35 p-4 sm:p-5">
+                        <div>
+                            <p class="text-sm font-medium text-fg">Download all my data (.zip)</p>
+                            <p class="mt-1.5 text-xs leading-relaxed text-sub">
+                                Includes machine-readable JSON files plus UTF-8 CSV spreadsheets for attendance and
+                                activity logs across every term.
+                            </p>
+                        </div>
+                        <div class="flex justify-end border-t border-line pt-4">
+                            <button
+                                type="button"
+                                class="btn btn-secondary btn-sm"
+                                :disabled="exportingArchive"
+                                @click="downloadArchive"
+                            >
+                                <Spinner v-if="exportingArchive" />
+                                <Download v-else class="size-3.5" aria-hidden="true" />
+                                {{ exportingArchive ? 'Preparing archive…' : 'Download archive (.zip)' }}
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-col justify-between gap-4 rounded-[18px] border border-danger/30 bg-danger-soft/35 p-4 sm:p-5">
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <AlertTriangle class="size-4 text-danger" aria-hidden="true" />
+                                <p class="text-sm font-medium text-fg">Delete account permanently</p>
+                            </div>
+                            <p class="mt-1.5 text-xs leading-relaxed text-sub">
+                                Permanently deletes your login, student profile, avatar file, terms, policies,
+                                attendance logs, activities, corrections, and audit history. This cannot be undone.
+                            </p>
+                        </div>
+                        <div class="flex justify-end border-t border-danger/20 pt-4">
+                            <button type="button" class="btn btn-danger btn-sm" @click="openDeleteModal">
+                                <Trash2 class="size-3.5" aria-hidden="true" />
+                                Delete my account
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
         </div>
+
+        <UiModal v-model="deleteModalOpen" title="Permanently delete your account?" size="md">
+            <form id="delete-account-form" class="space-y-4" novalidate @submit.prevent="submitDeleteAccount">
+                <div class="rounded-[14px] border border-danger/30 bg-danger-soft/60 px-3.5 py-2.5 text-xs leading-relaxed text-danger">
+                    All attendance records, activity logs, OJT terms, policies, audit entries, and your uploaded photo
+                    will be permanently erased immediately. Download your archive first if you want a copy.
+                </div>
+
+                <div v-if="auth.user?.has_password !== false">
+                    <label for="delete-password" class="label">Current password</label>
+                    <input
+                        id="delete-password"
+                        v-model="deleteForm.current_password"
+                        type="password"
+                        autocomplete="current-password"
+                        class="input"
+                        :class="{ 'input-error': deleteErrors.current_password }"
+                        placeholder="Enter your password"
+                        required
+                    />
+                    <p v-if="deleteErrors.current_password" class="field-error">{{ deleteErrors.current_password }}</p>
+                </div>
+
+                <div v-else-if="auth.user?.two_factor_enabled">
+                    <label for="delete-two-factor" class="label">Authenticator or recovery code</label>
+                    <input
+                        id="delete-two-factor"
+                        v-model.trim="deleteForm.two_factor_code"
+                        type="text"
+                        autocomplete="one-time-code"
+                        class="input"
+                        :class="{ 'input-error': deleteErrors.two_factor_code }"
+                        placeholder="123456 or ABCD-EFGH"
+                        required
+                    />
+                    <p v-if="deleteErrors.two_factor_code" class="field-error">{{ deleteErrors.two_factor_code }}</p>
+                </div>
+
+                <div>
+                    <label for="delete-confirm" class="label">Type <code>DELETE</code> to confirm</label>
+                    <input
+                        id="delete-confirm"
+                        v-model.trim="deleteForm.confirmation"
+                        type="text"
+                        autocomplete="off"
+                        class="input"
+                        :class="{ 'input-error': deleteErrors.confirmation }"
+                        placeholder="DELETE"
+                        required
+                    />
+                    <p v-if="deleteErrors.confirmation" class="field-error">{{ deleteErrors.confirmation }}</p>
+                </div>
+            </form>
+
+            <template #footer>
+                <button type="button" class="btn btn-secondary" :disabled="deletingAccount" @click="deleteModalOpen = false">
+                    Cancel
+                </button>
+                <button
+                    type="submit"
+                    form="delete-account-form"
+                    class="btn btn-danger"
+                    :disabled="
+                        deletingAccount ||
+                        deleteForm.confirmation !== 'DELETE' ||
+                        (auth.user?.has_password !== false && !deleteForm.current_password) ||
+                        (auth.user?.has_password === false && auth.user?.two_factor_enabled && !deleteForm.two_factor_code)
+                    "
+                >
+                    <Spinner v-if="deletingAccount" />
+                    Delete permanently
+                </button>
+            </template>
+        </UiModal>
+
+        <UiModal
+            v-model="twoFactorActionModalOpen"
+            :title="twoFactorActionType === 'regenerate' ? 'Regenerate recovery codes?' : 'Disable two-factor authentication?'"
+            size="md"
+        >
+            <form id="two-factor-action-form" class="space-y-4" novalidate @submit.prevent="submitTwoFactorAction">
+                <p class="text-xs leading-relaxed text-sub">
+                    {{
+                        twoFactorActionType === 'regenerate'
+                            ? 'Generating fresh recovery codes immediately invalidates any old backup codes.'
+                            : 'Turning off 2FA removes the authenticator requirement from sign-in.'
+                    }}
+                </p>
+
+                <div v-if="auth.user?.has_password !== false">
+                    <label for="tfa-action-password" class="label">Confirm current password</label>
+                    <input
+                        id="tfa-action-password"
+                        v-model="twoFactorActionForm.current_password"
+                        type="password"
+                        autocomplete="current-password"
+                        class="input"
+                        :class="{ 'input-error': twoFactorActionErrors.current_password }"
+                        placeholder="Current password"
+                        required
+                    />
+                    <p v-if="twoFactorActionErrors.current_password" class="field-error">{{ twoFactorActionErrors.current_password }}</p>
+                </div>
+
+                <div v-else>
+                    <label for="tfa-action-code" class="label">Authenticator or recovery code</label>
+                    <input
+                        id="tfa-action-code"
+                        v-model.trim="twoFactorActionForm.code"
+                        type="text"
+                        autocomplete="one-time-code"
+                        class="input"
+                        :class="{ 'input-error': twoFactorActionErrors.code }"
+                        placeholder="123456 or ABCD-EFGH"
+                        required
+                    />
+                    <p v-if="twoFactorActionErrors.code" class="field-error">{{ twoFactorActionErrors.code }}</p>
+                </div>
+            </form>
+
+            <template #footer>
+                <button type="button" class="btn btn-secondary" :disabled="twoFactorActionBusy" @click="twoFactorActionModalOpen = false">
+                    Cancel
+                </button>
+                <button
+                    type="submit"
+                    form="two-factor-action-form"
+                    class="btn"
+                    :class="twoFactorActionType === 'disable' ? 'btn-danger' : 'btn-primary'"
+                    :disabled="twoFactorActionBusy"
+                >
+                    <Spinner v-if="twoFactorActionBusy" />
+                    {{ twoFactorActionType === 'regenerate' ? 'Regenerate codes' : 'Disable 2FA' }}
+                </button>
+            </template>
+        </UiModal>
 
         <ConfirmDialog
             v-model="confirmRemoveOpen"

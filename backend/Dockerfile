@@ -36,14 +36,16 @@ RUN apk add --no-cache \
         libjpeg-turbo \
         libpng \
         libwebp \
+        libzip \
     && apk add --no-cache --virtual .build-deps \
         $PHPIZE_DEPS \
         freetype-dev \
         libjpeg-turbo-dev \
         libpng-dev \
         libwebp-dev \
+        libzip-dev \
     && docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp \
-    && docker-php-ext-install -j"$(nproc)" gd exif pdo_mysql opcache pcntl posix \
+    && docker-php-ext-install -j"$(nproc)" gd exif pdo_mysql opcache pcntl posix zip \
     && apk del .build-deps
 
 COPY --from=vendor /app /var/www/html

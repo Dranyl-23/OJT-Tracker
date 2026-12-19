@@ -3,8 +3,8 @@ import { computed, onMounted, ref } from 'vue';
 import { ChevronLeft, ChevronRight, FileSearch, RefreshCw, ShieldCheck } from '@lucide/vue';
 import EmptyState from '@/components/EmptyState.vue';
 import ErrorState from '@/components/ErrorState.vue';
-import LoadingState from '@/components/LoadingState.vue';
 import PageHeader from '@/components/PageHeader.vue';
+import SkeletonLoader from '@/components/SkeletonLoader.vue';
 import Spinner from '@/components/Spinner.vue';
 import { auditApi } from '@/services/endpoints';
 import { errorMessage } from '@/services/api';
@@ -26,16 +26,24 @@ const ACTION_META = {
     'auth.registered': { label: 'Account registered', tone: 'badge-slate' },
     'auth.login': { label: 'Signed in', tone: 'badge-slate' },
     'auth.logout': { label: 'Signed out', tone: 'badge-slate' },
+    'auth.google_registered': { label: 'Registered with Google', tone: 'badge-emerald' },
+    'auth.google_linked': { label: 'Google account linked', tone: 'badge-sky' },
+    'auth.google_login': { label: 'Signed in with Google', tone: 'badge-slate' },
+    'auth.password_set': { label: 'Local password set', tone: 'badge-amber' },
     'auth.password_changed': { label: 'Password changed', tone: 'badge-amber' },
     'auth.password_reset_requested': { label: 'Password reset requested', tone: 'badge-amber' },
     'auth.password_reset': { label: 'Password reset', tone: 'badge-amber' },
     'auth.verification_sent': { label: 'Verification email sent', tone: 'badge-slate' },
     'auth.email_verified': { label: 'Email verified', tone: 'badge-emerald' },
+    'auth.two_factor_enabled': { label: 'Two-factor enabled', tone: 'badge-emerald' },
+    'auth.two_factor_recovery_regenerated': { label: 'Recovery codes regenerated', tone: 'badge-amber' },
+    'auth.two_factor_disabled': { label: 'Two-factor disabled', tone: 'badge-rose' },
     'profile.updated': { label: 'Account details updated', tone: 'badge-amber' },
     'profile.avatar_updated': { label: 'Profile photo updated', tone: 'badge-amber' },
     'profile.avatar_removed': { label: 'Profile photo removed', tone: 'badge-amber' },
     'profile.student_updated': { label: 'Student profile updated', tone: 'badge-amber' },
     'profile.reminders_updated': { label: 'Reminder preferences updated', tone: 'badge-amber' },
+    'profile.data_exported': { label: 'Personal archive downloaded', tone: 'badge-sky' },
     'term.created': { label: 'OJT term created', tone: 'badge-indigo' },
     'term.updated': { label: 'OJT term updated', tone: 'badge-indigo' },
     'term.activated': { label: 'OJT term activated', tone: 'badge-emerald' },
@@ -125,7 +133,7 @@ onMounted(() => {
         </div>
 
         <section class="card overflow-hidden">
-            <LoadingState v-if="loading && logs.length === 0" label="Loading audit trail…" />
+            <SkeletonLoader v-if="loading && logs.length === 0" variant="list" :rows="6" label="Loading audit trail…" />
 
             <ErrorState
                 v-else-if="error && logs.length === 0"

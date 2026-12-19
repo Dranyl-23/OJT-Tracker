@@ -117,6 +117,15 @@ const ui = useUiStore();
                     <p class="mt-6 text-center text-xs text-sub">
                         Private, traceable internship records · OJT Duty Hours Tracker
                     </p>
+                    <p class="mt-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center text-xs text-sub">
+                        <RouterLink :to="{ name: 'privacy-policy' }" class="underline-offset-4 hover:text-fg hover:underline">
+                            Privacy Policy
+                        </RouterLink>
+                        <span aria-hidden="true">·</span>
+                        <RouterLink :to="{ name: 'terms-of-service' }" class="underline-offset-4 hover:text-fg hover:underline">
+                            Terms of Service
+                        </RouterLink>
+                    </p>
                 </div>
             </div>
         </div>

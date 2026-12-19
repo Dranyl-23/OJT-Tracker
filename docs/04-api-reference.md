@@ -74,7 +74,7 @@ Authenticated throttles are keyed per user.
 | Method | Path | Auth | Description |
 |---|---|---|---|
 | GET | `/api/health` | Public | Checks database (`select 1`) and private avatar storage readiness. `200` → `{ "status": "ok", "database": "ok", "storage": "ok", "timestamp": "..." }`; `503` → `{ "status": "error", "database": "...", "storage": "..." }`. |
-| GET | `/api/config` | Public | Exposes non-secret SPA runtime configuration: `{ "data": { "turnstile": { "enabled": bool, "site_key": string\|null }, "client_error_reporting": bool } }`. |
+| GET | `/api/config` | Public | Exposes non-secret SPA runtime configuration: `{ "data": { "turnstile": { "enabled": bool, "site_key": string\|null }, "oauth": { "google": bool }, "client_error_reporting": bool } }`. |
 | POST | `/api/client-errors` | Public (`throttle:15,1`) | Accepts validated frontend runtime errors (`message` ≤1000, optional `source`, `stack`, `route`, `component`, `level`), logs warning, and forwards deduplicated alerts when `SENTRY_DSN` / `ERROR_ALERT_EMAIL` / `ERROR_ALERT_WEBHOOK_URL` is configured (`202`). |
 | GET | `/api/csrf-cookie` | Public (`web` middleware) | `204 No Content`. Starts the session and queues the readable `XSRF-TOKEN` cookie. Call before the first guest mutation (login/register). |
 
@@ -83,7 +83,10 @@ Authenticated throttles are keyed per user.
 | Method | Path | Auth | Body / notes |
 |---|---|---|---|
 | POST | `/api/register` | Guest | `name` (required, ≤120), `email` (required, email, ≤190, unique, normalized lowercase), `password` (required, confirmed, ≥8 with letters + numbers). Creates the user, initial policy version 1 (`required_minutes = 29160`, `Asia/Manila`, Mon–Fri, fixed 60-min deductible break, no overtime), logs `auth.registered`, logs the user in and regenerates the session. If `AUTH_REQUIRE_EMAIL_VERIFICATION=true`, also sends a signed verification link (`auth.verification_sent`). **`201`** `{ "data": User }`. |
-| POST | `/api/login` | Guest | `email` (required, email), `password` (required). Optional `remember` boolean. On success regenerates the session and logs `auth.login`. **`200`** `{ "data": User }`. Invalid credentials `422` on `email`; throttling message included when locked out. |
+| POST | `/api/login` | Guest | `email` (required, email), `password` (required). Optional `remember` boolean. When 2FA is active, stages a 10-minute session challenge without logging in and returns **`200`** `{ "two_factor": true }`. Otherwise logs in, regenerates the session, and logs `auth.login` (**`200`** `{ "data": User }`). Invalid credentials `422` on `email`; throttling message included when locked out. |
+| POST | `/api/two-factor-challenge` | Guest | Throttled (`10/min` route, 5 wrong tries per user+IP lockout). Completes pending session login (`two_factor` challenge) via 6-digit TOTP `code` (with 90s replay protection) or single-use `recovery_code`. Logs `auth.login` (`two_factor: true`). **`200`** `{ "data": User, "redirect": string\|null }`. |
+| GET | `/api/auth/google/redirect` | Public | Starts Google OAuth redirect via Socialite (`?redirect=` optional relative target; `?mode=link` links Google to an authenticated user). Redirects to `{FRONTEND_URL}/login?oauth_error=...` if OAuth is disabled. |
+| GET | `/api/auth/google/callback` | Public | Handles Google OAuth callback, enforces `email_verified`, creates/links user & initial policy cleanly (`password = null` for new Google users), routes through `/two-factor` if 2FA is enabled, or signs in and redirects to `{FRONTEND_URL}/dashboard` (or `/profile?google_linked=1` when linking). |
 | POST | `/api/forgot-password` | Guest | `email` (required, email, ≤190). When a matching account exists, emails a reset link targeting `{FRONTEND_URL}/reset-password?token=...&email=...` and logs `auth.password_reset_requested`. Always returns a generic **`200`** `{ "message": "..." }` to prevent email enumeration. |
 | POST | `/api/reset-password` | Guest | `token` (required), `email` (required, email, ≤190), `password` (required, confirmed, ≥8 with letters + numbers). Updates password, rotates `remember_token`, invalidates active DB sessions, logs `auth.password_reset`. **`200`** `{ "message": "..." }`; invalid/expired token → `422`. |
 | POST | `/api/logout` | Required | Logs `auth.logout`, logs out the `web` guard, invalidates the session and regenerates the CSRF token. **`200`** `{ "message": "Logged out." }`. |
@@ -93,7 +96,7 @@ Authenticated throttles are keyed per user.
 
 When `AUTH_REQUIRE_EMAIL_VERIFICATION=true`, unverified authenticated users still access `GET /api/me`, `POST /api/logout`, `PUT /api/profile`, and `POST /api/email/verification-notification`, while domain routes return `403` (`{ "code": "email_not_verified" }`).
 
-`User` resource: `id`, `name`, `email`, `role` (`student`), `email_verified` (`bool`), `email_verified_at`, `verification_required` (`bool`), `avatar_url` (`null` or `/api/profile/avatar?v=<hash>`), `open_session_reminder_enabled` (`bool`), `open_session_reminder_minutes` (`int`), `student_profile` (`null` or `{ student_no, school, course, company, supervisor_name, contact_number, id }`), `created_at`.
+`User` resource: `id`, `name`, `email`, `role` (`student`), `email_verified` (`bool`), `email_verified_at`, `verification_required` (`bool`), `has_password` (`bool`), `google_connected` (`bool`), `two_factor_enabled` (`bool`), `two_factor_confirmed_at`, `avatar_url` (`null` or `/api/profile/avatar?v=<hash>`), `open_session_reminder_enabled` (`bool`), `open_session_reminder_minutes` (`int`), `student_profile` (`null` or `{ student_no, school, course, company, supervisor_name, contact_number, id }`), `created_at`.
 
 Public signup/recovery endpoints (`POST /api/register`, `POST /api/forgot-password`, `POST /api/reset-password`) also validate optional `turnstile_token` server-side via Cloudflare `siteverify` (enforcing action + allowed hostname) whenever `TURNSTILE_ENABLED=true`.
 
@@ -102,9 +105,15 @@ Public signup/recovery endpoints (`POST /api/register`, `POST /api/forgot-passwo
 | Method | Path | Body | Response |
 |---|---|---|---|
 | PUT | `/api/profile` | `name` required ≤120; `email` required email ≤190 unique (ignoring self). Resets `email_verified_at` when email changes (and sends a new verification link if verification is enabled). Logs `profile.updated` when changed. | `200` `{ "data": User }` |
-| PUT | `/api/profile/password` | `current_password` required + must match; `password` required, confirmed, different from current, ≥8 with letters + numbers. Logs `auth.password_changed`. | `200` `{ "message": "Password updated." }` |
+| DELETE | `/api/profile` | `confirmation` required (`"DELETE"`), `current_password` required when `has_password` is true (or `two_factor_code` required for passwordless 2FA accounts). Throttled `5/min`. Permanently deletes the owner's terms, policies, attendance sessions, breaks, corrections, calendar overrides, activity diary, student profile, audit rows, private avatar directory, sessions, and `users` record, then logs out the session. | `200` `{ "message": "..." }` |
+| PUT | `/api/profile/password` | `password` required, confirmed, ≥8 with letters + numbers. When `has_password` is true, also requires matching `current_password` + `different:current_password`; Google-only users may set an initial local password without `current_password`. Logs `auth.password_changed` / `auth.password_set`. | `200` `{ "message": "...", "data": User }` |
+| POST | `/api/profile/two-factor/setup` | Generates an encrypted pending TOTP secret (until confirmed) and offline Base64 SVG QR image (`data:image/svg+xml;base64,...`). | `200` `{ "data": { secret, otpauth_uri, qr_data_uri } }` |
+| POST | `/api/profile/two-factor/confirm` | `code` required (6 digits). Verifies pending secret, generates 8 single-use recovery codes, activates 2FA (`two_factor_confirmed_at`), logs `auth.two_factor_enabled`. | `200` `{ "data": User, "recovery_codes": [...] }` |
+| POST | `/api/profile/two-factor/recovery-codes` | Requires matching `current_password` (or TOTP/recovery `code` if passwordless). Replaces recovery codes cleanly (`auth.two_factor_recovery_regenerated`). | `200` `{ "recovery_codes": [...] }` |
+| DELETE | `/api/profile/two-factor` | Requires matching `current_password` (or TOTP/recovery `code` if passwordless). Clears secret + recovery codes, disables 2FA (`auth.two_factor_disabled`). | `200` `{ "data": User }` |
 | PUT | `/api/profile/student` | All optional/nullable strings: `student_no` ≤60, `school` ≤160, `course` ≤160, `company` ≤160, `supervisor_name` ≤160, `contact_number` ≤40. Creates or updates the 1:1 profile, logs `profile.student_updated`. | `200` `{ "data": StudentProfile }` |
 | PUT | `/api/profile/reminders` | `open_session_reminder_enabled` (bool), `open_session_reminder_minutes` (int 5–480). Controls automated email reminders when an open session runs past `shift_end`. Logs `profile.reminders_updated`. | `200` `{ "data": User }` |
+| GET | `/api/profile/export` | Throttled `6/min`. Builds a temporary ZIP archive containing `manifest.json`, `account.json`, `student_profile.json`, `terms.json`, `policies.json`, `calendar_overrides.json`, `attendance_records.json`/`.csv`, `activity_logs.json`/`.csv`, `corrections.json`, `audit_logs.json`, and `avatar.<ext>` (if uploaded), logs `profile.data_exported`, and streams the archive with `Cache-Control: private, no-store`. | `200` ZIP download |
 | GET | `/api/profile/avatar` | — | `200` private inline image stream (`image/jpeg`, `image/png`, or `image/webp`) with `X-Content-Type-Options: nosniff`, `Cache-Control: private, max-age=604800, immutable` when `?v=` is present (`private, no-cache` otherwise), and restrictive CSP; `404` when no photo is set. |
 | POST | `/api/profile/avatar` | `multipart/form-data` with `avatar` file (`jpeg`/`jpg`/`png`/`webp`, ≤ 5 MB, `32×32` to `4096×4096` px). Auto-orients JPEGs, downscales to ≤768×768 px & strips EXIF metadata when GD is active, replaces previous private file cleanly, and logs `profile.avatar_updated`. | `200` `{ "data": User }` |
 | DELETE | `/api/profile/avatar` | Removes the stored profile photo and clears `avatar_url` (idempotent; logs `profile.avatar_removed` when removed). | `200` `{ "data": User }` |
@@ -156,7 +165,7 @@ Public signup/recovery endpoints (`POST /api/register`, `POST /api/forgot-passwo
 | GET | `/api/attendance/active` | **`200`** `{ "data": Attendance \| null }` — the currently open session, if any. |
 | POST | `/api/attendance/time-in` | No body. Creates an open session with server UTC `time_in_at`, `attendance_date` in the policy timezone, `ojt_policy_id` = active policy, late flag computed from shift start + grace. Logs `attendance.time_in`. **`201`** `{ "data": Attendance }`. `409 already_timed_in` if an open session exists. |
 | POST | `/api/attendance/time-out` | No body. Requires an open session with no open break (`409 no_open_session` / `open_break`). Computes minutes from the session's own policy and marks it `completed`. Logs `attendance.time_out`. **`200`** `{ "data": Attendance }`. |
-| GET | `/api/attendance` | Paginated history, newest first. Query: `from` (Y-m-d), `to` (Y-m-d, after_or_equal:from), `status` (`open` \| `completed`), `per_page` (5–50, default 10). **`200`** paginated `Attendance`. |
+| GET | `/api/attendance` | Paginated history, newest first. Query: `from` (Y-m-d), `to` (Y-m-d, after_or_equal:from), `status` (`open` \| `completed`), `flag` (`late` \| `self_corrected` \| `verified` \| `unverified`), `q` (search remarks or date, ≤100), `per_page` (5–50, default 10). **`200`** paginated `Attendance`. |
 | GET | `/api/attendance/{attendance}` | Owner only. **`200`** `{ "data": Attendance, "meta": { "corrections": [Correction], "audit_logs": [AuditLog] } }` (up to 50 audit rows for this record). |
 | PATCH | `/api/attendance/{attendance}/remarks` | Owner only. Body: `remarks` nullable string ≤1000. Logs `attendance.remarks_updated`. **`200`** `{ "data": Attendance }`. |
 | POST | `/api/attendance/{attendance}/breaks` | Owner only. Only for an open session whose policy uses `manual` breaks. Starts a break with server UTC `break_start_at`. Logs `attendance.break_started`. **`201`** `{ "data": Attendance }`. `409 session_not_open`, `breaks_not_enabled`, `break_already_open`. |
@@ -183,7 +192,7 @@ Calculation rules are in [02-architecture.md](02-architecture.md#5-attendance-do
 
 | Method | Path | Description |
 |---|---|---|
-| GET | `/api/activities` | Paginated (newest `log_date`, then `id` desc). Query: `from`, `to` (Y-m-d, `to` after_or_equal:from), `per_page` (5–50, default 10). **`200`** paginated `ActivityLog`. |
+| GET | `/api/activities` | Paginated (newest `log_date`, then `id` desc). Query: `from`, `to` (Y-m-d, `to` after_or_equal:from), `q` (search title, description, or date, ≤100), `per_page` (5–50, default 10). **`200`** paginated `ActivityLog`. |
 | POST | `/api/activities` | Body: `log_date` required Y-m-d; `title` required string ≤160; `description` nullable string ≤5000; `duration_minutes` nullable integer 0–1440 (informational only); `attendance_record_id` nullable integer that must exist and belong to the caller. Logs `activity.created`. **`201`** `{ "data": ActivityLog }`. |
 | PUT | `/api/activities/{activity}` | Owner only; same body as create. Logs `activity.updated`. **`200`** `{ "data": ActivityLog }`. |
 | DELETE | `/api/activities/{activity}` | Owner only. Logs `activity.deleted`, then deletes. **`204 No Content`**. |
@@ -224,6 +233,7 @@ Calculation rules are in [02-architecture.md](02-architecture.md#5-attendance-do
       "assumptions": []
     },
     "today": { "date": "2026-12-19", "rendered_minutes": 0, "sessions": 0 },
+    "analytics": { "scheduled_daily_minutes": 0, "has_target_schedule": false, "weeks": [], "split": { "...": "regular/overtime totals" }, "punctuality": { "...": "on-time rate, streak, recent sessions" } },
     "recent_records": [],
     "recent_activities": []
   }
@@ -244,7 +254,7 @@ Non-duty overrides in the active term are automatically skipped by `OjtProgressS
 
 | Method | Path | Description |
 |---|---|---|
-| GET | `/api/reports/summary` | Query: `from` required Y-m-d, `to` required Y-m-d after_or_equal:from. **`200`** `{ "data": { from, to, timezone, generated_at, totals: { sessions, gross_minutes, break_minutes, rendered_minutes, regular_minutes, overtime_minutes, late_sessions, self_corrected_sessions, activities_logged }, rows: [ { id, date, time_in, time_out, gross_minutes, break_minutes, rendered_minutes, regular_minutes, overtime_minutes, is_late, is_self_corrected, verification_status, policy_version } ] } }`. Completed sessions only; times rendered in the policy timezone (`Y-m-d H:i`). `activities_logged` counts activity logs in the same date range. |
+| GET | `/api/reports/summary` | Query: `from` required Y-m-d, `to` required Y-m-d after_or_equal:from. **`200`** `{ "data": { from, to, timezone, generated_at, totals: { sessions, gross_minutes, break_minutes, rendered_minutes, regular_minutes, overtime_minutes, late_sessions, self_corrected_sessions, activities_logged }, analytics: { scheduled_daily_minutes, has_target_schedule, weeks, split, punctuality }, rows: [ { id, date, time_in, time_out, gross_minutes, break_minutes, rendered_minutes, regular_minutes, overtime_minutes, is_late, is_self_corrected, verification_status, policy_version } ] } }`. Completed sessions only; times rendered in the policy timezone (`Y-m-d H:i`). `activities_logged` counts activity logs in the same date range. |
 | GET | `/api/reports/export` | Query: `format` required (`csv` \| `pdf`), `from`, `to` as above. Logs `reports.exported` (format, range, session count). **`200`** binary download: `text/csv; charset=UTF-8` or `application/pdf`, filename `ojt-attendance-report-{from}-to-{to}.csv` or `.pdf`. Same rows and totals as summary; open sessions are excluded. |
 
 CSV format: UTF-8 BOM, 11 quoted headers (`Date`, `Time In`, `Time Out`, `Gross (min)`, `Break (min)`, `Rendered (min)`, `Regular (min)`, `Overtime (min)`, `Late`, `Self-corrected`, `Verification`), one row per completed session, a blank line, then the totals row:

@@ -7,10 +7,12 @@ use App\Http\Requests\Auth\ForgotPasswordRequest;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Http\Requests\Auth\RegisterRequest;
 use App\Http\Requests\Auth\ResetPasswordRequest;
+use App\Http\Requests\Auth\TwoFactorChallengeRequest;
 use App\Http\Resources\UserResource;
 use App\Models\User;
 use App\Services\AuditLogService;
 use App\Services\OjtPolicyService;
+use App\Services\TwoFactorService;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Auth\Events\Verified;
 use Illuminate\Http\JsonResponse;
@@ -18,6 +20,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -26,6 +29,7 @@ class AuthController extends Controller
     public function __construct(
         private readonly OjtPolicyService $policies,
         private readonly AuditLogService $audit,
+        private readonly TwoFactorService $twoFactor,
     ) {}
 
     public function register(RegisterRequest $request): JsonResponse
@@ -53,15 +57,103 @@ class AuthController extends Controller
 
     public function login(LoginRequest $request): JsonResponse
     {
-        $request->authenticate();
-        $request->session()->regenerate();
+        $user = $request->validateCredentials();
 
-        /** @var User $user */
-        $user = $request->user();
+        if ($user->hasTwoFactorEnabled()) {
+            $request->session()->regenerate();
+            $request->session()->put('two_factor', [
+                'user_id' => $user->id,
+                'remember' => $request->boolean('remember'),
+                'expires_at' => now()->addMinutes(10)->getTimestamp(),
+                'redirect' => null,
+            ]);
+
+            return response()->json([
+                'two_factor' => true,
+            ]);
+        }
+
+        Auth::login($user, $request->boolean('remember'));
+        $request->session()->regenerate();
         $this->audit->log($user, 'auth.login', $user);
 
         return response()->json([
             'data' => new UserResource($user->load('studentProfile')),
+        ]);
+    }
+
+    public function twoFactorChallenge(TwoFactorChallengeRequest $request): JsonResponse
+    {
+        $pending = $request->session()->get('two_factor');
+
+        if (! is_array($pending) || empty($pending['user_id']) || (int) ($pending['expires_at'] ?? 0) < now()->getTimestamp()) {
+            $request->session()->forget('two_factor');
+
+            throw ValidationException::withMessages([
+                'code' => ['Your verification session expired. Please sign in again.'],
+            ]);
+        }
+
+        /** @var User|null $user */
+        $user = User::query()->find((int) $pending['user_id']);
+        if (! $user || ! $user->hasTwoFactorEnabled()) {
+            $request->session()->forget('two_factor');
+
+            throw ValidationException::withMessages([
+                'code' => ['Your verification session is no longer valid. Please sign in again.'],
+            ]);
+        }
+
+        $throttleKey = '2fa_challenge:'.$user->id.'|'.$request->ip();
+        if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
+            $seconds = RateLimiter::availableIn($throttleKey);
+
+            throw ValidationException::withMessages([
+                'code' => ["Too many failed verification attempts. Try again in {$seconds} seconds."],
+            ]);
+        }
+
+        $code = $request->validated('code');
+        $recoveryCode = $request->validated('recovery_code');
+
+        $verifiedBy = null;
+        if (is_string($code) && trim($code) !== '') {
+            if ($this->twoFactor->verifyCode($user, (string) $user->two_factor_secret, $code)) {
+                $verifiedBy = 'totp';
+            }
+        } elseif (is_string($recoveryCode) && trim($recoveryCode) !== '') {
+            if ($this->twoFactor->consumeRecoveryCode($user, $recoveryCode)) {
+                $verifiedBy = 'recovery_code';
+            }
+        }
+
+        if ($verifiedBy === null) {
+            RateLimiter::hit($throttleKey, 60);
+
+            $errorField = is_string($recoveryCode) && trim($recoveryCode) !== '' ? 'recovery_code' : 'code';
+
+            throw ValidationException::withMessages([
+                $errorField => [$errorField === 'recovery_code' ? 'Invalid or already used recovery code.' : 'Invalid authenticator code.'],
+            ]);
+        }
+
+        RateLimiter::clear($throttleKey);
+
+        $remember = (bool) ($pending['remember'] ?? false);
+        $redirect = is_string($pending['redirect'] ?? null) ? $pending['redirect'] : null;
+
+        $request->session()->forget('two_factor');
+        Auth::login($user, $remember);
+        $request->session()->regenerate();
+
+        $this->audit->log($user, 'auth.login', $user, null, [
+            'two_factor' => true,
+            'method' => $verifiedBy,
+        ]);
+
+        return response()->json([
+            'data' => new UserResource($user->fresh()->load('studentProfile')),
+            'redirect' => $redirect,
         ]);
     }
 

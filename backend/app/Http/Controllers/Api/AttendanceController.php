@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Services\AttendanceService;
 use App\Services\AuditLogService;
 use App\Services\OjtTermService;
+use App\Support\SqlLike;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -66,6 +67,8 @@ class AttendanceController extends Controller
             'from' => ['nullable', 'date_format:Y-m-d'],
             'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
             'status' => ['nullable', 'string', 'in:open,completed'],
+            'flag' => ['nullable', 'string', 'in:late,self_corrected,verified,unverified'],
+            'q' => ['nullable', 'string', 'max:100'],
             'per_page' => ['nullable', 'integer', 'min:5', 'max:50'],
         ]);
 
@@ -90,6 +93,25 @@ class AttendanceController extends Controller
 
         if (! empty($filters['status'])) {
             $query->where('status', $filters['status']);
+        }
+
+        if (! empty($filters['flag'])) {
+            match ($filters['flag']) {
+                'late' => $query->where('is_late', true),
+                'self_corrected' => $query->where('is_self_corrected', true),
+                'verified' => $query->where('verification_status', 'verified'),
+                'unverified' => $query->where('verification_status', 'unverified'),
+                default => null,
+            };
+        }
+
+        if (isset($filters['q']) && trim((string) $filters['q']) !== '') {
+            $like = SqlLike::contains((string) $filters['q']);
+            $escape = SqlLike::ESCAPE_CHAR;
+            $query->where(function ($inner) use ($like, $escape): void {
+                $inner->whereRaw("remarks LIKE ? ESCAPE '{$escape}'", [$like])
+                    ->orWhereRaw("attendance_date LIKE ? ESCAPE '{$escape}'", [$like]);
+            });
         }
 
         $perPage = (int) ($filters['per_page'] ?? 10);

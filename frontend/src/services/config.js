@@ -2,6 +2,7 @@ import { configApi } from './endpoints';
 
 const DEFAULT_CONFIG = {
     turnstile: { enabled: false, site_key: null },
+    oauth: { google: false },
     client_error_reporting: true,
 };
 

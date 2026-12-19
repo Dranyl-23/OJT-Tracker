@@ -16,7 +16,7 @@ use Illuminate\Notifications\Notifiable;
 use SensitiveParameter;
 
 #[Fillable(['name', 'email', 'password'])]
-#[Hidden(['password', 'remember_token', 'avatar_path'])]
+#[Hidden(['password', 'remember_token', 'avatar_path', 'google_id', 'two_factor_secret', 'two_factor_recovery_codes'])]
 class User extends Authenticatable implements MustVerifyEmail
 {
     /** @use HasFactory<UserFactory> */
@@ -44,9 +44,27 @@ class User extends Authenticatable implements MustVerifyEmail
             'avatar_updated_at' => 'datetime',
             'password' => 'hashed',
             'role' => 'string',
+            'two_factor_secret' => 'encrypted',
+            'two_factor_recovery_codes' => 'encrypted:array',
+            'two_factor_confirmed_at' => 'datetime',
             'open_session_reminder_enabled' => 'boolean',
             'open_session_reminder_minutes' => 'integer',
         ];
+    }
+
+    public function hasPassword(): bool
+    {
+        return filled($this->password);
+    }
+
+    public function hasGoogleLinked(): bool
+    {
+        return filled($this->google_id);
+    }
+
+    public function hasTwoFactorEnabled(): bool
+    {
+        return filled($this->two_factor_secret) && $this->two_factor_confirmed_at !== null;
     }
 
     public function avatarUrl(): ?string

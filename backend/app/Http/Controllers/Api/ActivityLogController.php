@@ -9,6 +9,7 @@ use App\Models\ActivityLog;
 use App\Models\User;
 use App\Services\AuditLogService;
 use App\Services\OjtTermService;
+use App\Support\SqlLike;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -26,6 +27,7 @@ class ActivityLogController extends Controller
         $filters = $request->validate([
             'from' => ['nullable', 'date_format:Y-m-d'],
             'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
+            'q' => ['nullable', 'string', 'max:100'],
             'per_page' => ['nullable', 'integer', 'min:5', 'max:50'],
         ]);
 
@@ -45,6 +47,16 @@ class ActivityLogController extends Controller
 
         if (! empty($filters['to'])) {
             $query->where('log_date', '<=', $filters['to']);
+        }
+
+        if (isset($filters['q']) && trim((string) $filters['q']) !== '') {
+            $like = SqlLike::contains((string) $filters['q']);
+            $escape = SqlLike::ESCAPE_CHAR;
+            $query->where(function ($inner) use ($like, $escape): void {
+                $inner->whereRaw("title LIKE ? ESCAPE '{$escape}'", [$like])
+                    ->orWhereRaw("description LIKE ? ESCAPE '{$escape}'", [$like])
+                    ->orWhereRaw("log_date LIKE ? ESCAPE '{$escape}'", [$like]);
+            });
         }
 
         return ActivityLogResource::collection(

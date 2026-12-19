@@ -1383,7 +1383,9 @@ onBeforeUnmount(() => {
                     <span class="font-medium text-fg">OJT Duty Hours Tracker</span>
                 </div>
                 <p>Private, traceable internship records · © {{ year }}</p>
-                <div class="flex items-center gap-4">
+                <div class="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
+                    <RouterLink :to="{ name: 'privacy-policy' }" class="hover:text-fg">Privacy Policy</RouterLink>
+                    <RouterLink :to="{ name: 'terms-of-service' }" class="hover:text-fg">Terms of Service</RouterLink>
                     <RouterLink v-if="!auth.isAuthenticated" :to="{ name: 'login' }" class="hover:text-fg">Sign in</RouterLink>
                     <RouterLink v-if="!auth.isAuthenticated" :to="{ name: 'register' }" class="hover:text-fg">Register</RouterLink>
                     <RouterLink v-else :to="{ name: 'dashboard' }" class="hover:text-fg">Dashboard</RouterLink>

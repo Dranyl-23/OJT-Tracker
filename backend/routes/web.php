@@ -11,11 +11,13 @@ use App\Http\Controllers\Api\ConfigController;
 use App\Http\Controllers\Api\CorrectionController;
 use App\Http\Controllers\Api\CsrfCookieController;
 use App\Http\Controllers\Api\DashboardController;
+use App\Http\Controllers\Api\GoogleAuthController;
 use App\Http\Controllers\Api\HealthController;
 use App\Http\Controllers\Api\ProfileController;
 use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\SettingsController;
 use App\Http\Controllers\Api\TermController;
+use App\Http\Controllers\Api\TwoFactorController;
 use App\Http\Middleware\EnsureEmailIsVerifiedWhenRequired;
 use Illuminate\Support\Facades\Route;
 
@@ -37,6 +39,9 @@ Route::prefix('api')->group(function () {
 
     Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:6,1');
     Route::post('/login', [AuthController::class, 'login']);
+    Route::post('/two-factor-challenge', [AuthController::class, 'twoFactorChallenge'])->middleware('throttle:10,1');
+    Route::get('/auth/google/redirect', [GoogleAuthController::class, 'redirect'])->middleware('throttle:20,1');
+    Route::get('/auth/google/callback', [GoogleAuthController::class, 'callback'])->middleware('throttle:20,1');
     Route::post('/forgot-password', [AuthController::class, 'forgotPassword'])->middleware('throttle:6,1');
     Route::post('/reset-password', [AuthController::class, 'resetPassword'])->middleware('throttle:6,1');
     Route::get('/email/verify/{id}/{hash}', [AuthController::class, 'verifyEmail'])
@@ -47,13 +52,19 @@ Route::prefix('api')->group(function () {
         Route::post('/logout', [AuthController::class, 'logout']);
         Route::get('/me', [AuthController::class, 'me']);
         Route::put('/profile', [ProfileController::class, 'update']);
+        Route::delete('/profile', [ProfileController::class, 'destroy'])->middleware('throttle:5,1');
         Route::post('/email/verification-notification', [AuthController::class, 'resendVerification'])
             ->middleware('throttle:6,1');
 
         Route::middleware(EnsureEmailIsVerifiedWhenRequired::class)->group(function () {
             Route::put('/profile/password', [ProfileController::class, 'updatePassword']);
+            Route::post('/profile/two-factor/setup', [TwoFactorController::class, 'setup'])->middleware('throttle:10,1');
+            Route::post('/profile/two-factor/confirm', [TwoFactorController::class, 'confirm'])->middleware('throttle:10,1');
+            Route::post('/profile/two-factor/recovery-codes', [TwoFactorController::class, 'regenerateRecoveryCodes'])->middleware('throttle:6,1');
+            Route::delete('/profile/two-factor', [TwoFactorController::class, 'destroy'])->middleware('throttle:10,1');
             Route::put('/profile/student', [ProfileController::class, 'updateStudentProfile']);
             Route::put('/profile/reminders', [ProfileController::class, 'updateReminders']);
+            Route::get('/profile/export', [ProfileController::class, 'export'])->middleware('throttle:6,1');
             Route::get('/profile/avatar', [ProfileController::class, 'showAvatar']);
             Route::post('/profile/avatar', [ProfileController::class, 'updateAvatar'])->middleware('throttle:20,1');
             Route::delete('/profile/avatar', [ProfileController::class, 'destroyAvatar'])->middleware('throttle:20,1');

@@ -73,6 +73,8 @@ Controls verified by `backend/tests/Feature/CrossOriginAuthTest.php` and the 25-
 
 | Surface | Control |
 |---|---|
+| `POST /api/profile/two-factor/*`, `DELETE /api/profile/two-factor`, `POST /api/two-factor-challenge` | Encrypted TOTP secrets + recovery codes (`encrypted`/`encrypted:array`), 6-digit window replay cache (`90s`), per-user+IP 5-attempt lockout on `/api/two-factor-challenge`, owner verification before recovery regeneration or 2FA disable |
+| `GET /api/auth/google/*` | Socialite stateful CSRF `state`, `email_verified` enforcement before account matching/linking, routes 2FA-enabled accounts through `/two-factor` challenge before login |
 | Registration / Forgot / Reset / Resend verify | `throttle:6,1` (6/min per client) |
 | Signed email verification click | `throttle:10,1` + `signed:relative` (`APP_KEY` HMAC) |
 | Login | 5 failed attempts per 60 seconds per lowercased email + IP, cleared on success; bcrypt cost 12 |
@@ -107,7 +109,7 @@ No public endpoint exposes another user's data, and the health endpoint reveals 
 3. **No HTTPS in the bundled Compose file.** TLS is expected at a host/edge reverse proxy. When adding one, set `SESSION_SECURE_COOKIE=true`, `APP_URL=https://...`, `FRONTEND_URL=https://...`. (`frontend/nginx.conf` preserves incoming `X-Forwarded-Proto` when present, falling back to `$scheme`.)
 4. **Strict CSP enforced without `'unsafe-inline'`.** Pre-paint theme initialization runs from `/theme-init.js` and ambient glows live in `app.css` utilities, allowing `script-src 'self' https://challenges.cloudflare.com` and `style-src 'self'` across the SPA. Verified in headless Chrome with zero `securitypolicyviolation` events across landing, auth, dashboard, calendar, settings, profile, and theme transitions.
 5. **Self-approved corrections are not independent verification.** The owner can apply their own correction; records are marked `is_self_corrected = true` and `verification_status = unverified` in the UI and API. Supervisor approval is schema-ready (`role`, `reviewed_by`, `verification_status`) but not implemented.
-6. **Remaining account lifecycle gaps** (by scope): no 2FA, no self-service account deletion/retention policy yet (FR-22), and no active device/session list UI. Forgot password + reset and toggleable email verification are implemented; registration's unique-email validation still reveals whether an email exists.
+6. **Remaining account lifecycle gaps** (by scope): no active device/session list UI (Google OAuth onboarding/linking, TOTP 2FA with recovery codes, password reset, email verification, ZIP data export, and self-service permanent account deletion are implemented; registration's unique-email validation still reveals whether an email exists).
 7. **Audit durability depends on database operators.** Audit rows are append-only through the API and survive user/record deletion via `nullOnDelete`, but a database administrator can still alter them; no hash-chaining or external log shipping is implemented.
 8. **Cookie-related edge cases:** session lifetime is 120 minutes (sliding); there is no explicit remember-me hardening beyond Laravel defaults. Running dev with mixed `localhost`/`127.0.0.1` breaks cookies (documented).
 9. **Rate limiting uses the database cache store** in production, so limits are per-database, not distributed; fine for a single-user tracker, revisit behind multiple app servers.

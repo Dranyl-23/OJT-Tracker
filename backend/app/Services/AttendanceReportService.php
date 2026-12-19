@@ -15,6 +15,7 @@ class AttendanceReportService
     public function __construct(
         private readonly OjtPolicyService $policies,
         private readonly DutyHoursCalculatorService $calculator,
+        private readonly OjtAnalyticsService $analytics = new OjtAnalyticsService(new DutyHoursCalculatorService),
     ) {}
 
     /**
@@ -30,7 +31,7 @@ class AttendanceReportService
             ->when($term, fn ($q) => $q->where('ojt_term_id', $term->id))
             ->where('status', AttendanceRecord::STATUS_COMPLETED)
             ->whereBetween('attendance_date', [$from, $to])
-            ->with(['breaks', 'policy:id,version'])
+            ->with(['breaks', 'policy'])
             ->orderBy('attendance_date')
             ->orderBy('time_in_at')
             ->get();
@@ -86,6 +87,7 @@ class AttendanceReportService
             'timezone' => $policy->timezone,
             'generated_at' => now('UTC')->toIso8601ZuluString(),
             'totals' => $totals,
+            'analytics' => $this->analytics->forRange($user, $term, $policy, $from, $to, $records),
             'rows' => $rows,
         ];
     }

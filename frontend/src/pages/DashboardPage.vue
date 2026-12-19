@@ -12,11 +12,12 @@ import {
     Play,
     Square,
 } from '@lucide/vue';
+import AnalyticsCharts from '@/components/AnalyticsCharts.vue';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import ErrorState from '@/components/ErrorState.vue';
-import LoadingState from '@/components/LoadingState.vue';
 import ProgressRing from '@/components/ProgressRing.vue';
+import SkeletonLoader from '@/components/SkeletonLoader.vue';
 import { attendanceApi, dashboardApi } from '@/services/endpoints';
 import { errorMessage } from '@/services/api';
 import { isSessionOverdue, maybeNotifyOverdueSession } from '@/services/reminders';
@@ -168,7 +169,7 @@ onBeforeUnmount(() => {
             </RouterLink>
         </div>
 
-        <LoadingState v-if="loading && !data" label="Loading your dashboard…" />
+        <SkeletonLoader v-if="loading && !data" variant="dashboard" label="Loading your dashboard…" />
 
         <div v-else-if="error && !data" class="card">
             <ErrorState :message="error" @retry="load" />
@@ -450,6 +451,9 @@ onBeforeUnmount(() => {
                     </div>
                 </div>
             </section>
+
+            <!-- Interactive analytics charts -->
+            <AnalyticsCharts v-if="data.analytics" :analytics="data.analytics" context="dashboard" />
 
             <!-- Recent records & activities -->
             <section class="grid gap-4 sm:gap-5 xl:grid-cols-[1.15fr_0.85fr]">

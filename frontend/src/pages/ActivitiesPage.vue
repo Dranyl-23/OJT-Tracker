@@ -1,11 +1,12 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue';
-import { ChevronLeft, ChevronRight, Info, NotebookPen, Pencil, Plus, Trash2 } from '@lucide/vue';
+import { ChevronLeft, ChevronRight, Info, NotebookPen, Pencil, Plus, Search, Trash2 } from '@lucide/vue';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import ErrorState from '@/components/ErrorState.vue';
-import LoadingState from '@/components/LoadingState.vue';
 import PageHeader from '@/components/PageHeader.vue';
+import SavedPresetsBar from '@/components/SavedPresetsBar.vue';
+import SkeletonLoader from '@/components/SkeletonLoader.vue';
 import Spinner from '@/components/Spinner.vue';
 import UiDatePicker from '@/components/UiDatePicker.vue';
 import UiModal from '@/components/UiModal.vue';
@@ -21,18 +22,24 @@ const ui = useUiStore();
 
 const tz = computed(() => ojt.timezone);
 
+const filters = reactive({ from: '', to: '', q: '' });
 const activities = ref([]);
 const meta = ref(null);
 const loading = ref(true);
 const error = ref('');
 
 const linkOptions = ref([]);
+const hasActiveFilters = computed(() => Boolean(filters.from || filters.to || filters.q.trim()));
 
 async function load(page = 1) {
     loading.value = true;
     error.value = '';
     try {
-        const response = await activitiesApi.list({ page, per_page: 10 });
+        const params = { page, per_page: 10 };
+        if (filters.from) params.from = filters.from;
+        if (filters.to) params.to = filters.to;
+        if (filters.q.trim()) params.q = filters.q.trim();
+        const response = await activitiesApi.list(params);
         activities.value = response.data.data;
         meta.value = response.data.meta;
     } catch (requestError) {
@@ -40,6 +47,26 @@ async function load(page = 1) {
     } finally {
         loading.value = false;
     }
+}
+
+function clearFilters() {
+    filters.from = '';
+    filters.to = '';
+    filters.q = '';
+    load(1);
+}
+
+function applyDatePreset({ from, to }) {
+    filters.from = from;
+    filters.to = to;
+    load(1);
+}
+
+function applySavedPreset(saved) {
+    filters.from = saved.from || '';
+    filters.to = saved.to || '';
+    filters.q = saved.q || '';
+    load(1);
 }
 
 async function loadLinkOptions() {
@@ -190,18 +217,63 @@ onMounted(() => {
             </span>
         </div>
 
+        <section class="card card-pad mb-5" aria-label="Filter activities">
+            <form class="grid gap-4 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_auto]" @submit.prevent="load(1)">
+                <div>
+                    <label for="activity-search" class="label">Search title, notes, or date</label>
+                    <div class="relative">
+                        <Search class="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-mute" aria-hidden="true" />
+                        <input
+                            id="activity-search"
+                            v-model="filters.q"
+                            type="search"
+                            maxlength="100"
+                            class="input pl-10"
+                            placeholder="Keyword or YYYY-MM-DD"
+                        />
+                    </div>
+                </div>
+                <div>
+                    <label for="activity-filter-from" class="label">From date</label>
+                    <UiDatePicker id="activity-filter-from" v-model="filters.from" clearable placeholder="Any start date" />
+                </div>
+                <div>
+                    <label for="activity-filter-to" class="label">To date</label>
+                    <UiDatePicker id="activity-filter-to" v-model="filters.to" clearable placeholder="Any end date" />
+                </div>
+                <div class="flex items-end gap-2">
+                    <button type="submit" class="btn btn-primary flex-1 lg:flex-none">
+                        <Search class="size-4" :stroke-width="1.75" aria-hidden="true" />
+                        Apply
+                    </button>
+                    <button type="button" class="btn btn-secondary" @click="clearFilters">Clear</button>
+                </div>
+            </form>
+
+            <SavedPresetsBar
+                scope="activities"
+                :current-filters="filters"
+                :has-active-filters="hasActiveFilters"
+                @apply-preset="applyDatePreset"
+                @apply-saved="applySavedPreset"
+            />
+        </section>
+
         <section class="card overflow-hidden">
-            <LoadingState v-if="loading && activities.length === 0" label="Loading activities…" />
+            <SkeletonLoader v-if="loading && activities.length === 0" variant="list" :rows="5" label="Loading activities…" />
             <ErrorState v-else-if="error" :message="error" @retry="load(meta?.current_page || 1)" />
 
             <EmptyState
                 v-else-if="activities.length === 0"
-                title="No activities logged yet"
-                description="Keep a short record of what you did each day — useful for weekly reports and your OJT journal."
+                :title="hasActiveFilters ? 'No matching activities' : 'No activities logged yet'"
+                :description="hasActiveFilters ? 'Try widening or clearing your search and date filters.' : 'Keep a short record of what you did each day — useful for weekly reports and your OJT journal.'"
             >
                 <template #icon><NotebookPen class="size-6" aria-hidden="true" /></template>
                 <template #action>
-                    <button type="button" class="btn btn-primary" @click="openCreate">
+                    <button v-if="hasActiveFilters" type="button" class="btn btn-secondary" @click="clearFilters">
+                        Clear filters
+                    </button>
+                    <button v-else type="button" class="btn btn-primary" :disabled="ojt.isViewingArchived" @click="openCreate">
                         <Plus class="size-4" aria-hidden="true" />
                         Log your first activity
                     </button>
@@ -209,7 +281,7 @@ onMounted(() => {
             </EmptyState>
 
             <template v-else>
-                <ul class="divide-y divide-line">
+                <ul class="divide-y divide-line" :class="{ 'opacity-60': loading }">
                     <li
                         v-for="activity in activities"
                         :key="activity.id"

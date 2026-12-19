@@ -61,24 +61,64 @@ class DutyHoursCalculatorService
      */
     public function isLate(OjtPolicy $policy, CarbonInterface $timeIn, string $attendanceDate): bool
     {
-        if (! $policy->shift_start) {
+        $shiftStart = $this->shiftStartInstant($policy, $attendanceDate);
+        if ($shiftStart === null) {
             return false;
         }
 
-        $timezone = $this->timezone($policy);
-        $localIn = CarbonImmutable::instance($timeIn)->utc()->setTimezone($timezone);
-
-        $shiftStart = CarbonImmutable::createFromFormat(
-            'Y-m-d H:i:s',
-            $attendanceDate.' '.$this->normalizeTime($policy->shift_start),
-            $timezone,
-        );
-
-        if ($shiftStart === false) {
-            return false;
-        }
+        $localIn = CarbonImmutable::instance($timeIn)->utc()->setTimezone($this->timezone($policy));
 
         return $localIn->greaterThan($shiftStart->addMinutes((int) $policy->grace_minutes));
+    }
+
+    /**
+     * Whole minutes clocked in after scheduled shift_start when arriving past the grace period.
+     */
+    public function lateMinutes(OjtPolicy $policy, CarbonInterface $timeIn, string $attendanceDate): int
+    {
+        if (! $this->isLate($policy, $timeIn, $attendanceDate)) {
+            return 0;
+        }
+
+        return $this->minutesPastShiftStart($policy, $timeIn, $attendanceDate);
+    }
+
+    /**
+     * Whole minutes clocked in past shift_start without re-checking grace_minutes.
+     */
+    public function minutesPastShiftStart(OjtPolicy $policy, CarbonInterface $timeIn, string $attendanceDate): int
+    {
+        $shiftStart = $this->shiftStartInstant($policy, $attendanceDate);
+        if ($shiftStart === null) {
+            return 0;
+        }
+
+        $localIn = CarbonImmutable::instance($timeIn)->utc()->setTimezone($this->timezone($policy));
+
+        return max(0, intdiv($localIn->getTimestamp() - $shiftStart->getTimestamp(), 60));
+    }
+
+    /**
+     * Scheduled countable minutes for one workday (shift length minus fixed deductible break).
+     */
+    public function scheduledDailyMinutes(OjtPolicy $policy): int
+    {
+        if (! $policy->shift_start || ! $policy->shift_end) {
+            return 0;
+        }
+
+        $startMinutes = $this->toMinutesFromMidnight($policy->shift_start);
+        $endMinutes = $this->toMinutesFromMidnight($policy->shift_end);
+        $shiftMinutes = $endMinutes <= $startMinutes
+            ? (1440 - $startMinutes) + $endMinutes
+            : $endMinutes - $startMinutes;
+
+        $deduction = 0;
+        if ($policy->break_policy === 'fixed' && $policy->breaks_deductible) {
+            $deduction = min((int) $policy->fixed_break_minutes, $shiftMinutes);
+        }
+
+        return max(0, $shiftMinutes - $deduction);
     }
 
     public function localDate(OjtPolicy $policy, CarbonInterface $instant): string
@@ -145,6 +185,29 @@ class DutyHoursCalculatorService
         }
 
         return $total;
+    }
+
+    private function shiftStartInstant(OjtPolicy $policy, string $attendanceDate): ?CarbonImmutable
+    {
+        if (! $policy->shift_start) {
+            return null;
+        }
+
+        $timezone = $this->timezone($policy);
+        $shiftStart = CarbonImmutable::createFromFormat(
+            'Y-m-d H:i:s',
+            $attendanceDate.' '.$this->normalizeTime($policy->shift_start),
+            $timezone,
+        );
+
+        return $shiftStart === false ? null : $shiftStart;
+    }
+
+    private function toMinutesFromMidnight(string $time): int
+    {
+        [$hours, $minutes] = array_pad(array_map('intval', explode(':', $time)), 2, 0);
+
+        return ($hours * 60) + $minutes;
     }
 
     private function applyRounding(int $minutes, string $mode, int $increment): int

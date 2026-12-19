@@ -16,6 +16,8 @@ import EmptyState from '@/components/EmptyState.vue';
 import ErrorState from '@/components/ErrorState.vue';
 import LoadingState from '@/components/LoadingState.vue';
 import PageHeader from '@/components/PageHeader.vue';
+import SavedPresetsBar from '@/components/SavedPresetsBar.vue';
+import SkeletonLoader from '@/components/SkeletonLoader.vue';
 import Spinner from '@/components/Spinner.vue';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import UiDatePicker from '@/components/UiDatePicker.vue';
@@ -42,16 +44,25 @@ const route = useRoute();
 const tz = computed(() => ojt.timezone);
 
 /* ------------------------------ List state ------------------------------ */
-const filters = reactive({ from: '', to: '', status: '' });
+const filters = reactive({ from: '', to: '', status: '', flag: '', q: '' });
 const statusOptions = [
-    { value: '', label: 'All records', hint: 'Show completed and active sessions.' },
+    { value: '', label: 'All statuses', hint: 'Show completed and active sessions.' },
     { value: 'completed', label: 'Completed', hint: 'Sessions that have been timed out.' },
     { value: 'open', label: 'Active / open', hint: 'Sessions still on duty.' },
+];
+const flagOptions = [
+    { value: '', label: 'All flags', hint: 'Show every record regardless of flag.' },
+    { value: 'late', label: 'Late arrivals', hint: 'Clocked in past policy grace period.' },
+    { value: 'self_corrected', label: 'Self-corrected', hint: 'Adjusted through self-approved correction.' },
+    { value: 'verified', label: 'Verified', hint: 'Approved by coordinator or supervisor.' },
+    { value: 'unverified', label: 'Unverified', hint: 'Pending supervisor review.' },
 ];
 const records = ref([]);
 const meta = ref(null);
 const loading = ref(true);
 const error = ref('');
+
+const hasActiveFilters = computed(() => Boolean(filters.from || filters.to || filters.status || filters.flag || filters.q.trim()));
 
 async function load(page = 1, { silent = false } = {}) {
     if (!silent) loading.value = true;
@@ -61,6 +72,8 @@ async function load(page = 1, { silent = false } = {}) {
         if (filters.from) params.from = filters.from;
         if (filters.to) params.to = filters.to;
         if (filters.status) params.status = filters.status;
+        if (filters.flag) params.flag = filters.flag;
+        if (filters.q.trim()) params.q = filters.q.trim();
         const response = await attendanceApi.list(params);
         records.value = response.data.data;
         meta.value = response.data.meta;
@@ -75,6 +88,23 @@ function clearFilters() {
     filters.from = '';
     filters.to = '';
     filters.status = '';
+    filters.flag = '';
+    filters.q = '';
+    load(1);
+}
+
+function applyDatePreset({ from, to }) {
+    filters.from = from;
+    filters.to = to;
+    load(1);
+}
+
+function applySavedPreset(saved) {
+    filters.from = saved.from || '';
+    filters.to = saved.to || '';
+    filters.status = saved.status || '';
+    filters.flag = saved.flag || '';
+    filters.q = saved.q || '';
     load(1);
 }
 
@@ -286,7 +316,21 @@ onMounted(async () => {
 
         <!-- Filters -->
         <section class="card card-pad mb-5" aria-label="Filter attendance history">
-            <form class="grid gap-4 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_auto]" @submit.prevent="load(1)">
+            <form class="grid gap-4 sm:grid-cols-2 lg:grid-cols-[1.2fr_1fr_1fr_0.9fr_0.9fr_auto]" @submit.prevent="load(1)">
+                <div>
+                    <label for="filter-search" class="label">Search remarks or date</label>
+                    <div class="relative">
+                        <Search class="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-mute" aria-hidden="true" />
+                        <input
+                            id="filter-search"
+                            v-model="filters.q"
+                            type="search"
+                            maxlength="100"
+                            class="input pl-10"
+                            placeholder="Keyword or YYYY-MM-DD"
+                        />
+                    </div>
+                </div>
                 <div>
                     <label for="filter-from" class="label">From date</label>
                     <UiDatePicker id="filter-from" v-model="filters.from" clearable placeholder="Any start date" />
@@ -301,7 +345,16 @@ onMounted(async () => {
                         id="filter-status"
                         v-model="filters.status"
                         :options="statusOptions"
-                        placeholder="All records"
+                        placeholder="All statuses"
+                    />
+                </div>
+                <div>
+                    <label for="filter-flag" class="label">Flag</label>
+                    <UiSelect
+                        id="filter-flag"
+                        v-model="filters.flag"
+                        :options="flagOptions"
+                        placeholder="All flags"
                     />
                 </div>
                 <div class="flex items-end gap-2">
@@ -312,17 +365,25 @@ onMounted(async () => {
                     <button type="button" class="btn btn-secondary" @click="clearFilters">Clear</button>
                 </div>
             </form>
+
+            <SavedPresetsBar
+                scope="history"
+                :current-filters="filters"
+                :has-active-filters="hasActiveFilters"
+                @apply-preset="applyDatePreset"
+                @apply-saved="applySavedPreset"
+            />
         </section>
 
         <section class="card overflow-hidden">
-            <LoadingState v-if="loading" label="Loading attendance history…" />
+            <SkeletonLoader v-if="loading" variant="table" :rows="6" label="Loading attendance history…" />
 
             <ErrorState v-else-if="error" :message="error" @retry="load(meta?.current_page || 1)" />
 
             <EmptyState
                 v-else-if="records.length === 0"
                 title="No attendance records found"
-                :description="filters.from || filters.to || filters.status ? 'Try widening or clearing your filters.' : 'Completed duty sessions will appear here after you time in and time out.'"
+                :description="hasActiveFilters ? 'Try widening or clearing your search and filters.' : 'Completed duty sessions will appear here after you time in and time out.'"
             >
                 <template #icon><CalendarClock class="size-6" aria-hidden="true" /></template>
             </EmptyState>

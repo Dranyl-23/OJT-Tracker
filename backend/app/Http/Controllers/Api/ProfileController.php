@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Profile\DeleteAccountRequest;
 use App\Http\Requests\Profile\UpdateAvatarRequest;
 use App\Http\Requests\Profile\UpdatePasswordRequest;
 use App\Http\Requests\Profile\UpdateProfileRequest;
@@ -12,14 +13,17 @@ use App\Http\Resources\StudentProfileResource;
 use App\Http\Resources\UserResource;
 use App\Models\StudentProfile;
 use App\Models\User;
+use App\Services\AccountDataService;
 use App\Services\AuditLogService;
 use App\Services\AvatarImageService;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
 
@@ -43,6 +47,7 @@ class ProfileController extends Controller
     public function __construct(
         private readonly AuditLogService $audit,
         private readonly AvatarImageService $avatarImages,
+        private readonly AccountDataService $accountData,
     ) {}
 
     public function update(UpdateProfileRequest $request): UserResource
@@ -78,12 +83,16 @@ class ProfileController extends Controller
     {
         /** @var User $user */
         $user = $request->user();
+        $hadPassword = $user->hasPassword();
         $user->password = $request->validated('password');
         $user->save();
 
-        $this->audit->log($user, 'auth.password_changed', $user);
+        $this->audit->log($user, $hadPassword ? 'auth.password_changed' : 'auth.password_set', $user);
 
-        return response()->json(['message' => 'Password updated.']);
+        return response()->json([
+            'message' => $hadPassword ? 'Password updated.' : 'Local password saved. You can now sign in with email or Google.',
+            'data' => new UserResource($user->fresh()->load('studentProfile')),
+        ]);
     }
 
     public function updateStudentProfile(UpdateStudentProfileRequest $request): JsonResponse
@@ -250,6 +259,38 @@ class ProfileController extends Controller
         }
 
         return new UserResource($user->load('studentProfile'));
+    }
+
+    public function export(Request $request): BinaryFileResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+        $archive = $this->accountData->createArchive($user);
+
+        $this->audit->log($user, 'profile.data_exported', $user, null, $archive['counts']);
+
+        return response()->download($archive['path'], $archive['filename'], [
+            'Content-Type' => 'application/zip',
+            'Cache-Control' => 'private, no-store',
+        ])->deleteFileAfterSend(true);
+    }
+
+    public function destroy(DeleteAccountRequest $request): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        $this->accountData->deleteAccount($user);
+
+        Auth::guard('web')->logout();
+        if ($request->hasSession()) {
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+        }
+
+        return response()->json([
+            'message' => 'Your account and all associated OJT records have been permanently deleted.',
+        ]);
     }
 
     private function avatarDisk(): string

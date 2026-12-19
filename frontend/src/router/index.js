@@ -74,6 +74,19 @@ const routes = [
         ],
     },
     {
+        path: '/two-factor',
+        component: AuthLayout,
+        meta: { guestOnly: true },
+        children: [
+            {
+                path: '',
+                name: 'two-factor',
+                component: () => import('@/pages/TwoFactorChallengePage.vue'),
+                meta: { title: 'Two-factor authentication' },
+            },
+        ],
+    },
+    {
         path: '/dashboard',
         component: AppLayout,
         meta: { requiresAuth: true },
@@ -133,6 +146,18 @@ const routes = [
                 meta: { title: 'Profile' },
             },
         ],
+    },
+    {
+        path: '/privacy-policy',
+        name: 'privacy-policy',
+        component: () => import('@/pages/PrivacyPolicyPage.vue'),
+        meta: { title: 'Privacy Policy' },
+    },
+    {
+        path: '/terms',
+        name: 'terms-of-service',
+        component: () => import('@/pages/TermsOfServicePage.vue'),
+        meta: { title: 'Terms of Service' },
     },
     {
         path: '/:pathMatch(.*)*',

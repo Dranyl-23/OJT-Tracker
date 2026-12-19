@@ -4,10 +4,10 @@ This guide is for the student using the OJT Duty Hours Tracker. The app is a web
 
 ## 1. Create an account and sign in
 
-1. Open the app (`/` displays the landing page) and choose **Get started** or **Create your account** (or **Sign in** if you already have an account; sign-in/registration pages also include a **Back to home** link to return to `/`).
-2. Enter your name, email, and a password of at least 8 characters containing letters and numbers. Confirm the password.
+1. Open the app (`/` displays the landing page) and choose **Get started** or **Create your account** (or **Sign in** if you already have an account; sign-in/registration pages also include a **Back to home** link to return to `/`, and footer links open the public **Privacy Policy** at `/privacy-policy` and **Terms of Service** at `/terms`). You can register with email/password or click **Continue with Google** when Google OAuth is enabled by the host.
+2. Enter your name, email, and a password of at least 8 characters containing letters and numbers. Confirm the password (Google Sign-In accounts start passwordless and can optionally set a local password later in **Profile**).
 3. After registering you are signed in automatically. New accounts start with the default policy: **486 required hours**, timezone **Asia/Manila**, **Monday–Friday** workdays, a **fixed 60-minute deductible break**, no overtime, no rounding.
-4. Use **Sign in** with your email/password on later visits. If you forget your password, click **Forgot password?** on Sign in (`/forgot-password`) to receive a password reset link pointing to `/reset-password`. If your deployment requires email verification (`AUTH_REQUIRE_EMAIL_VERIFICATION=true`), confirm the link sent to your inbox at `/verify-email` before using the dashboard. **Log out** is in the sidebar/profile menu; it ends the server session.
+4. Use **Sign in** with your email/password (or Google) on later visits. If two-factor authentication (2FA) is enabled on your account, you will complete the 6-digit authenticator or single-use recovery code step at `/two-factor`. If you forget your password, click **Forgot password?** on Sign in (`/forgot-password`) to receive a password reset link pointing to `/reset-password`. If your deployment requires email verification (`AUTH_REQUIRE_EMAIL_VERIFICATION=true`), confirm the link sent to your inbox at `/verify-email` before using the dashboard. **Log out** is in the sidebar/profile menu; it ends the server session.
 
 If you see “Your session expired” (HTTP 419), refresh the page and try again. Sessions last 120 minutes by default.
 
@@ -16,8 +16,10 @@ If you see “Your session expired” (HTTP 419), refresh the page and try again
 Open **Profile**:
 
 - **Profile photo**: upload, replace (via file picker or drag-and-drop; JPEG, PNG, or WebP up to 5 MB and at least 32×32 px), preview larger (click any avatar image in Profile or the sidebar to open the full preview modal), or remove your avatar. Saving shows a confirmation animation and notification toast, and uploaded photos are stored privately on the server; removing a photo reverts your avatar to your account initials.
-- **Account**: update your name and email; change your password (current password required; new password must differ, be at least 8 characters, and include letters and numbers).
+- **Account & password**: update your name and email; change your password (or set an optional initial local password if you registered via Google Sign-In).
+- **Two-factor authentication (2FA) & Google Sign-In**: scan the setup QR code in an authenticator app (Google Authenticator, Authy, 1Password, Apple Passwords), confirm a 6-digit TOTP code, save or regenerate your 8 single-use recovery codes, disable 2FA anytime, and connect a Google account for one-click sign-in.
 - **Open-session Time Out reminders**: enable/disable automated email reminders and choose how many minutes after your scheduled `shift_end` they trigger, or toggle on-device browser alerts when your shift ends while the app is open.
+- **Personal archive download & account deletion**: download a `.zip` bundle containing JSON + UTF-8 CSV exports of every term, policy, calendar override, attendance session, activity diary entry, correction, audit log, and your profile photo; or permanently delete your account (requires confirming your current password and typing `DELETE`).
 - **Student profile**: student number, school, course, company, supervisor name, contact number. These are display/report details only — the supervisor name does **not** grant approval rights in this version.
 
 Changes are saved to the server and confirmed with a toast. Empty optional fields are allowed.
@@ -58,6 +60,7 @@ The Dashboard summarises your progress:
 - **Active session**: if you are timed in, shows the start time and a live elapsed clock (display only; the server decides final minutes). Use **Time out** from Attendance or here.
 - **Progress**: required, rendered, remaining, and excess minutes; regular vs overtime; completed session count, late sessions, self-corrected sessions; progress percentage. Remaining never goes below zero; over-target time appears as excess.
 - **Today**: rendered minutes and sessions completed today.
+- **Analytics charts**: interactive weekly **Rendered vs target** (automatically skipping calendar holidays/non-duty overrides) and **Regular / OT split** visualizations, plus **Punctuality trends** (on-time percentage, current streak, average lateness, and recent session breakdown).
 - **Completion estimate**: available only when workdays and a shift duration (minus the fixed deductible break) are set. It lists its assumptions (policy version, scheduled minutes per day, no absences/overtime). If the target is already met, it says so.
 - **Recent records / recent activities**: quick links into History and Activities.
 
@@ -91,7 +94,7 @@ Records are never silently edited. On a **completed** session:
 
 ## 7. History
 
-Open **History** to see all sessions, newest first. Filter by date range and status (`open` / `completed`), and page through results. Select a session to see:
+Open **History** to see all sessions, newest first. Search by remark keyword or `YYYY-MM-DD`, filter by date range, status (`open` / `completed`), or flag (`late`, `self_corrected`, `verified`, `unverified`), apply quick date presets (`Today`, `This week`, `Last 7 days`, `This month`, `Last 30 days`, `Since start`), or save custom filter views in your browser. Select a session to see:
 
 - the full calculation breakdown (gross, break, net, rendered, regular, overtime, late flag),
 - break intervals,
@@ -105,7 +108,7 @@ Open **Calendar** to see a month view of rendered minutes, session counts, and n
 
 ## 9. Daily activities
 
-Open **Activities** to log what you did each day:
+Open **Activities** to log what you did each day (and filter/search your diary using keywords, date pickers, quick date ranges, or saved filter presets):
 
 - Date, title (required), description (optional), and an optional duration in minutes (informational only — it never changes duty hours).
 - Optionally link the entry to one of your attendance sessions.
@@ -117,8 +120,8 @@ Activities appear on the Dashboard and in the report's `activities_logged` count
 
 Open **Reports**:
 
-1. Choose a **from** and **to** date (inclusive).
-2. Review the summary: sessions, gross/break/rendered/regular/overtime minutes, late and self-corrected counts, activities logged, and the per-session table (times shown in your policy timezone).
+1. Choose a **from** and **to** date (inclusive) or click a quick date preset / saved range.
+2. Review the summary: sessions, gross/break/rendered/regular/overtime minutes, late and self-corrected counts, activities logged, interactive weekly/split/punctuality charts, and the per-session table (times shown in your policy timezone).
 3. **Export CSV** downloads a spreadsheet-friendly file (UTF-8 with BOM, quoted headers, totals row). **Export PDF** downloads an A4 landscape report with your student profile header.
 4. Only **completed** sessions are included; open sessions are skipped. Exports record an audit entry with the range and row count.
 

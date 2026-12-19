@@ -1,10 +1,12 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue';
 import { CalendarClock, Download, FileSpreadsheet, FileText, Info, Search } from '@lucide/vue';
+import AnalyticsCharts from '@/components/AnalyticsCharts.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import ErrorState from '@/components/ErrorState.vue';
-import LoadingState from '@/components/LoadingState.vue';
 import PageHeader from '@/components/PageHeader.vue';
+import SavedPresetsBar from '@/components/SavedPresetsBar.vue';
+import SkeletonLoader from '@/components/SkeletonLoader.vue';
 import Spinner from '@/components/Spinner.vue';
 import UiDatePicker from '@/components/UiDatePicker.vue';
 import { reportsApi } from '@/services/endpoints';
@@ -85,6 +87,24 @@ async function exportFile(format) {
     }
 }
 
+function applyPresetRange(range) {
+    if (!range.from || !range.to) {
+        const today = todayInZone(ojt.timezone);
+        from.value = ojt.policy?.start_date || `${today.slice(0, 7)}-01`;
+        to.value = today;
+    } else {
+        from.value = range.from;
+        to.value = range.to;
+    }
+    generate();
+}
+
+function applySavedPreset(saved) {
+    from.value = saved.from || '';
+    to.value = saved.to || '';
+    generate();
+}
+
 function flags(row) {
     const result = [];
     if (row.is_late) result.push('Late');
@@ -127,6 +147,15 @@ onMounted(async () => {
             </form>
             <p v-if="rangeError" class="field-error mt-2">{{ rangeError }}</p>
 
+            <SavedPresetsBar
+                scope="reports"
+                :current-filters="{ from, to }"
+                :has-active-filters="Boolean(from && to)"
+                :include-all-dates="false"
+                @apply-preset="applyPresetRange"
+                @apply-saved="applySavedPreset"
+            />
+
             <div
                 class="mt-5 flex flex-col gap-4 border-t border-line pt-5 sm:flex-row sm:items-center sm:justify-between"
             >
@@ -150,7 +179,7 @@ onMounted(async () => {
             </div>
         </section>
 
-        <LoadingState v-if="loading && !report" label="Building report…" />
+        <SkeletonLoader v-if="loading && !report" variant="reports" :rows="5" label="Building report…" />
 
         <div v-else-if="error && !report" class="card">
             <ErrorState :message="error" @retry="generate" />
@@ -216,6 +245,9 @@ onMounted(async () => {
                     </div>
                 </div>
             </section>
+
+            <!-- Interactive analytics charts -->
+            <AnalyticsCharts v-if="report.analytics" :analytics="report.analytics" context="reports" />
 
             <!-- Preview -->
             <section class="card overflow-hidden">

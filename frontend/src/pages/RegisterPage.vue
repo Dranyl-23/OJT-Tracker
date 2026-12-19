@@ -2,6 +2,7 @@
 import { ref } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
 import { AlertCircle, Eye, EyeOff, Lock, Mail, UserRound } from '@lucide/vue';
+import GoogleSignInButton from '@/components/GoogleSignInButton.vue';
 import Spinner from '@/components/Spinner.vue';
 import TurnstileWidget from '@/components/TurnstileWidget.vue';
 import { errorMessage, fieldErrors } from '@/services/api';
@@ -76,7 +77,9 @@ async function submit() {
             <span>{{ generalError }}</span>
         </div>
 
-        <form class="mt-7 space-y-4" novalidate @submit.prevent="submit">
+        <GoogleSignInButton label="Sign up with Google" divider-label="or register with email" />
+
+        <form class="mt-6 space-y-4" novalidate @submit.prevent="submit">
             <div>
                 <label for="register-name" class="label">Full name</label>
                 <div class="relative">

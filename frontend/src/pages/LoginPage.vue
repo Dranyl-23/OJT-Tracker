@@ -1,7 +1,8 @@
 <script setup>
-import { ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { AlertCircle, Eye, EyeOff, Lock, Mail } from '@lucide/vue';
+import GoogleSignInButton from '@/components/GoogleSignInButton.vue';
 import Spinner from '@/components/Spinner.vue';
 import { errorMessage, fieldErrors } from '@/services/api';
 import { useAuthStore } from '@/stores/auth';
@@ -18,6 +19,21 @@ const generalError = ref('');
 const submitting = ref(false);
 const showPassword = ref(false);
 
+const redirectTarget = computed(() =>
+    typeof route.query.redirect === 'string' &&
+    route.query.redirect.startsWith('/') &&
+    !route.query.redirect.startsWith('//')
+        ? route.query.redirect
+        : null,
+);
+
+onMounted(() => {
+    if (typeof route.query.oauth_error === 'string' && route.query.oauth_error.trim() !== '') {
+        generalError.value = route.query.oauth_error.trim();
+        router.replace({ name: 'login', query: redirectTarget.value ? { redirect: redirectTarget.value } : {} });
+    }
+});
+
 async function submit() {
     if (submitting.value) return;
     submitting.value = true;
@@ -25,20 +41,21 @@ async function submit() {
     generalError.value = '';
 
     try {
-        await auth.login({ ...form.value });
+        const result = await auth.login({ ...form.value });
+        if (result?.two_factor) {
+            router.push({
+                name: 'two-factor',
+                query: redirectTarget.value ? { redirect: redirectTarget.value } : {},
+            });
+            return;
+        }
         if (auth.mustVerifyEmail) {
             ui.info('Please verify your email address to access your dashboard.');
             router.replace({ name: 'verify-email' });
             return;
         }
         ui.success('Welcome back!');
-        const redirect =
-            typeof route.query.redirect === 'string' &&
-            route.query.redirect.startsWith('/') &&
-            !route.query.redirect.startsWith('//')
-                ? route.query.redirect
-                : null;
-        router.replace(redirect || { name: 'dashboard' });
+        router.replace(redirectTarget.value || { name: 'dashboard' });
     } catch (error) {
         errors.value = fieldErrors(error);
         if (Object.keys(errors.value).length === 0) {
@@ -66,7 +83,9 @@ async function submit() {
             <span>{{ generalError }}</span>
         </div>
 
-        <form class="mt-7 space-y-5" novalidate @submit.prevent="submit">
+        <GoogleSignInButton :redirect="redirectTarget" label="Continue with Google" />
+
+        <form class="mt-6 space-y-5" novalidate @submit.prevent="submit">
             <div>
                 <label for="login-email" class="label">Email address</label>
                 <div class="relative">

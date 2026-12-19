@@ -13,6 +13,7 @@ use App\Models\OjtPolicy;
 use App\Models\User;
 use App\Services\AttendanceService;
 use App\Services\DutyHoursCalculatorService;
+use App\Services\OjtAnalyticsService;
 use App\Services\OjtProgressService;
 use App\Services\OjtTermService;
 use Carbon\CarbonImmutable;
@@ -26,6 +27,7 @@ class DashboardController extends Controller
         private readonly AttendanceService $attendance,
         private readonly DutyHoursCalculatorService $calculator,
         private readonly OjtTermService $terms,
+        private readonly OjtAnalyticsService $analytics,
     ) {}
 
     public function index(Request $request): JsonResponse
@@ -89,6 +91,7 @@ class DashboardController extends Controller
                     'self_corrected_sessions' => $summary['self_corrected_sessions'],
                 ],
                 'estimate' => $summary['estimate'],
+                'analytics' => $this->analytics->forDashboard($user, $term, $policy),
                 'today' => [
                     'date' => $today,
                     'rendered_minutes' => (int) $todayRecord->rendered_minutes,

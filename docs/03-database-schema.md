@@ -8,8 +8,12 @@ All timestamps are stored in UTC. Business dates and display times are derived i
 | id | bigint PK | |
 | name | varchar(255) | validation caps at 120 characters |
 | email | varchar(255) unique | lowercase; validation caps at 190 characters |
-| email_verified_at | timestamp null | framework column, unused (no email verification flow) |
-| password | varchar(255) | bcrypt |
+| email_verified_at | timestamp null | verified timestamp (auto-populated for verified Google OAuth users or verification links) |
+| google_id | varchar(191) unique null | Google OpenID subject identifier (`laravel/socialite`); hidden on API JSON |
+| password | varchar(255) null | bcrypt; nullable for Google-only accounts until user sets a local password |
+| two_factor_secret | text null | encrypted TOTP secret (`pragmarx/google2fa`); hidden on API JSON |
+| two_factor_recovery_codes | text null | encrypted JSON array of 8 single-use backup codes; hidden on API JSON |
+| two_factor_confirmed_at | timestamp null | set once initial 6-digit TOTP confirmation succeeds |
 | role | varchar(20) default `student` | reserved for future supervisor role |
 | avatar_path | varchar(255) null | private `local` disk path (`avatars/{user_id}/{uuid}.{ext}`); never exposed or fillable |
 | avatar_updated_at | timestamp null | timestamp of latest avatar upload |
