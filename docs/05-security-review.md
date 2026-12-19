@@ -63,6 +63,7 @@ Controls verified by `backend/tests/Feature/CrossOriginAuthTest.php` and the 25-
 - XSS: Vue templates escape interpolation; a search for `v-html` / `innerHTML` in `frontend/src` found none. Blade is used only for the PDF report and uses `{{ }}` escaping. The nginx CSP limits sources to `'self'` plus `'unsafe-inline'` for scripts/styles (needed by the inline theme bootstrap in `index.html` and Vue inline style bindings).
 - CSV export contains only dates, numeric minutes, Yes/No flags and fixed status strings, so user-supplied text cannot trigger spreadsheet formula injection. PDF output escapes names/student profile fields via Blade.
 - Strict date/number/timezone validation on all inputs (`date_format:Y-m-d`, `date_format:H:i`, `timezone:all`, bounded integers); duration math is server-side integer minutes. Strings are length-capped to match column sizes.
+- Profile photo uploads (`POST /api/profile/avatar`): allowlisted strictly to raster formats (`jpeg`, `png`, `webp`) verified via MIME/extension rules plus `getimagesize()` image-type and dimension checks (`32×32` to `4096×4096` px, `≤ 5 MB`), rejecting SVG and non-image payloads. Files are stored outside the webroot on Laravel's private `local` disk (`storage/app/private/avatars/{user_id}/{uuid}.{ext}`) without using client filenames, `avatar_path` is non-fillable and hidden from JSON and audit entries, and `GET /api/profile/avatar` serves only the authenticated owner's image inline with `X-Content-Type-Options: nosniff` and `Content-Security-Policy: default-src 'none'; img-src 'self'; style-src 'none'; script-src 'none'`.
 - JSON error responses: validation errors are `422`; domain conflicts are `409` with machine-readable `code`; unexpected exceptions are generic when `APP_DEBUG=false`. `app/Http/Resources` shape all API output (no raw models).
 
 ## 6. Rate limiting and abuse resistance
@@ -74,6 +75,7 @@ Controls verified by `backend/tests/Feature/CrossOriginAuthTest.php` and the 25-
 | Time in / Time out | `throttle:30,1` per user |
 | Break start / end | `throttle:60,1` per user |
 | Correction requests | `throttle:20,1` per user |
+| Profile avatar upload / delete | `throttle:20,1` per user |
 | Duplicate Time In | Row lock + invariant (`409 already_timed_in`), also protects against concurrent double-submits |
 | Exports | Authenticated owner only; report queries scoped by `user_id` |
 

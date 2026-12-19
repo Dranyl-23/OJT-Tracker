@@ -28,6 +28,8 @@ const ACTION_META = {
     'auth.logout': { label: 'Signed out', tone: 'badge-slate' },
     'auth.password_changed': { label: 'Password changed', tone: 'badge-amber' },
     'profile.updated': { label: 'Account details updated', tone: 'badge-amber' },
+    'profile.avatar_updated': { label: 'Profile photo updated', tone: 'badge-amber' },
+    'profile.avatar_removed': { label: 'Profile photo removed', tone: 'badge-amber' },
     'profile.student_updated': { label: 'Student profile updated', tone: 'badge-amber' },
     'settings.policy_version_created': { label: 'Policy version created', tone: 'badge-indigo' },
     'attendance.time_in': { label: 'Timed in', tone: 'badge-emerald' },

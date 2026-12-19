@@ -11,6 +11,8 @@ All timestamps are stored in UTC. Business dates and display times are derived i
 | email_verified_at | timestamp null | framework column, unused (no email verification flow) |
 | password | varchar(255) | bcrypt |
 | role | varchar(20) default `student` | reserved for future supervisor role |
+| avatar_path | varchar(255) null | private `local` disk path (`avatars/{user_id}/{uuid}.{ext}`); never exposed or fillable |
+| avatar_updated_at | timestamp null | timestamp of latest avatar upload |
 | remember_token | varchar(100) null | |
 | created_at / updated_at | timestamp | |
 

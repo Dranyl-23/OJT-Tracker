@@ -12,7 +12,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
 #[Fillable(['name', 'email', 'password'])]
-#[Hidden(['password', 'remember_token'])]
+#[Hidden(['password', 'remember_token', 'avatar_path'])]
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
@@ -35,9 +35,21 @@ class User extends Authenticatable
     {
         return [
             'email_verified_at' => 'datetime',
+            'avatar_updated_at' => 'datetime',
             'password' => 'hashed',
             'role' => 'string',
         ];
+    }
+
+    public function avatarUrl(): ?string
+    {
+        if (! $this->avatar_path) {
+            return null;
+        }
+
+        $version = substr(hash('sha256', $this->avatar_path), 0, 12);
+
+        return "/api/profile/avatar?v={$version}";
     }
 
     public function studentProfile(): HasOne

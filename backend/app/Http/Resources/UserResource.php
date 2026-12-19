@@ -17,6 +17,7 @@ class UserResource extends JsonResource
             'name' => $this->name,
             'email' => $this->email,
             'role' => $this->role,
+            'avatar_url' => $this->avatarUrl(),
             'student_profile' => $this->whenLoaded(
                 'studentProfile',
                 fn () => new StudentProfileResource($this->studentProfile),

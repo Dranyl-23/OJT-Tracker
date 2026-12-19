@@ -60,6 +60,7 @@ Timestamps are ISO-8601 UTC (e.g. `2026-12-19T03:51:11Z`); business dates are `Y
 | `POST /api/attendance/time-in`, `POST /api/attendance/time-out` | `throttle:30,1` |
 | `POST /api/attendance/{attendance}/breaks`, `PATCH /api/attendance/breaks/{break}/end` | `throttle:60,1` |
 | `POST /api/attendance/{attendance}/corrections` | `throttle:20,1` |
+| `POST /api/profile/avatar`, `DELETE /api/profile/avatar` | `throttle:20,1` |
 
 Authenticated throttles are keyed per user.
 
@@ -79,7 +80,7 @@ Authenticated throttles are keyed per user.
 | POST | `/api/logout` | Required | Logs `auth.logout`, logs out the `web` guard, invalidates the session and regenerates the CSRF token. **`200`** `{ "message": "Logged out." }`. |
 | GET | `/api/me` | Required | **`200`** `{ "data": User }` with `student_profile` loaded. |
 
-`User` resource: `id`, `name`, `email`, `role` (`student`), `student_profile` (`null` or `{ student_no, school, course, company, supervisor_name, contact_number, id }`), `created_at`.
+`User` resource: `id`, `name`, `email`, `role` (`student`), `avatar_url` (`null` or `/api/profile/avatar?v=<hash>`), `student_profile` (`null` or `{ student_no, school, course, company, supervisor_name, contact_number, id }`), `created_at`.
 
 ## Profile
 
@@ -88,6 +89,9 @@ Authenticated throttles are keyed per user.
 | PUT | `/api/profile` | `name` required ≤120; `email` required email ≤190 unique (ignoring self). Logs `profile.updated` when changed. | `200` `{ "data": User }` |
 | PUT | `/api/profile/password` | `current_password` required + must match; `password` required, confirmed, different from current, ≥8 with letters + numbers. Logs `auth.password_changed`. | `200` `{ "message": "Password updated." }` |
 | PUT | `/api/profile/student` | All optional/nullable strings: `student_no` ≤60, `school` ≤160, `course` ≤160, `company` ≤160, `supervisor_name` ≤160, `contact_number` ≤40. Creates or updates the 1:1 profile, logs `profile.student_updated`. | `200` `{ "data": StudentProfile }` |
+| GET | `/api/profile/avatar` | — | `200` private inline image stream (`image/jpeg`, `image/png`, or `image/webp`) with `X-Content-Type-Options: nosniff`, `Cache-Control: private, max-age=86400`, and restrictive CSP; `404` when no photo is set. |
+| POST | `/api/profile/avatar` | `multipart/form-data` with `avatar` file (`jpeg`/`jpg`/`png`/`webp`, ≤ 5 MB, `32×32` to `4096×4096` px). Replaces previous private file cleanly and logs `profile.avatar_updated`. | `200` `{ "data": User }` |
+| DELETE | `/api/profile/avatar` | Removes the stored profile photo and clears `avatar_url` (idempotent; logs `profile.avatar_removed` when removed). | `200` `{ "data": User }` |
 
 ## Settings (versioned OJT policy)
 
@@ -269,4 +273,4 @@ PDF format: A4 landscape rendered from `backend/resources/views/reports/attendan
 }
 ```
 
-`auditable_type` is stored as the full class name and returned as the short class name. Logged actions: `auth.registered`, `auth.login`, `auth.logout`, `auth.password_changed`, `profile.updated`, `profile.student_updated`, `settings.policy_version_created`, `attendance.time_in`, `attendance.time_out`, `attendance.break_started`, `attendance.break_ended`, `attendance.remarks_updated`, `correction.requested`, `correction.applied`, `correction.rejected`, `activity.created`, `activity.updated`, `activity.deleted`, `reports.exported`. Only the authenticated owner's entries are returned.
+`auditable_type` is stored as the full class name and returned as the short class name. Logged actions: `auth.registered`, `auth.login`, `auth.logout`, `auth.password_changed`, `profile.updated`, `profile.avatar_updated`, `profile.avatar_removed`, `profile.student_updated`, `settings.policy_version_created`, `attendance.time_in`, `attendance.time_out`, `attendance.break_started`, `attendance.break_ended`, `attendance.remarks_updated`, `correction.requested`, `correction.applied`, `correction.rejected`, `activity.created`, `activity.updated`, `activity.deleted`, `reports.exported`. Only the authenticated owner's entries are returned.

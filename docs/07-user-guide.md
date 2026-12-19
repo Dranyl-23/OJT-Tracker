@@ -4,7 +4,7 @@ This guide is for the student using the OJT Duty Hours Tracker. The app is a web
 
 ## 1. Create an account and sign in
 
-1. Open the app (`/` displays the landing page) and choose **Get started** or **Create your account** (or **Sign in** if you already have an account).
+1. Open the app (`/` displays the landing page) and choose **Get started** or **Create your account** (or **Sign in** if you already have an account; sign-in/registration pages also include a **Back to home** link to return to `/`).
 2. Enter your name, email, and a password of at least 8 characters containing letters and numbers. Confirm the password.
 3. After registering you are signed in automatically. New accounts start with the default policy: **486 required hours**, timezone **Asia/Manila**, **Monday–Friday** workdays, a **fixed 60-minute deductible break**, no overtime, no rounding.
 4. Use **Sign in** with your email/password on later visits. **Log out** is in the sidebar/profile menu; it ends the server session.
@@ -15,6 +15,7 @@ If you see “Your session expired” (HTTP 419), refresh the page and try again
 
 Open **Profile**:
 
+- **Profile photo**: upload, replace (via file picker or drag-and-drop; JPEG, PNG, or WebP up to 5 MB and at least 32×32 px), preview larger (click any avatar image in Profile or the sidebar to open the full preview modal), or remove your avatar. Saving shows a confirmation animation and notification toast, and uploaded photos are stored privately on the server; removing a photo reverts your avatar to your account initials.
 - **Account**: update your name and email; change your password (current password required; new password must differ, be at least 8 characters, and include letters and numbers).
 - **Student profile**: student number, school, course, company, supervisor name, contact number. These are display/report details only — the supervisor name does **not** grant approval rights in this version.
 
@@ -121,7 +122,7 @@ If a download is blocked, allow downloads for the site and try again; the file i
 
 ## 11. Audit trail
 
-Open **Audit** to see your account's history: registrations/logins/logouts, profile and password changes, policy version creation, time in/out, breaks, remarks, corrections requested/applied/rejected, activity changes, and report exports. Each row shows the action, related record type/ID, before/after snapshots where applicable, IP, and timestamp. Audit rows are read-only and are retained even if related records are removed.
+Open **Audit** to see your account's history: registrations/logins/logouts, profile photo uploads/removals, account and password changes, policy version creation, time in/out, breaks, remarks, corrections requested/applied/rejected, activity changes, and report exports. Each row shows the action, related record type/ID, before/after snapshots where applicable, IP, and timestamp. Audit rows are read-only and are retained even if related records are removed.
 
 ## 12. Appearance and mobile use
 

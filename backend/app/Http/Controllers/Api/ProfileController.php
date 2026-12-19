@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Profile\UpdateAvatarRequest;
 use App\Http\Requests\Profile\UpdatePasswordRequest;
 use App\Http\Requests\Profile\UpdateProfileRequest;
 use App\Http\Requests\Profile\UpdateStudentProfileRequest;
@@ -12,9 +13,30 @@ use App\Models\StudentProfile;
 use App\Models\User;
 use App\Services\AuditLogService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+use Throwable;
 
 class ProfileController extends Controller
 {
+    /** @var array<int, array{ext: string, mime: string}> */
+    private const IMAGE_TYPE_META = [
+        IMAGETYPE_JPEG => ['ext' => 'jpg', 'mime' => 'image/jpeg'],
+        IMAGETYPE_PNG => ['ext' => 'png', 'mime' => 'image/png'],
+        IMAGETYPE_WEBP => ['ext' => 'webp', 'mime' => 'image/webp'],
+    ];
+
+    /** @var array<string, string> */
+    private const EXTENSION_MIMES = [
+        'jpg' => 'image/jpeg',
+        'jpeg' => 'image/jpeg',
+        'png' => 'image/png',
+        'webp' => 'image/webp',
+    ];
+
     public function __construct(private readonly AuditLogService $audit) {}
 
     public function update(UpdateProfileRequest $request): UserResource
@@ -64,5 +86,106 @@ class ProfileController extends Controller
         $this->audit->log($user, 'profile.student_updated', $profile, $before, $validated);
 
         return response()->json(['data' => new StudentProfileResource($profile)]);
+    }
+
+    public function showAvatar(Request $request): StreamedResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+        $path = $user->avatar_path;
+
+        abort_if(! is_string($path) || ! str_starts_with($path, "avatars/{$user->id}/"), 404, 'Profile photo not found.');
+
+        $disk = Storage::disk('local');
+        abort_if(! $disk->exists($path), 404, 'Profile photo not found.');
+
+        $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+        $mimeType = self::EXTENSION_MIMES[$extension] ?? null;
+        abort_if($mimeType === null, 404, 'Profile photo not found.');
+
+        return $disk->response($path, null, [
+            'Content-Type' => $mimeType,
+            'Content-Disposition' => 'inline',
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, max-age=86400',
+            'Content-Security-Policy' => "default-src 'none'; img-src 'self'; style-src 'none'; script-src 'none'",
+        ]);
+    }
+
+    public function updateAvatar(UpdateAvatarRequest $request): UserResource
+    {
+        /** @var User $user */
+        $user = $request->user();
+        $file = $request->file('avatar');
+        $realPath = $file?->getRealPath();
+        $imageInfo = is_string($realPath) && $realPath !== '' ? @getimagesize($realPath) : false;
+        $typeMeta = is_array($imageInfo) ? (self::IMAGE_TYPE_META[$imageInfo[2] ?? 0] ?? null) : null;
+
+        abort_if($typeMeta === null || $file === null, 422, 'Unsupported image format.');
+
+        $disk = Storage::disk('local');
+        $filename = Str::uuid()->toString().'.'.$typeMeta['ext'];
+        $newPath = $disk->putFileAs("avatars/{$user->id}", $file, $filename);
+
+        abort_if(! is_string($newPath) || $newPath === '', 500, 'Could not store profile photo.');
+
+        $oldPath = $user->avatar_path;
+        $bytes = $file->getSize() ?: 0;
+
+        try {
+            DB::transaction(function () use ($user, $newPath, $oldPath, $typeMeta, $bytes): void {
+                $user->avatar_path = $newPath;
+                $user->avatar_updated_at = now();
+                $user->save();
+
+                $this->audit->log(
+                    $user,
+                    'profile.avatar_updated',
+                    $user,
+                    ['has_avatar' => $oldPath !== null],
+                    [
+                        'has_avatar' => true,
+                        'mime_type' => $typeMeta['mime'],
+                        'bytes' => $bytes,
+                    ],
+                );
+            });
+        } catch (Throwable $exception) {
+            $disk->delete($newPath);
+            throw $exception;
+        }
+
+        if ($oldPath && $oldPath !== $newPath) {
+            $disk->delete($oldPath);
+        }
+
+        return new UserResource($user->load('studentProfile'));
+    }
+
+    public function destroyAvatar(Request $request): UserResource
+    {
+        /** @var User $user */
+        $user = $request->user();
+        $oldPath = $user->avatar_path;
+
+        if ($oldPath !== null) {
+            DB::transaction(function () use ($user): void {
+                $user->avatar_path = null;
+                $user->avatar_updated_at = null;
+                $user->save();
+
+                $this->audit->log(
+                    $user,
+                    'profile.avatar_removed',
+                    $user,
+                    ['has_avatar' => true],
+                    ['has_avatar' => false],
+                );
+            });
+
+            Storage::disk('local')->delete($oldPath);
+        }
+
+        return new UserResource($user->load('studentProfile'));
     }
 }

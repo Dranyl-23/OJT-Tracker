@@ -21,6 +21,7 @@ import {
 } from '@lucide/vue';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import BrandMark from '@/components/BrandMark.vue';
 import { useAuthStore } from '@/stores/auth';
 import { useUiStore } from '@/stores/ui';
 
@@ -731,10 +732,8 @@ onBeforeUnmount(() => {
                 "
                 aria-label="Primary"
             >
-                <RouterLink to="/" class="flex items-center gap-2.5" aria-label="OJT Duty Hours Tracker home">
-                    <span class="flex size-9 items-center justify-center rounded-full bg-btn text-btn-fg">
-                        <Clock class="size-[17px]" :stroke-width="1.75" aria-hidden="true" />
-                    </span>
+                <RouterLink to="/" class="group flex items-center gap-2.5" aria-label="OJT Duty Hours Tracker home">
+                    <BrandMark class="size-9 shrink-0 transition duration-300 group-hover:scale-105" />
                     <span class="hidden text-[15px] font-medium tracking-[-0.025em] sm:block">OJT Duty Hours</span>
                 </RouterLink>
 
@@ -1400,9 +1399,7 @@ onBeforeUnmount(() => {
         <footer class="border-t border-line px-5 py-8 sm:px-8">
             <div class="mx-auto flex max-w-[1440px] flex-col items-center justify-between gap-4 text-xs text-sub sm:flex-row">
                 <div class="flex items-center gap-2.5">
-                    <span class="flex size-7 items-center justify-center rounded-full bg-btn text-btn-fg">
-                        <Clock class="size-3.5" :stroke-width="1.75" aria-hidden="true" />
-                    </span>
+                    <BrandMark class="size-7 shrink-0" />
                     <span class="font-medium text-fg">OJT Duty Hours Tracker</span>
                 </div>
                 <p>Private, traceable internship records · © {{ year }}</p>

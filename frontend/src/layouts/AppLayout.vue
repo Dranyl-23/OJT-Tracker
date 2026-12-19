@@ -20,7 +20,10 @@ import {
     X,
 } from '@lucide/vue';
 import NavMenu from '@/components/NavMenu.vue';
+import AvatarPreviewModal from '@/components/AvatarPreviewModal.vue';
+import BrandMark from '@/components/BrandMark.vue';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
+import UserAvatar from '@/components/UserAvatar.vue';
 import { useAuthStore } from '@/stores/auth';
 import { useOjtStore } from '@/stores/ojt';
 import { useUiStore } from '@/stores/ui';
@@ -34,6 +37,7 @@ const ui = useUiStore();
 const mobileOpen = ref(false);
 const signingOut = ref(false);
 const confirmLogoutOpen = ref(false);
+const avatarPreviewOpen = ref(false);
 const railTooltip = ref(null);
 
 const navGroups = [
@@ -66,16 +70,6 @@ const navGroups = [
     },
 ];
 
-const initials = () => {
-    if (!auth.user?.name) return '?';
-    return auth.user.name
-        .split(/\s+/)
-        .filter(Boolean)
-        .slice(0, 2)
-        .map((part) => part[0].toUpperCase())
-        .join('');
-};
-
 function handleUnauthenticated() {
     auth.clear();
     ojt.clear();
@@ -101,6 +95,13 @@ async function signOut() {
 function requestSignOut() {
     mobileOpen.value = false;
     confirmLogoutOpen.value = true;
+}
+
+function openAvatarPreview() {
+    if (!auth.user?.avatar_url) return;
+    hideRailTooltip();
+    mobileOpen.value = false;
+    avatarPreviewOpen.value = true;
 }
 
 function showRailTooltip(label, event) {
@@ -188,11 +189,7 @@ onBeforeUnmount(() => {
                     @focus="showRailTooltip('OJT Tracker', $event)"
                     @blur="hideRailTooltip"
                 >
-                    <span
-                        class="flex size-10 shrink-0 items-center justify-center rounded-full bg-btn text-btn-fg transition duration-300 group-hover:scale-105"
-                    >
-                        <Clock class="size-[18px]" :stroke-width="1.75" aria-hidden="true" />
-                    </span>
+                    <BrandMark class="size-10 shrink-0 transition duration-300 group-hover:scale-105" />
                     <span v-if="!ui.sidebarCollapsed" class="min-w-0">
                         <span class="block truncate text-[15px] leading-tight font-medium tracking-[-0.025em] text-fg">
                             OJT Tracker
@@ -233,8 +230,8 @@ onBeforeUnmount(() => {
                 <div
                     class="flex items-center"
                     :class="ui.sidebarCollapsed ? 'justify-center py-1' : 'gap-3 px-2 py-1.5'"
-                    :tabindex="ui.sidebarCollapsed ? 0 : undefined"
-                    :aria-label="ui.sidebarCollapsed && auth.user?.name ? `${auth.user.name} (${auth.user.email})` : undefined"
+                    :tabindex="ui.sidebarCollapsed && !auth.user?.avatar_url ? 0 : undefined"
+                    :aria-label="ui.sidebarCollapsed && !auth.user?.avatar_url && auth.user?.name ? `${auth.user.name} (${auth.user.email})` : undefined"
                     @pointerenter="
                         showRailTooltip(
                             auth.user?.name ? `${auth.user.name}${auth.user?.email ? ` · ${auth.user.email}` : ''}` : 'Account',
@@ -250,11 +247,23 @@ onBeforeUnmount(() => {
                     "
                     @blur="hideRailTooltip"
                 >
-                    <span
-                        class="flex size-9 shrink-0 items-center justify-center rounded-full bg-btn text-xs font-medium tracking-wide text-btn-fg"
+                    <button
+                        v-if="auth.user?.avatar_url"
+                        type="button"
+                        class="shrink-0 cursor-zoom-in rounded-full transition hover:ring-2 hover:ring-fg/25 focus-visible:outline-none"
+                        aria-label="View larger profile photo"
+                        @click="openAvatarPreview"
+                        @focus="
+                            showRailTooltip(
+                                auth.user?.name ? `${auth.user.name}${auth.user?.email ? ` · ${auth.user.email}` : ''}` : 'Account',
+                                $event,
+                            )
+                        "
+                        @blur="hideRailTooltip"
                     >
-                        {{ initials() }}
-                    </span>
+                        <UserAvatar :name="auth.user?.name" :src="auth.user?.avatar_url" class="size-9 text-xs" />
+                    </button>
+                    <UserAvatar v-else :name="auth.user?.name" :src="auth.user?.avatar_url" class="size-9 text-xs" />
                     <div v-if="!ui.sidebarCollapsed" class="min-w-0 flex-1">
                         <p class="truncate text-sm font-medium text-fg">{{ auth.user?.name }}</p>
                         <p class="truncate text-xs text-sub">{{ auth.user?.email }}</p>
@@ -324,9 +333,7 @@ onBeforeUnmount(() => {
                     >
                         <div class="flex items-center justify-between px-5 py-5">
                             <span class="flex items-center gap-3">
-                                <span class="flex size-9 items-center justify-center rounded-full bg-btn text-btn-fg">
-                                    <Clock class="size-4" :stroke-width="1.75" aria-hidden="true" />
-                                </span>
+                                <BrandMark class="size-9 shrink-0" />
                                 <span class="text-[15px] font-medium tracking-[-0.025em]">OJT Tracker</span>
                             </span>
                             <button
@@ -341,11 +348,16 @@ onBeforeUnmount(() => {
                         <NavMenu :groups="navGroups" />
                         <div class="border-t border-line p-4">
                             <div class="flex items-center gap-3 px-1">
-                                <span
-                                    class="flex size-9 shrink-0 items-center justify-center rounded-full bg-btn text-xs font-medium text-btn-fg"
+                                <button
+                                    v-if="auth.user?.avatar_url"
+                                    type="button"
+                                    class="shrink-0 cursor-zoom-in rounded-full transition hover:ring-2 hover:ring-fg/25 focus-visible:outline-none"
+                                    aria-label="View larger profile photo"
+                                    @click="openAvatarPreview"
                                 >
-                                    {{ initials() }}
-                                </span>
+                                    <UserAvatar :name="auth.user?.name" :src="auth.user?.avatar_url" class="size-9 text-xs" />
+                                </button>
+                                <UserAvatar v-else :name="auth.user?.name" :src="auth.user?.avatar_url" class="size-9 text-xs" />
                                 <div class="min-w-0">
                                     <p class="truncate text-sm font-medium">{{ auth.user?.name }}</p>
                                     <p class="truncate text-xs text-sub">{{ auth.user?.email }}</p>
@@ -390,9 +402,7 @@ onBeforeUnmount(() => {
                     <Menu class="size-[18px]" :stroke-width="1.75" aria-hidden="true" />
                 </button>
                 <span class="flex items-center gap-2.5">
-                    <span class="flex size-7 items-center justify-center rounded-full bg-btn text-btn-fg">
-                        <Clock class="size-3.5" :stroke-width="1.75" aria-hidden="true" />
-                    </span>
+                    <BrandMark class="size-7 shrink-0" />
                     <span class="text-sm font-medium tracking-[-0.02em]">OJT Tracker</span>
                 </span>
                 <button
@@ -425,6 +435,14 @@ onBeforeUnmount(() => {
             :icon="LogOut"
             :loading="signingOut"
             @confirm="signOut"
+        />
+
+        <AvatarPreviewModal
+            v-model="avatarPreviewOpen"
+            :src="auth.user?.avatar_url"
+            :name="auth.user?.name"
+            :email="auth.user?.email"
+            :manage-to="route.name === 'profile' ? '' : '/profile'"
         />
     </div>
 </template>

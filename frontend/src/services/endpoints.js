@@ -1,5 +1,19 @@
 import api from './api';
 
+export function resolveApiAssetUrl(path) {
+    if (!path) return null;
+    if (/^https?:\/\//i.test(path) || path.startsWith('data:')) {
+        return path;
+    }
+
+    const baseUrl = (api.defaults.baseURL || '/api').replace(/\/+$/, '');
+    if (path.startsWith('/api/')) {
+        return `${baseUrl}${path.slice(4)}`;
+    }
+
+    return path.startsWith('/') ? `${baseUrl}${path}` : `${baseUrl}/${path}`;
+}
+
 export const authApi = {
     me: () => api.get('/me'),
     login: (payload) => api.post('/login', payload),
@@ -8,6 +22,12 @@ export const authApi = {
     updateProfile: (payload) => api.put('/profile', payload),
     updatePassword: (payload) => api.put('/profile/password', payload),
     updateStudentProfile: (payload) => api.put('/profile/student', payload),
+    uploadAvatar: (file) => {
+        const formData = new FormData();
+        formData.append('avatar', file);
+        return api.post('/profile/avatar', formData);
+    },
+    removeAvatar: () => api.delete('/profile/avatar'),
 };
 
 export const dashboardApi = {

@@ -38,6 +38,9 @@ Route::prefix('api')->group(function () {
         Route::put('/profile', [ProfileController::class, 'update']);
         Route::put('/profile/password', [ProfileController::class, 'updatePassword']);
         Route::put('/profile/student', [ProfileController::class, 'updateStudentProfile']);
+        Route::get('/profile/avatar', [ProfileController::class, 'showAvatar']);
+        Route::post('/profile/avatar', [ProfileController::class, 'updateAvatar'])->middleware('throttle:20,1');
+        Route::delete('/profile/avatar', [ProfileController::class, 'destroyAvatar'])->middleware('throttle:20,1');
 
         Route::get('/settings', [SettingsController::class, 'show']);
         Route::put('/settings', [SettingsController::class, 'update']);

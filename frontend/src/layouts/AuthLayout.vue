@@ -1,6 +1,7 @@
 <script setup>
 import { RouterView } from 'vue-router';
-import { ArrowUpRight, Clock, Moon, ShieldCheck, Sun, Timer } from '@lucide/vue';
+import { ArrowLeft, ArrowUpRight, Clock, Moon, ShieldCheck, Sun, Timer } from '@lucide/vue';
+import BrandMark from '@/components/BrandMark.vue';
 import { useUiStore } from '@/stores/ui';
 
 const ui = useUiStore();
@@ -28,10 +29,8 @@ const ui = useUiStore();
                 aria-hidden="true"
             ></div>
 
-            <RouterLink :to="{ name: 'landing' }" class="relative flex w-fit items-center gap-3">
-                <span class="flex size-10 items-center justify-center rounded-full bg-btn text-btn-fg">
-                    <Clock class="size-[18px]" :stroke-width="1.75" aria-hidden="true" />
-                </span>
+            <RouterLink :to="{ name: 'landing' }" class="group relative flex w-fit items-center gap-3">
+                <BrandMark class="size-10 shrink-0 transition duration-300 group-hover:scale-105" />
                 <span>
                     <span class="block text-[15px] leading-tight font-medium tracking-[-0.025em]">OJT Duty Hours</span>
                     <span class="mt-0.5 block text-xs text-sub">Internship attendance log</span>
@@ -90,7 +89,11 @@ const ui = useUiStore();
 
         <!-- Form side -->
         <div class="relative flex min-w-0 flex-1 flex-col">
-            <div class="absolute top-4 right-4 z-10 sm:top-6 sm:right-6">
+            <div class="relative z-10 flex items-center justify-between gap-3 px-4 pt-4 sm:px-6 sm:pt-6">
+                <RouterLink :to="{ name: 'landing' }" class="btn btn-secondary btn-sm">
+                    <ArrowLeft class="size-3.5" :stroke-width="1.75" aria-hidden="true" />
+                    Back to home
+                </RouterLink>
                 <button
                     type="button"
                     class="icon-btn size-10"
@@ -102,12 +105,10 @@ const ui = useUiStore();
                 </button>
             </div>
 
-            <div class="flex flex-1 items-center justify-center px-5 py-14 sm:px-8">
+            <div class="flex flex-1 items-center justify-center px-5 pt-6 pb-12 sm:px-8 sm:pt-8">
                 <div class="w-full max-w-[430px]">
-                    <RouterLink :to="{ name: 'landing' }" class="mb-8 flex w-fit items-center gap-3 lg:hidden">
-                        <span class="flex size-10 items-center justify-center rounded-full bg-btn text-btn-fg">
-                            <Clock class="size-[18px]" :stroke-width="1.75" aria-hidden="true" />
-                        </span>
+                    <RouterLink :to="{ name: 'landing' }" class="group mb-8 flex w-fit items-center gap-3 lg:hidden">
+                        <BrandMark class="size-10 shrink-0 transition duration-300 group-hover:scale-105" />
                         <span>
                             <span class="block text-[15px] leading-tight font-medium tracking-[-0.025em]">OJT Duty Hours</span>
                             <span class="mt-0.5 block text-xs text-sub">Internship attendance log</span>

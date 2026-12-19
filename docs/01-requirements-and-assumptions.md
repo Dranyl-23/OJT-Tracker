@@ -81,7 +81,7 @@ All of these are **configurable in Settings** and never hardcoded. They are only
 - **Authoritative backend calculations** in integer minutes; the frontend only previews elapsed clock time.
 - **Security**: bcrypt password hashing, session auth with CSRF, per-record ownership policies, validation on every input, rate limits on auth and attendance actions, no secrets in the repo, no stack traces in API errors.
 - **Usability**: responsive mobile-first layout, keyboard-operable controls, visible focus, light/dark themes, loading / empty / error / success states on every data page.
-- **Quality**: PHPUnit 12 unit + feature tests (165 tests / 1665 assertions across 10 files) covering the calculation matrix, duplicate protection, cross-user access, correction audit behavior, exports, plus cross-origin CORS/CSRF/session and trusted-proxy behaviour; 41/41 Docker Compose end-to-end smoke checks through nginx.
+- **Quality**: PHPUnit 12 unit + feature tests (169 tests / 1747 assertions across 10 files) covering the calculation matrix, duplicate protection, cross-user access, correction audit behavior, exports, avatar uploads, plus cross-origin CORS/CSRF/session and trusted-proxy behaviour; 41/41 Docker Compose end-to-end smoke checks through nginx.
 - **Operations**: `.env.example` files documented for backend, frontend and Docker Compose; debug off in production; `php artisan optimize` verified (no closure routes); migrations only; Docker Compose stack built, run healthy and exercised end-to-end; backups and restore documented and a dump→scratch restore drill completed; seeders intentionally empty so no fake attendance or known-password accounts exist in production.
 
 ## 6. Unresolved questions / deferred

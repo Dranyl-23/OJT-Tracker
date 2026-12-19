@@ -31,8 +31,8 @@ php artisan test
 Result:
 
 ```
-Tests:    165 passed (1665 assertions)
-Duration: ~13.0s
+Tests:    169 passed (1747 assertions)
+Duration: ~7.1s
 ```
 
 All tests use in-memory SQLite and `RefreshDatabase`; no MySQL state is touched. `vendor/bin/pint` reports no style violations.
@@ -43,7 +43,7 @@ Test files and focus:
 |---|---|
 | `tests/Unit/DutyHoursCalculatorServiceTest.php` | Integer-minute math: fixed/manual/none breaks, deductible flag, rounding modes/increments, overtime on/off and daily threshold, late flag, overnight/UTC handling, edge cases |
 | `tests/Unit/OjtProgressServiceTest.php` | Required/rendered/remaining/excess, percentages, completion estimate availability, assumptions, already-met case |
-| `tests/Feature/AuthTest.php` | Register/login/logout/me, validation, password change, profile/student profile, rate-limit and unauthenticated behaviour, backend no longer serves an SPA shell |
+| `tests/Feature/AuthTest.php` | Register/login/logout/me, validation, password change, profile/student profile, private avatar upload (5 MB max, MIME/magic-byte/dimensions validation, ownership/non-fillable checks, delete + audit), rate-limit and unauthenticated behaviour, backend no longer serves an SPA shell |
 | `tests/Feature/SettingsTest.php` | Default policy, version creation, no-op saves, history, validation bounds, policy snapshot isolation |
 | `tests/Feature/AttendanceTest.php` | Time in/out, duplicate/open-session protection, breaks, remarks, history filters, detail payload, cross-user access (403), pagination |
 | `tests/Feature/CorrectionTest.php` | Request/apply/reject, original snapshots, self-correction flags, recomputation with the original policy, conflict states, ownership |
@@ -52,7 +52,7 @@ Test files and focus:
 | `tests/Feature/AuditLogTest.php` | Audit actions, before/after payloads, ordering, owner scoping, immutability |
 | `tests/Feature/CrossOriginAuthTest.php` | Credentialed CORS preflight/response headers, untrusted origins, multi-origin matching, `/api/csrf-cookie`, stateful cross-origin login with `HttpOnly`/`SameSite=Lax` session cookie, trusted-proxy client IP (and untrusted peer ignored) |
 
-Earlier in the project (pre-split monolith) the suite stood at **156 tests / 1612 assertions**, all passing after fixing the issues listed in section 5. The split added `CrossOriginAuthTest` (9 tests / 52 assertions), replaced the obsolete SPA-shell test with `test_backend_no_longer_serves_the_spa_shell`, and Compose validation added a registration-response `role` assertion in `AuthTest`, for a final total of **165 / 1665**.
+Earlier in the project (pre-split monolith) the suite stood at **156 tests / 1612 assertions**, all passing after fixing the issues listed in section 5. The split added `CrossOriginAuthTest` (9 tests / 52 assertions), replaced the obsolete SPA-shell test with `test_backend_no_longer_serves_the_spa_shell`, Compose validation added a registration-response `role` assertion in `AuthTest`, and profile avatar support added 4 tests covering upload/replace/remove, validation bounds (including >2 MB to ≤5 MB images and SVG/non-image/oversized rejections), ownership scoping, and non-fillability, for a final total of **169 / 1747**.
 
 ## 3. End-to-end smoke tests
 
@@ -123,7 +123,8 @@ Added a public GSAP-animated landing page at `/` (`LandingPage.vue`) and moved t
   - Theme toggle View Transition: verified radial `clipPath` expansion (`1050ms`, `cubic-bezier(0.42, 0, 0.2, 1)`, `::view-transition-new(root)`) centered on the clicked toggle button across `/` (`1084.34px, 45px`), `/login` (`1396px, 44px`), and `/dashboard` (`72.75px, 967px`) in both light → dark and dark → light directions, rapid double-click interruption, clean removal of `theme-transitioning`, `0` console/runtime errors, and instant fallback under `prefers-reduced-motion: reduce`.
   - Collapsible desktop sidebar: verified `Collapse sidebar` (`PanelLeftClose`) and `Expand sidebar` (`PanelLeftOpen`) on `/dashboard` at `1440×1000` and `1024×768` (`268px` expanded ↔ `80px` icon-only rail; content `padding-left: 268px` ↔ `80px`; all 9 navigation icons, brand icon, user initials, theme toggle, and sign-out icon remain visible and interactive with `sr-only` labels and Teleported floating tooltips; `localStorage` persistence across reload; no nav overflow at `768px` height; mobile `390×844` drawer header unaffected; zero horizontal overflow; and `0` console/runtime errors).
   - Responsive layout expansion & compaction: expanded `AppLayout` container to `max-w-[1680px]` (and `LandingPage` to `max-w-[1440px]`), compacted `.card-pad`, `.display-title`, `.stat-value`, `.th`/`.td`, `PageHeader`, and per-page vertical rhythm across all 9 app views; verified in headless Chrome across `1366×768` (`main` `1083px`), `1920×1080` (`main` `1637px`–`1652px` across Dashboard, History, Calendar, Settings, Profile; `LandingPage` `1440px`), `2560×1440` (`main` `1680px`), and `390×844` (`390px`) with zero horizontal overflow and `0` runtime errors (`npm run build` passed: `2347` modules, main JS `218.74 kB` / `80.35 kB` gzip, main CSS `82.76 kB` / `13.44 kB` gzip).
-  - Route guards and links: guest `/dashboard` → `/login`, guest `/history` → `/login?redirect=/history`, AuthLayout logo → `/`, guest 404 → `/` ("Back to home"), authenticated `/` → `"Open your dashboard"` / `"Dashboard"` CTA, and authenticated `/login` → `/dashboard`.
+  - Route guards and links: guest `/dashboard` → `/login`, guest `/history` → `/login?redirect=/history`, AuthLayout `"Back to home"` pill and logo → `/`, guest 404 → `/` ("Back to home"), authenticated `/` → `"Open your dashboard"` / `"Dashboard"` CTA, and authenticated `/login` → `/dashboard`.
+  - Profile photo, brand mark, and auth navigation (2026-12-19): `cd backend && php artisan test` (**169 passed / 1,747 assertions**), `vendor/bin/pint --test`, `php artisan optimize`, and `cd frontend && npm run build` (**2,351 modules**, main JS **223.78 kB** / **81.89 kB** gzip, main CSS **86.74 kB** / **14.01 kB** gzip) all passed after final code edits. Headless Chrome (CDP) against built `frontend/dist` + live Laravel API (`php artisan serve`, isolated SQLite DB) verified `Back to home` on `/login` navigating to `/`, custom `<BrandMark />` SVG emblem across landing/auth/sidebar (expanded & `80px` collapsed rail), SVG and `>5 MB` client/server rejections, `3.15 MB` JPEG upload (`≤5 MB`) succeeding via `/api/profile/avatar?v=...`, inline save animations (emerald pulse ring, check badge, `"Photo saved"` pill) + `"Profile photo saved."` toast notification, clickable avatar opening `"Profile photo preview"` modal (`280×280` image stage) from both Profile and sidebar, reload persistence, photo removal with confirmation modal (leaving zero leftover disk files), audit entries (`profile.avatar_updated`, `profile.avatar_removed`), dark mode, `390×844` mobile zero overflow, and zero console/network errors.
 
 ## 5. Defects found and fixed during the project
 

@@ -82,6 +82,8 @@ services:
       start_period: 30s
     expose:
       - "8000"
+    volumes:
+      - backend_storage:/var/www/html/storage/app/private
     networks:
       - ojt
 
@@ -106,6 +108,7 @@ services:
 
 volumes:
   mysql_data:
+  backend_storage:
 
 networks:
   ojt:

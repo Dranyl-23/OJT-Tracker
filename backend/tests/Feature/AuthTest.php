@@ -7,12 +7,22 @@ use App\Models\OjtPolicy;
 use App\Models\StudentProfile;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class AuthTest extends TestCase
 {
     use RefreshDatabase;
+
+    private const TINY_PNG_64 = 'iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAgElEQVR4nNXOMREAIBDAsNKRmRn/MhHxA9coyNrnUiZxEidxEidxEidxEidxEidxEidxEidxEidxEidxEidxEidxEidxEidxEidxEidxEidxEidxEidxEidxEidxEidxEidxEidxEidxEidxEidxEidxEidxEidxEidxEufvwNQDkA0AvIhWp7UAAAAASUVORK5CYII=';
+
+    private const TINY_JPEG_64 = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCABAAEADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDxGiiitjIKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooA//9k=';
+
+    private const TINY_WEBP_64 = 'UklGRkQAAABXRUJQVlA4IDgAAACQAwCdASpAAEAAPm02mUmkIyKhIggAgA2JaQAAEDdYdgArxCmAAP76IZfOx7g/6D4aJ+S0AAAAAA==';
+
+    private const TINY_PNG_16 = 'iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAI0lEQVR4nGNkZGJmIAUwkaSaYVQDcYCJSHVwMKqBGEByKAEARmIAJpbXrk4AAAAASUVORK5CYII=';
 
     public function test_registration_creates_user_with_default_policy_and_audit_entry(): void
     {
@@ -180,6 +190,9 @@ class AuthTest extends TestCase
             ['putJson', '/api/profile'],
             ['putJson', '/api/profile/password'],
             ['putJson', '/api/profile/student'],
+            ['getJson', '/api/profile/avatar'],
+            ['postJson', '/api/profile/avatar'],
+            ['deleteJson', '/api/profile/avatar'],
         ];
 
         foreach ($endpoints as [$method, $uri]) {
@@ -382,5 +395,175 @@ class AuthTest extends TestCase
         // The Vue SPA is a separate application in ../frontend; this app is API-only.
         $this->get('/')->assertNotFound();
         $this->get('/dashboard')->assertNotFound();
+    }
+
+    public function test_user_can_upload_view_replace_and_remove_profile_avatar(): void
+    {
+        Storage::fake('local');
+        $user = $this->actingAsStudent();
+
+        $this->getJson('/api/me')
+            ->assertOk()
+            ->assertJsonPath('data.avatar_url', null);
+
+        $this->get('/api/profile/avatar')->assertNotFound();
+
+        $pngFile = UploadedFile::fake()->createWithContent(
+            '../../evil-name.png',
+            (string) base64_decode(self::TINY_PNG_64),
+        );
+
+        $firstUpload = $this->postJson('/api/profile/avatar', ['avatar' => $pngFile])
+            ->assertOk()
+            ->assertJsonMissingPath('data.avatar_path');
+
+        $firstUrl = (string) $firstUpload->json('data.avatar_url');
+        $this->assertStringStartsWith('/api/profile/avatar?v=', $firstUrl);
+
+        $user->refresh();
+        $firstPath = $user->avatar_path;
+        $this->assertNotNull($firstPath);
+        $this->assertStringStartsWith("avatars/{$user->id}/", $firstPath);
+        $this->assertStringEndsWith('.png', $firstPath);
+        $this->assertStringNotContainsString('evil-name', $firstPath);
+        Storage::disk('local')->assertExists($firstPath);
+
+        $served = $this->get('/api/profile/avatar')
+            ->assertOk()
+            ->assertHeader('Content-Type', 'image/png')
+            ->assertHeader('X-Content-Type-Options', 'nosniff')
+            ->assertHeader('Content-Disposition', 'inline');
+        $this->assertStringContainsString("default-src 'none'", (string) $served->headers->get('Content-Security-Policy'));
+
+        $webpFile = UploadedFile::fake()->createWithContent(
+            'portrait.webp',
+            (string) base64_decode(self::TINY_WEBP_64),
+        );
+
+        $secondUpload = $this->postJson('/api/profile/avatar', ['avatar' => $webpFile])->assertOk();
+        $secondUrl = (string) $secondUpload->json('data.avatar_url');
+        $this->assertNotSame($firstUrl, $secondUrl);
+
+        $user->refresh();
+        $secondPath = $user->avatar_path;
+        $this->assertNotNull($secondPath);
+        $this->assertStringEndsWith('.webp', $secondPath);
+        Storage::disk('local')->assertMissing($firstPath);
+        Storage::disk('local')->assertExists($secondPath);
+        $this->get('/api/profile/avatar')->assertOk()->assertHeader('Content-Type', 'image/webp');
+
+        $jpgFile = UploadedFile::fake()->createWithContent(
+            'headshot.jpeg',
+            (string) base64_decode(self::TINY_JPEG_64),
+        );
+
+        $this->postJson('/api/profile/avatar', ['avatar' => $jpgFile])->assertOk();
+        $user->refresh();
+        $thirdPath = $user->avatar_path;
+        $this->assertNotNull($thirdPath);
+        $this->assertStringEndsWith('.jpg', $thirdPath);
+        Storage::disk('local')->assertMissing($secondPath);
+        Storage::disk('local')->assertExists($thirdPath);
+        $this->get('/api/profile/avatar')->assertOk()->assertHeader('Content-Type', 'image/jpeg');
+
+        $this->deleteJson('/api/profile/avatar')
+            ->assertOk()
+            ->assertJsonPath('data.avatar_url', null);
+
+        $this->assertNull($user->fresh()->avatar_path);
+        Storage::disk('local')->assertMissing($thirdPath);
+        $this->get('/api/profile/avatar')->assertNotFound();
+
+        $this->deleteJson('/api/profile/avatar')->assertOk()->assertJsonPath('data.avatar_url', null);
+
+        $this->assertSame(3, AuditLog::where('action', 'profile.avatar_updated')->count());
+        $removedAudit = AuditLog::where('action', 'profile.avatar_removed')->sole();
+        $this->assertSame(['has_avatar' => true], $removedAudit->before);
+        $this->assertSame(['has_avatar' => false], $removedAudit->after);
+        $this->assertArrayNotHasKey('avatar_path', AuditLog::where('action', 'profile.avatar_updated')->latest('id')->first()->after);
+    }
+
+    public function test_profile_avatar_rejects_svg_non_images_small_dimensions_and_oversized_files(): void
+    {
+        Storage::fake('local');
+        $user = $this->actingAsStudent();
+
+        $this->postJson('/api/profile/avatar', [])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('avatar');
+
+        $svgPayload = '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>';
+        $this->postJson('/api/profile/avatar', [
+            'avatar' => UploadedFile::fake()->createWithContent('avatar.svg', $svgPayload),
+        ])->assertUnprocessable()->assertJsonValidationErrors('avatar');
+
+        $this->postJson('/api/profile/avatar', [
+            'avatar' => UploadedFile::fake()->createWithContent('disguised.png', $svgPayload),
+        ])->assertUnprocessable()->assertJsonValidationErrors('avatar');
+
+        $this->postJson('/api/profile/avatar', [
+            'avatar' => UploadedFile::fake()->createWithContent('shell.jpg', '<?php echo 1; ?>'),
+        ])->assertUnprocessable()->assertJsonValidationErrors('avatar');
+
+        $this->postJson('/api/profile/avatar', [
+            'avatar' => UploadedFile::fake()->createWithContent('tiny.png', (string) base64_decode(self::TINY_PNG_16)),
+        ])->assertUnprocessable()->assertJsonValidationErrors('avatar');
+
+        $this->postJson('/api/profile/avatar', [
+            'avatar' => UploadedFile::fake()->create('huge.png', 5121, 'image/png'),
+        ])->assertUnprocessable()->assertJsonValidationErrors('avatar');
+
+        $this->assertNull($user->fresh()->avatar_path);
+        $this->assertSame([], Storage::disk('local')->allFiles());
+    }
+
+    public function test_profile_avatar_allows_valid_images_between_two_and_five_megabytes(): void
+    {
+        Storage::fake('local');
+        $user = $this->actingAsStudent();
+
+        // Build a valid ~3 MB JPEG by embedding valid COM (0xFF 0xFE) comment blocks before EOI.
+        $baseJpeg = (string) base64_decode(self::TINY_JPEG_64);
+        $commentBlock = "\xFF\xFE".pack('n', 60002).str_repeat('A', 60000);
+        $largeJpeg = substr($baseJpeg, 0, -2).str_repeat($commentBlock, 55)."\xFF\xD9";
+        $this->assertGreaterThan(3 * 1024 * 1024, strlen($largeJpeg));
+        $this->assertLessThanOrEqual(5 * 1024 * 1024, strlen($largeJpeg));
+
+        $file = UploadedFile::fake()->createWithContent('portrait-3mb.jpg', $largeJpeg);
+
+        $this->postJson('/api/profile/avatar', ['avatar' => $file])
+            ->assertOk()
+            ->assertJsonPath('data.id', $user->id);
+
+        $this->assertNotNull($user->fresh()->avatar_path);
+        Storage::disk('local')->assertExists($user->fresh()->avatar_path);
+    }
+
+    public function test_profile_avatar_is_scoped_to_authenticated_user_and_not_mass_assignable(): void
+    {
+        Storage::fake('local');
+        $owner = $this->actingAsStudent(['email' => 'owner@example.com']);
+
+        $pngFile = UploadedFile::fake()->createWithContent(
+            'avatar.png',
+            (string) base64_decode(self::TINY_PNG_64),
+        );
+        $this->postJson('/api/profile/avatar', ['avatar' => $pngFile])->assertOk();
+
+        $ownerPath = $owner->fresh()->avatar_path;
+        $this->assertNotNull($ownerPath);
+
+        $other = $this->makeUser(['email' => 'other-user@example.com']);
+        $this->actingAs($other, 'web');
+
+        $this->get('/api/profile/avatar')->assertNotFound();
+
+        $this->putJson('/api/profile', [
+            'name' => 'Other User',
+            'email' => 'other-user@example.com',
+            'avatar_path' => $ownerPath,
+        ])->assertOk();
+
+        $this->assertNull($other->fresh()->avatar_path);
     }
 }

@@ -31,7 +31,8 @@ WORKDIR /var/www/html
 # mbstring, dom, xml, openssl, curl and pdo_sqlite are compiled into the
 # official php:8.4-cli-alpine image (dompdf + Laravel need them).
 RUN apk add --no-cache su-exec \
-    && docker-php-ext-install pdo_mysql pcntl posix
+    && docker-php-ext-install pdo_mysql pcntl posix \
+    && printf "upload_max_filesize = 6M\npost_max_size = 8M\n" > /usr/local/etc/php/conf.d/uploads.ini
 
 COPY --from=vendor /app /var/www/html
 

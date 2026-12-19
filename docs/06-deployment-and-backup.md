@@ -75,7 +75,7 @@ Open **http://localhost:5173**. The backend serves `/api/*` only (visiting `http
 
 ```powershell
 # terminal 1 running backend, terminal 2 running Vite
-cd backend; php artisan test        # 165 tests (in-memory SQLite; no MySQL needed)
+cd backend; php artisan test        # 169 tests (in-memory SQLite; no MySQL needed)
 cd backend; vendor/bin/pint         # style check/fix
 cd frontend; npm run build          # production bundle in frontend/dist
 cd frontend; npm run preview        # http://localhost:4173 with /api proxied to :8000
@@ -111,9 +111,9 @@ Vite inlines `VITE_*` variables at build time. Changing them requires a dev-serv
 
 Files:
 
-- `docker-compose.yml` — `mysql`, `backend`, `frontend` services, named `mysql_data` volume, private `ojt` network; only the frontend port is published.
-- `backend/Dockerfile` + `backend/docker/entrypoint.sh` — multi-stage Composer build (no dev packages), `php:8.4-cli-alpine` + `pdo_mysql`, `pcntl` and `posix` (so `PHP_CLI_SERVER_WORKERS` is honoured), runs as `www-data`.
-- `frontend/Dockerfile` + `frontend/nginx.conf` — `node:22-alpine` build (`npm ci`, `npm run build`), then `nginx:1.27-alpine` serving `dist` and proxying `/api/` to `backend:8000` with security headers.
+- `docker-compose.yml` — `mysql`, `backend`, `frontend` services, named `mysql_data` and `backend_storage` volumes (`backend_storage` persists `storage/app/private` profile photos), private `ojt` network; only the frontend port is published.
+- `backend/Dockerfile` + `backend/docker/entrypoint.sh` — multi-stage Composer build (no dev packages), `php:8.4-cli-alpine` + `pdo_mysql`, `pcntl` and `posix` (so `PHP_CLI_SERVER_WORKERS` is honoured), PHP upload limits (`upload_max_filesize=6M`, `post_max_size=8M`), runs as `www-data`.
+- `frontend/Dockerfile` + `frontend/nginx.conf` — `node:22-alpine` build (`npm ci`, `npm run build`), then `nginx:1.27-alpine` serving `dist` and proxying `/api/` (`client_max_body_size 6m`) to `backend:8000` with security headers.
 
 ### 4.1 First run
 
@@ -183,7 +183,7 @@ The bundled compose file listens on plain HTTP and is meant for localhost/demo u
 
 - The MySQL database `ojt_tracker` — all application data lives in these tables (users, student profiles, versioned policies, attendance, breaks, corrections, activity logs, audit logs, sessions, cache/jobs tables).
 - Secrets/configuration: the environment file (`backend/.env` or root `.env` for Compose) including `APP_KEY` and DB passwords. Store it in a password manager/secret store, not in the database backup archive.
-- No user-uploaded files exist (the app has no upload feature); `backend/storage` only holds framework runtime files/logs.
+- Uploaded profile photos live privately under `backend/storage/app/private/avatars` (in Compose, persisted on the `backend_storage` volume; back up this directory alongside MySQL). No public/symlinked `storage/app/public` directory is exposed.
 - Source code is in version control; `vendor/` and `node_modules/` are reproducible and not backed up.
 
 ### Local/XAMPP MySQL dump (Windows)

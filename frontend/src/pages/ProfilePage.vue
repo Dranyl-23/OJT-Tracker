@@ -1,11 +1,26 @@
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import { RouterLink } from 'vue-router';
-import { GraduationCap, KeyRound, Save, ShieldCheck, UserRound } from '@lucide/vue';
+import {
+    Camera,
+    Check,
+    CircleCheck,
+    GraduationCap,
+    KeyRound,
+    Save,
+    ShieldCheck,
+    Trash2,
+    Upload,
+    UserRound,
+    ZoomIn,
+} from '@lucide/vue';
+import AvatarPreviewModal from '@/components/AvatarPreviewModal.vue';
+import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import ErrorState from '@/components/ErrorState.vue';
 import LoadingState from '@/components/LoadingState.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import Spinner from '@/components/Spinner.vue';
+import UserAvatar from '@/components/UserAvatar.vue';
 import { authApi } from '@/services/endpoints';
 import { errorMessage, fieldErrors } from '@/services/api';
 import { useAuthStore } from '@/stores/auth';
@@ -16,6 +31,147 @@ import { formatDate } from '@/utils/format';
 const auth = useAuthStore();
 const ojt = useOjtStore();
 const ui = useUiStore();
+
+const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
+const ACCEPTED_AVATAR_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+const ACCEPTED_AVATAR_EXT = /\.(jpe?g|png|webp)$/i;
+
+const fileInputRef = ref(null);
+const avatarPreview = ref(null);
+const avatarError = ref('');
+const uploadingAvatar = ref(false);
+const removingAvatar = ref(false);
+const confirmRemoveOpen = ref(false);
+const avatarPreviewOpen = ref(false);
+const avatarDragActive = ref(false);
+const avatarJustSaved = ref(false);
+let savedFeedbackTimer = null;
+
+const displayedAvatarSrc = computed(() => avatarPreview.value || auth.user?.avatar_url || null);
+const avatarBusy = computed(() => uploadingAvatar.value || removingAvatar.value);
+
+function clearSavedFeedback() {
+    if (savedFeedbackTimer !== null) {
+        clearTimeout(savedFeedbackTimer);
+        savedFeedbackTimer = null;
+    }
+    avatarJustSaved.value = false;
+}
+
+async function triggerAvatarSavedFeedback() {
+    clearSavedFeedback();
+    await nextTick();
+    avatarJustSaved.value = true;
+    savedFeedbackTimer = setTimeout(() => {
+        avatarJustSaved.value = false;
+        savedFeedbackTimer = null;
+    }, 3600);
+}
+
+function triggerAvatarPicker() {
+    if (avatarBusy.value) return;
+    avatarError.value = '';
+    fileInputRef.value?.click();
+}
+
+function handleAvatarClick() {
+    if (avatarBusy.value) return;
+    if (auth.user?.avatar_url || avatarPreview.value) {
+        avatarPreviewOpen.value = true;
+        return;
+    }
+    triggerAvatarPicker();
+}
+
+function readFilePreview(file) {
+    return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : null);
+        reader.onerror = () => resolve(null);
+        reader.readAsDataURL(file);
+    });
+}
+
+async function uploadSelectedFile(file) {
+    if (!file || avatarBusy.value) return;
+    avatarError.value = '';
+    clearSavedFeedback();
+
+    const validType = file.type
+        ? ACCEPTED_AVATAR_TYPES.includes(file.type)
+        : ACCEPTED_AVATAR_EXT.test(file.name);
+
+    if (!validType) {
+        avatarError.value = 'Profile photo must be a JPEG, PNG, or WebP image.';
+        ui.error(avatarError.value);
+        return;
+    }
+
+    if (file.size > MAX_AVATAR_BYTES) {
+        avatarError.value = 'Profile photo must be 5 MB or smaller.';
+        ui.error(avatarError.value);
+        return;
+    }
+
+    avatarPreview.value = await readFilePreview(file);
+    uploadingAvatar.value = true;
+
+    try {
+        const response = await authApi.uploadAvatar(file);
+        auth.setUser(response.data.data);
+        avatarPreview.value = null;
+        await triggerAvatarSavedFeedback();
+        ui.success('Profile photo saved.');
+    } catch (requestError) {
+        avatarPreview.value = null;
+        const mapped = fieldErrors(requestError);
+        avatarError.value = mapped.avatar?.[0] || errorMessage(requestError, 'Unable to upload profile photo.');
+        ui.error(avatarError.value);
+    } finally {
+        uploadingAvatar.value = false;
+    }
+}
+
+function onAvatarFileChange(event) {
+    const input = event.target;
+    const [file] = input.files || [];
+    input.value = '';
+    if (file) {
+        uploadSelectedFile(file);
+    }
+}
+
+function onAvatarDrop(event) {
+    avatarDragActive.value = false;
+    if (avatarBusy.value) return;
+    const [file] = event.dataTransfer?.files || [];
+    if (file) {
+        uploadSelectedFile(file);
+    }
+}
+
+async function removeAvatar() {
+    if (avatarBusy.value) return;
+    removingAvatar.value = true;
+    avatarError.value = '';
+    clearSavedFeedback();
+
+    try {
+        const response = await authApi.removeAvatar();
+        auth.setUser(response.data.data);
+        avatarPreview.value = null;
+        confirmRemoveOpen.value = false;
+        avatarPreviewOpen.value = false;
+        ui.success('Profile photo removed.');
+    } catch (requestError) {
+        avatarError.value = errorMessage(requestError, 'Unable to remove profile photo.');
+        ui.error(avatarError.value);
+    } finally {
+        removingAvatar.value = false;
+    }
+}
+
+onBeforeUnmount(clearSavedFeedback);
 
 const loading = ref(false);
 const loadError = ref('');
@@ -177,6 +333,137 @@ onMounted(load);
         </div>
 
         <div v-else class="grid gap-4 sm:gap-5 xl:grid-cols-2">
+            <!-- Profile photo -->
+            <section
+                class="card card-pad xl:col-span-2 transition-colors duration-300"
+                :class="[
+                    avatarDragActive ? 'border-accent bg-accent-soft/30' : '',
+                    avatarJustSaved ? 'border-success/50' : '',
+                ]"
+                @dragover.prevent="avatarDragActive = true"
+                @dragleave.prevent="avatarDragActive = false"
+                @drop.prevent="onAvatarDrop"
+            >
+                <div class="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+                    <div class="flex items-center gap-4 min-w-0">
+                        <div class="relative shrink-0">
+                            <span
+                                v-if="avatarJustSaved"
+                                class="avatar-save-ring pointer-events-none absolute inset-0 rounded-full"
+                                aria-hidden="true"
+                            ></span>
+                            <button
+                                type="button"
+                                class="group relative block size-20 overflow-hidden rounded-full transition focus-visible:outline-none disabled:cursor-not-allowed"
+                                :class="[
+                                    displayedAvatarSrc && !avatarBusy ? 'cursor-zoom-in' : 'cursor-pointer',
+                                    avatarJustSaved ? 'ring-2 ring-success ring-offset-2 ring-offset-card' : '',
+                                ]"
+                                :disabled="avatarBusy"
+                                :aria-label="displayedAvatarSrc ? 'View larger profile photo' : 'Choose profile photo'"
+                                @click="handleAvatarClick"
+                            >
+                                <UserAvatar
+                                    :src="displayedAvatarSrc"
+                                    :name="auth.user?.name"
+                                    class="size-20 text-xl"
+                                />
+                                <span
+                                    v-if="displayedAvatarSrc && !avatarBusy"
+                                    class="pointer-events-none absolute inset-0 flex items-center justify-center rounded-full bg-black/45 text-white opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100"
+                                    aria-hidden="true"
+                                >
+                                    <ZoomIn class="size-5" :stroke-width="1.9" />
+                                </span>
+                            </button>
+                            <span
+                                v-if="avatarBusy"
+                                class="pointer-events-none absolute inset-0 flex items-center justify-center rounded-full bg-black/45 text-white"
+                                aria-hidden="true"
+                            >
+                                <Spinner />
+                            </span>
+                            <span
+                                v-if="avatarJustSaved && !avatarBusy"
+                                class="avatar-check-pop pointer-events-none absolute -top-0.5 -right-0.5 flex size-6 items-center justify-center rounded-full border-2 border-card bg-success text-white shadow-sm"
+                                aria-hidden="true"
+                            >
+                                <Check class="size-3.5" :stroke-width="2.5" />
+                            </span>
+                            <button
+                                type="button"
+                                class="absolute -bottom-0.5 -right-0.5 flex size-7 cursor-pointer items-center justify-center rounded-full border border-line bg-card text-fg shadow-sm transition hover:bg-surface disabled:cursor-not-allowed disabled:opacity-50"
+                                :disabled="avatarBusy"
+                                aria-label="Choose profile photo"
+                                @click="triggerAvatarPicker"
+                            >
+                                <Camera class="size-3.5" :stroke-width="1.75" aria-hidden="true" />
+                            </button>
+                        </div>
+
+                        <div class="min-w-0 flex-1">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <h2 class="card-title">Profile photo</h2>
+                                <span
+                                    v-if="auth.user?.role"
+                                    class="rounded-full border border-line bg-surface px-2 py-0.5 text-[11px] font-medium capitalize text-sub"
+                                >
+                                    {{ auth.user.role }}
+                                </span>
+                                <Transition name="saved-pill">
+                                    <span
+                                        v-if="avatarJustSaved"
+                                        role="status"
+                                        aria-live="polite"
+                                        data-avatar-saved
+                                        class="inline-flex items-center gap-1 rounded-full border border-success/25 bg-success-soft px-2.5 py-0.5 text-[11px] font-medium text-success"
+                                    >
+                                        <CircleCheck class="size-3.5" :stroke-width="2" aria-hidden="true" />
+                                        Photo saved
+                                    </span>
+                                </Transition>
+                            </div>
+                            <p class="mt-1 truncate text-sm font-medium text-fg">{{ auth.user?.name }}</p>
+                            <p class="mt-0.5 text-xs leading-relaxed text-sub">
+                                JPEG, PNG, or WebP up to 5 MB (at least 32×32 px). Click your photo to preview it larger, drag and drop a file, or use the upload button.
+                            </p>
+                            <p v-if="avatarError" class="field-error mt-2" role="alert">{{ avatarError }}</p>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+                        <input
+                            ref="fileInputRef"
+                            type="file"
+                            accept="image/jpeg,image/png,image/webp"
+                            class="sr-only"
+                            aria-label="Choose profile photo"
+                            @change="onAvatarFileChange"
+                        />
+                        <button
+                            type="button"
+                            class="btn btn-primary"
+                            :disabled="avatarBusy"
+                            @click="triggerAvatarPicker"
+                        >
+                            <Spinner v-if="uploadingAvatar" />
+                            <Upload v-else class="size-4" :stroke-width="1.75" aria-hidden="true" />
+                            {{ auth.user?.avatar_url ? 'Change photo' : 'Upload photo' }}
+                        </button>
+                        <button
+                            v-if="auth.user?.avatar_url"
+                            type="button"
+                            class="btn btn-secondary text-danger hover:border-danger/40"
+                            :disabled="avatarBusy"
+                            @click="confirmRemoveOpen = true"
+                        >
+                            <Trash2 class="size-4" :stroke-width="1.75" aria-hidden="true" />
+                            Remove
+                        </button>
+                    </div>
+                </div>
+            </section>
+
             <!-- Account -->
             <section class="card card-pad">
                 <div class="flex items-start gap-3">
@@ -361,5 +648,75 @@ onMounted(load);
                 </form>
             </section>
         </div>
+
+        <ConfirmDialog
+            v-model="confirmRemoveOpen"
+            title="Remove profile photo?"
+            message="Your profile photo will be deleted and your avatar will fall back to your initials."
+            confirm-label="Remove photo"
+            tone="danger"
+            :loading="removingAvatar"
+            @confirm="removeAvatar"
+        />
+
+        <AvatarPreviewModal
+            v-model="avatarPreviewOpen"
+            :src="displayedAvatarSrc"
+            :name="auth.user?.name"
+            :email="auth.user?.email"
+            :can-change="true"
+            @change="triggerAvatarPicker"
+        />
     </div>
 </template>
+
+<style scoped>
+.avatar-save-ring {
+    border: 2px solid var(--success);
+    animation: avatar-ring-pulse 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.avatar-check-pop {
+    animation: avatar-badge-pop 0.42s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+.saved-pill-enter-active {
+    transition: opacity 0.25s ease, transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.saved-pill-leave-active {
+    transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+.saved-pill-enter-from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.92);
+}
+
+.saved-pill-leave-to {
+    opacity: 0;
+    transform: translateY(2px) scale(0.96);
+}
+
+@keyframes avatar-ring-pulse {
+    0% {
+        transform: scale(1);
+        opacity: 0.75;
+    }
+    100% {
+        transform: scale(1.26);
+        opacity: 0;
+    }
+}
+
+@keyframes avatar-badge-pop {
+    0% {
+        transform: scale(0.4);
+        opacity: 0;
+    }
+    100% {
+        transform: scale(1);
+        opacity: 1;
+    }
+}
+</style>
