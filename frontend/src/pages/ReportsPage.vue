@@ -110,7 +110,7 @@ onMounted(async () => {
         />
 
         <!-- Range controls -->
-        <section class="card card-pad mb-6">
+        <section class="card card-pad mb-5">
             <form class="grid gap-4 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_auto] lg:items-end" novalidate @submit.prevent="generate">
                 <div>
                     <label for="report-from" class="label">From date</label>
@@ -130,7 +130,7 @@ onMounted(async () => {
             <div
                 class="mt-5 flex flex-col gap-4 border-t border-line pt-5 sm:flex-row sm:items-center sm:justify-between"
             >
-                <p class="max-w-2xl text-xs leading-relaxed text-sub">
+                <p class="max-w-3xl text-xs leading-relaxed text-sub">
                     Exports use the same range and totals as the preview. Times are shown in
                     <strong class="font-medium text-fg">{{ tz }}</strong>. CSV opens directly in Excel with correct
                     encoding; PDF is ready for printing or submission.
@@ -156,7 +156,7 @@ onMounted(async () => {
             <ErrorState :message="error" @retry="generate" />
         </div>
 
-        <div v-else-if="report" class="space-y-6">
+        <div v-else-if="report" class="space-y-4 sm:space-y-5">
             <div
                 v-if="error"
                 class="flex items-center justify-between gap-3 rounded-[18px] border border-danger/25 bg-danger-soft px-4 py-3 text-sm text-danger"
@@ -168,48 +168,48 @@ onMounted(async () => {
 
             <!-- Summary ledger -->
             <section
-                class="overflow-hidden rounded-[24px] border border-line bg-line shadow-[var(--card-shadow)]"
+                class="overflow-hidden rounded-[22px] border border-line bg-line shadow-[var(--card-shadow)]"
                 aria-label="Report totals"
             >
                 <div class="grid grid-cols-2 gap-px xl:grid-cols-4">
-                    <div class="bg-card p-5 sm:p-6">
+                    <div class="bg-card p-4 sm:p-5">
                         <p class="stat-label">Period</p>
-                        <p class="mt-4 flex items-center gap-2 text-base leading-snug font-medium tracking-[-0.025em] text-fg">
+                        <p class="mt-3 flex items-center gap-2 text-base leading-snug font-medium tracking-[-0.025em] text-fg">
                             <CalendarClock class="size-4 shrink-0 text-mute" :stroke-width="1.75" aria-hidden="true" />
                             {{ formatDate(report.from, { month: 'short', day: 'numeric' }) }} – {{ formatDate(report.to) }}
                         </p>
-                        <p class="mt-3 text-xs leading-relaxed text-sub">
+                        <p class="mt-2 text-xs leading-relaxed text-sub">
                             {{ report.totals.sessions }} completed session{{ report.totals.sessions === 1 ? '' : 's' }}
                             <span class="text-mute">·</span> {{ report.totals.activities_logged }}
                             activit{{ report.totals.activities_logged === 1 ? 'y' : 'ies' }} logged
                         </p>
                     </div>
-                    <div class="bg-card p-5 sm:p-6">
+                    <div class="bg-card p-4 sm:p-5">
                         <p class="stat-label">Rendered</p>
-                        <p class="mt-4 text-[clamp(1.65rem,2.5vw,2.15rem)] leading-none font-medium tracking-[-0.045em] text-accent tabular-nums">
+                        <p class="mt-3 text-[clamp(1.45rem,2vw,1.95rem)] leading-none font-medium tracking-[-0.045em] text-accent tabular-nums">
                             {{ minutesToHM(report.totals.rendered_minutes) }}
                         </p>
-                        <p class="mt-3 text-xs leading-relaxed text-sub">
+                        <p class="mt-2 text-xs leading-relaxed text-sub">
                             Regular {{ minutesToHM(report.totals.regular_minutes) }}
                             <span class="text-mute">·</span> Overtime {{ minutesToHM(report.totals.overtime_minutes) }}
                         </p>
                     </div>
-                    <div class="bg-card p-5 sm:p-6">
+                    <div class="bg-card p-4 sm:p-5">
                         <p class="stat-label">Gross &amp; breaks</p>
-                        <p class="mt-4 text-[clamp(1.65rem,2.5vw,2.15rem)] leading-none font-medium tracking-[-0.045em] text-fg tabular-nums">
+                        <p class="mt-3 text-[clamp(1.45rem,2vw,1.95rem)] leading-none font-medium tracking-[-0.045em] text-fg tabular-nums">
                             {{ minutesToHM(report.totals.gross_minutes) }}
                         </p>
-                        <p class="mt-3 text-xs leading-relaxed text-sub">
+                        <p class="mt-2 text-xs leading-relaxed text-sub">
                             Gross elapsed <span class="text-mute">·</span>
                             {{ minutesToHM(report.totals.break_minutes) }} break deducted
                         </p>
                     </div>
-                    <div class="bg-card p-5 sm:p-6">
+                    <div class="bg-card p-4 sm:p-5">
                         <p class="stat-label">Flags</p>
-                        <p class="mt-4 text-[clamp(1.65rem,2.5vw,2.15rem)] leading-none font-medium tracking-[-0.045em] text-fg tabular-nums">
+                        <p class="mt-3 text-[clamp(1.45rem,2vw,1.95rem)] leading-none font-medium tracking-[-0.045em] text-fg tabular-nums">
                             {{ report.totals.late_sessions }} late
                         </p>
-                        <p class="mt-3 text-xs leading-relaxed text-sub">
+                        <p class="mt-2 text-xs leading-relaxed text-sub">
                             {{ report.totals.self_corrected_sessions }} self-corrected
                             record{{ report.totals.self_corrected_sessions === 1 ? '' : 's' }}
                         </p>
@@ -219,7 +219,7 @@ onMounted(async () => {
 
             <!-- Preview -->
             <section class="card overflow-hidden">
-                <div class="flex items-center justify-between gap-3 px-5 py-5 sm:px-7">
+                <div class="flex items-center justify-between gap-3 px-5 py-4 sm:px-6">
                     <div>
                         <h2 class="card-title">Session detail</h2>
                         <p class="mt-1 text-xs leading-relaxed text-sub">
@@ -309,7 +309,7 @@ onMounted(async () => {
                     </ul>
                 </template>
 
-                <div class="flex items-start gap-2.5 border-t border-line px-5 py-4 text-xs leading-relaxed text-sub sm:px-7">
+                <div class="flex items-start gap-2.5 border-t border-line px-5 py-3.5 text-xs leading-relaxed text-sub sm:px-6">
                     <Info class="mt-0.5 size-4 shrink-0 text-mute" :stroke-width="1.75" aria-hidden="true" />
                     <span>
                         Rendered minutes are the server-authoritative total after break deduction and the policy's

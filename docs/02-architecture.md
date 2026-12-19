@@ -191,8 +191,8 @@ frontend/
     services/api.js       axios instance (base URL from env), CSRF cookie priming, 401 handling
     services/endpoints.js per-module API wrappers
     stores/auth.js        session user, login/register/logout, CSRF priming
-    stores/ui.js          toasts + notification dialog + theme (light/dark) with color-scheme / theme-color sync
-    layouts/              AppLayout (sidebar + mobile nav), AuthLayout (editorial split panel)
+    stores/ui.js          toasts + notification dialog + theme (light/dark) with radial View Transition and persisted desktop icon-rail sidebar collapse
+    layouts/              AppLayout (collapsible 268px→80px icon-rail desktop sidebar + mobile nav), AuthLayout (editorial split panel)
     components/           PageHeader, NavMenu, UiModal, ConfirmDialog, NotificationDialog, EmptyState,
                           ErrorState, LoadingState, ProgressRing, Spinner, ToastHost,
                           UiDatePicker, UiTimePicker, UiSelect, UiRadioGroup

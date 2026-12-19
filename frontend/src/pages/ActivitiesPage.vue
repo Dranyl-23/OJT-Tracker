@@ -182,7 +182,7 @@ onMounted(() => {
             </button>
         </PageHeader>
 
-        <div class="notice mb-6">
+        <div class="notice mb-5">
             <Info class="mt-0.5 size-4 shrink-0 text-mute" :stroke-width="1.75" aria-hidden="true" />
             <span>
                 Activity logs are a diary of your tasks and are tracked separately from attendance. The duration
@@ -213,7 +213,7 @@ onMounted(() => {
                     <li
                         v-for="activity in activities"
                         :key="activity.id"
-                        class="flex flex-col gap-4 px-5 py-5 transition hover:bg-surface/25 sm:flex-row sm:items-start sm:justify-between sm:px-7"
+                        class="flex flex-col gap-3 px-5 py-4 transition hover:bg-surface/25 sm:flex-row sm:items-start sm:justify-between sm:px-6"
                     >
                         <div class="min-w-0">
                             <div class="flex flex-wrap items-center gap-2">
@@ -230,7 +230,7 @@ onMounted(() => {
                             </p>
                             <p
                                 v-if="activity.description"
-                                class="mt-2.5 max-w-2xl text-sm leading-relaxed whitespace-pre-line text-sub"
+                                class="mt-2 max-w-4xl text-sm leading-relaxed whitespace-pre-line text-sub"
                             >
                                 {{ activity.description }}
                             </p>
@@ -260,7 +260,7 @@ onMounted(() => {
 
                 <div
                     v-if="meta && meta.last_page > 1"
-                    class="flex flex-col items-center justify-between gap-3 border-t border-line px-5 py-4 sm:flex-row sm:px-7"
+                    class="flex flex-col items-center justify-between gap-3 border-t border-line px-5 py-3.5 sm:flex-row sm:px-6"
                 >
                     <p class="text-xs text-sub">
                         Page {{ meta.current_page }} of {{ meta.last_page }} <span class="text-mute">·</span>

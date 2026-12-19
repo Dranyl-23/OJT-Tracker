@@ -134,15 +134,14 @@ onBeforeUnmount(() => {
 
 <template>
     <div>
-        <div class="mb-8 flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+        <div class="mb-5 flex flex-col gap-3 sm:mb-6 sm:flex-row sm:items-end sm:justify-between">
             <div>
                 <h1
-                    class="text-[clamp(2.15rem,4.2vw,3.35rem)] leading-[1.03] font-medium tracking-[-0.052em] text-fg"
+                    class="text-[clamp(1.75rem,2.8vw,2.5rem)] leading-[1.06] font-medium tracking-[-0.045em] text-fg"
                 >
-                    <span class="block">{{ greeting }},</span>
-                    {{ auth.firstName || 'there' }}.
+                    {{ greeting }}, {{ auth.firstName || 'there' }}.
                 </h1>
-                <p class="mt-3 text-sm leading-relaxed text-sub sm:text-[15px]">
+                <p class="mt-1.5 text-sm leading-relaxed text-sub">
                     Here is where your OJT hours stand today.
                 </p>
             </div>
@@ -163,7 +162,7 @@ onBeforeUnmount(() => {
             <ErrorState :message="error" @retry="load" />
         </div>
 
-        <div v-else-if="data" class="space-y-6">
+        <div v-else-if="data" class="space-y-4 sm:space-y-5">
             <!-- Primary status & action -->
             <section class="card relative overflow-hidden" aria-labelledby="duty-status-heading">
                 <div
@@ -171,11 +170,11 @@ onBeforeUnmount(() => {
                     style="background: radial-gradient(circle, var(--glow-warm), transparent 65%)"
                     aria-hidden="true"
                 ></div>
-                <div class="relative grid gap-0 lg:grid-cols-[1.18fr_0.82fr]">
-                    <div class="p-6 sm:p-8">
+                <div class="relative grid gap-0 lg:grid-cols-[1.24fr_0.76fr]">
+                    <div class="p-5 sm:p-6">
                         <p id="duty-status-heading" class="eyebrow">Current duty status</p>
 
-                        <div v-if="active" class="mt-5">
+                        <div v-if="active" class="mt-4">
                             <div class="flex flex-wrap items-center gap-2.5">
                                 <span class="badge badge-emerald">
                                     <span class="size-1.5 animate-pulse rounded-full bg-success" aria-hidden="true"></span>
@@ -186,21 +185,21 @@ onBeforeUnmount(() => {
                                     On break since {{ formatTime(openBreak.break_start_at, tz) }}
                                 </span>
                             </div>
-                            <p class="mt-5 text-sm text-sub">
+                            <p class="mt-4 text-sm text-sub">
                                 Timed in at <strong class="font-medium text-fg">{{ formatTime(active.time_in_at, tz) }}</strong>
                                 on {{ formatDate(active.attendance_date) }}.
                             </p>
                             <p
-                                class="mt-2 text-[clamp(2.8rem,6vw,4.6rem)] leading-none font-medium tracking-[-0.055em] text-fg tabular-nums"
+                                class="mt-2 text-[clamp(2.4rem,4.8vw,3.8rem)] leading-none font-medium tracking-[-0.055em] text-fg tabular-nums"
                             >
                                 {{ formatElapsed(elapsedSeconds) }}
                             </p>
-                            <p class="mt-3 max-w-md text-xs leading-relaxed text-sub">
+                            <p class="mt-2.5 max-w-lg text-xs leading-relaxed text-sub">
                                 Elapsed since time in (display preview). Final rendered hours are calculated by the
                                 server when you time out.
                             </p>
 
-                            <div class="mt-7 flex flex-wrap gap-2.5">
+                            <div class="mt-5 flex flex-wrap gap-2.5">
                                 <RouterLink :to="{ name: 'attendance' }" class="btn btn-primary">
                                     Open attendance
                                     <ArrowRight class="size-4" aria-hidden="true" />
@@ -212,47 +211,47 @@ onBeforeUnmount(() => {
                             </div>
                         </div>
 
-                        <div v-else class="mt-5">
+                        <div v-else class="mt-4">
                             <span class="badge badge-slate">
                                 <span class="size-1.5 rounded-full bg-mute" aria-hidden="true"></span>
                                 Off duty
                             </span>
                             <h2
-                                class="mt-5 max-w-lg text-[clamp(1.9rem,3.5vw,2.75rem)] leading-[1.05] font-medium tracking-[-0.048em] text-fg"
+                                class="mt-4 max-w-xl text-[clamp(1.65rem,2.6vw,2.25rem)] leading-[1.08] font-medium tracking-[-0.045em] text-fg"
                             >
                                 Ready to start your duty?
                             </h2>
-                            <p class="mt-3 max-w-md text-sm leading-relaxed text-sub">
+                            <p class="mt-2 max-w-lg text-sm leading-relaxed text-sub">
                                 Time in uses the server clock — the start time is recorded for you, not typed.
                             </p>
-                            <div class="mt-7 flex flex-wrap gap-2.5">
-                                <button type="button" class="btn btn-primary btn-lg" :disabled="acting" @click="timeIn">
+                            <div class="mt-5 flex flex-wrap gap-2.5">
+                                <button type="button" class="btn btn-primary" :disabled="acting" @click="timeIn">
                                     <Play class="size-4" aria-hidden="true" />
                                     {{ acting ? 'Timing in…' : 'Time in now' }}
                                 </button>
-                                <RouterLink :to="{ name: 'attendance' }" class="btn btn-secondary btn-lg">
+                                <RouterLink :to="{ name: 'attendance' }" class="btn btn-secondary">
                                     Attendance page
                                 </RouterLink>
                             </div>
                         </div>
                     </div>
 
-                    <div class="relative border-t border-line bg-surface/35 p-6 sm:p-8 lg:border-t-0 lg:border-l">
+                    <div class="relative border-t border-line bg-surface/35 p-5 sm:p-6 lg:border-t-0 lg:border-l">
                         <p class="eyebrow">Today</p>
                         <p
-                            class="mt-4 text-[clamp(2.4rem,4.2vw,3.35rem)] leading-none font-medium tracking-[-0.05em] text-fg tabular-nums"
+                            class="mt-3 text-[clamp(2rem,3.4vw,2.85rem)] leading-none font-medium tracking-[-0.05em] text-fg tabular-nums"
                         >
                             {{ minutesToHM(data.today.rendered_minutes) }}
                         </p>
-                        <p class="mt-3 text-sm leading-relaxed text-sub">
+                        <p class="mt-2 text-sm leading-relaxed text-sub">
                             Completed rendered time on
                             {{ formatDate(data.today.date, { weekday: 'short', month: 'short', day: 'numeric' }) }}
                             <span class="text-mute">·</span>
                             {{ data.today.sessions }} session{{ data.today.sessions === 1 ? '' : 's' }}
                         </p>
 
-                        <dl class="mt-6 divide-y divide-line border-t border-line text-sm">
-                            <div class="flex items-center justify-between gap-3 py-3">
+                        <dl class="mt-5 divide-y divide-line border-t border-line text-sm">
+                            <div class="flex items-center justify-between gap-3 py-2.5">
                                 <dt class="text-sub">Shift</dt>
                                 <dd class="text-right font-medium text-fg">
                                     <template v-if="data.policy.shift_start && data.policy.shift_end">
@@ -261,7 +260,7 @@ onBeforeUnmount(() => {
                                     <template v-else>Not set</template>
                                 </dd>
                             </div>
-                            <div class="flex items-center justify-between gap-3 py-3">
+                            <div class="flex items-center justify-between gap-3 py-2.5">
                                 <dt class="text-sub">Break policy</dt>
                                 <dd class="text-right font-medium text-fg">
                                     {{
@@ -273,7 +272,7 @@ onBeforeUnmount(() => {
                                     }}
                                 </dd>
                             </div>
-                            <div class="flex items-center justify-between gap-3 py-3">
+                            <div class="flex items-center justify-between gap-3 py-2.5">
                                 <dt class="text-sub">Verification</dt>
                                 <dd class="text-right font-medium text-fg">Personal · unverified</dd>
                             </div>
@@ -284,89 +283,89 @@ onBeforeUnmount(() => {
 
             <!-- Hour totals ledger -->
             <section
-                class="overflow-hidden rounded-[24px] border border-line bg-line shadow-[var(--card-shadow)]"
+                class="overflow-hidden rounded-[22px] border border-line bg-line shadow-[var(--card-shadow)]"
                 aria-label="Hour totals"
             >
                 <div class="grid grid-cols-2 gap-px xl:grid-cols-4">
-                    <div class="bg-card p-5 sm:p-6">
+                    <div class="bg-card p-4 sm:p-5">
                         <p class="stat-label">Required</p>
-                        <p class="mt-4 text-[clamp(1.65rem,2.5vw,2.15rem)] leading-none font-medium tracking-[-0.045em] text-fg tabular-nums">
+                        <p class="mt-3 text-[clamp(1.45rem,2vw,1.95rem)] leading-none font-medium tracking-[-0.045em] text-fg tabular-nums">
                             {{ minutesToHM(progress.required_minutes) }}
                         </p>
-                        <p class="mt-3 text-xs leading-relaxed text-sub">
+                        <p class="mt-2 text-xs leading-relaxed text-sub">
                             Target for policy v{{ data.policy.version }}
                         </p>
                     </div>
-                    <div class="bg-card p-5 sm:p-6">
+                    <div class="bg-card p-4 sm:p-5">
                         <p class="stat-label">Rendered</p>
-                        <p class="mt-4 text-[clamp(1.65rem,2.5vw,2.15rem)] leading-none font-medium tracking-[-0.045em] text-accent tabular-nums">
+                        <p class="mt-3 text-[clamp(1.45rem,2vw,1.95rem)] leading-none font-medium tracking-[-0.045em] text-accent tabular-nums">
                             {{ minutesToHM(progress.rendered_minutes) }}
                         </p>
-                        <p class="mt-3 text-xs leading-relaxed text-sub">
+                        <p class="mt-2 text-xs leading-relaxed text-sub">
                             {{ progress.sessions }} completed session{{ progress.sessions === 1 ? '' : 's' }}
                         </p>
                     </div>
-                    <div class="bg-card p-5 sm:p-6">
+                    <div class="bg-card p-4 sm:p-5">
                         <p class="stat-label">Remaining</p>
-                        <p class="mt-4 text-[clamp(1.65rem,2.5vw,2.15rem)] leading-none font-medium tracking-[-0.045em] text-fg tabular-nums">
+                        <p class="mt-3 text-[clamp(1.45rem,2vw,1.95rem)] leading-none font-medium tracking-[-0.045em] text-fg tabular-nums">
                             {{ minutesToHM(progress.remaining_minutes) }}
                         </p>
-                        <p class="mt-3 text-xs leading-relaxed text-sub">Never shown below zero</p>
+                        <p class="mt-2 text-xs leading-relaxed text-sub">Never shown below zero</p>
                     </div>
-                    <div class="bg-card p-5 sm:p-6">
+                    <div class="bg-card p-4 sm:p-5">
                         <p class="stat-label">Beyond requirement</p>
                         <p
-                            class="mt-4 text-[clamp(1.65rem,2.5vw,2.15rem)] leading-none font-medium tracking-[-0.045em] tabular-nums"
+                            class="mt-3 text-[clamp(1.45rem,2vw,1.95rem)] leading-none font-medium tracking-[-0.045em] tabular-nums"
                             :class="progress.excess_minutes > 0 ? 'text-success' : 'text-fg'"
                         >
                             {{ progress.excess_minutes > 0 ? minutesToHM(progress.excess_minutes) : '—' }}
                         </p>
-                        <p class="mt-3 text-xs leading-relaxed text-sub">Shown separately, not subtracted</p>
+                        <p class="mt-2 text-xs leading-relaxed text-sub">Shown separately, not subtracted</p>
                     </div>
                 </div>
             </section>
 
             <!-- Progress + estimate -->
-            <section class="grid gap-6 xl:grid-cols-2">
+            <section class="grid gap-4 sm:gap-5 xl:grid-cols-2">
                 <div class="card card-pad">
                     <h2 class="card-title">Progress toward required hours</h2>
                     <p class="mt-1 text-xs text-sub">Rendered time compared with your policy requirement.</p>
 
-                    <div class="mt-7 flex flex-col items-center gap-7 sm:flex-row">
-                        <ProgressRing :value="progress.progress_percent" :size="148" :stroke="11">
-                            <span class="text-[2rem] leading-none font-medium tracking-[-0.045em] text-fg tabular-nums">
+                    <div class="mt-5 flex flex-col items-center gap-6 sm:flex-row">
+                        <ProgressRing :value="progress.progress_percent" :size="136" :stroke="10">
+                            <span class="text-[1.75rem] leading-none font-medium tracking-[-0.045em] text-fg tabular-nums">
                                 {{ percentLabel }}
                             </span>
-                            <span class="mt-1.5 text-[10.5px] font-medium tracking-[0.12em] text-sub uppercase">
+                            <span class="mt-1 text-[10px] font-medium tracking-[0.12em] text-sub uppercase">
                                 completed
                             </span>
                         </ProgressRing>
 
                         <dl class="w-full flex-1 divide-y divide-line border-y border-line text-sm">
-                            <div class="flex items-center justify-between gap-3 py-2.5">
+                            <div class="flex items-center justify-between gap-3 py-2">
                                 <dt class="text-sub">Regular rendered</dt>
                                 <dd class="font-medium text-fg">{{ minutesToHM(progress.regular_minutes) }}</dd>
                             </div>
-                            <div class="flex items-center justify-between gap-3 py-2.5">
+                            <div class="flex items-center justify-between gap-3 py-2">
                                 <dt class="text-sub">Overtime</dt>
                                 <dd class="font-medium text-fg">{{ minutesToHM(progress.overtime_minutes) }}</dd>
                             </div>
-                            <div class="flex items-center justify-between gap-3 py-2.5">
+                            <div class="flex items-center justify-between gap-3 py-2">
                                 <dt class="text-sub">Breaks deducted</dt>
                                 <dd class="font-medium text-fg">{{ minutesToHM(progress.break_minutes) }}</dd>
                             </div>
-                            <div class="flex items-center justify-between gap-3 py-2.5">
+                            <div class="flex items-center justify-between gap-3 py-2">
                                 <dt class="text-sub">Late arrivals</dt>
                                 <dd class="font-medium text-fg">{{ progress.late_sessions }}</dd>
                             </div>
-                            <div class="flex items-center justify-between gap-3 py-2.5">
+                            <div class="flex items-center justify-between gap-3 py-2">
                                 <dt class="text-sub">Self-corrected records</dt>
                                 <dd class="font-medium text-fg">{{ progress.self_corrected_sessions }}</dd>
                             </div>
                         </dl>
                     </div>
 
-                    <p class="mt-5 flex items-start gap-2 border-t border-line pt-4 text-xs leading-relaxed text-sub">
+                    <p class="mt-4 flex items-start gap-2 border-t border-line pt-3.5 text-xs leading-relaxed text-sub">
                         <Info class="mt-0.5 size-3.5 shrink-0 text-mute" :stroke-width="1.75" aria-hidden="true" />
                         <span>
                             All totals are calculated by the server from completed sessions using each record's own
@@ -381,31 +380,31 @@ onBeforeUnmount(() => {
                             <h2 class="card-title">Completion estimate</h2>
                             <p class="mt-1 text-xs text-sub">A projection from your remaining hours and schedule.</p>
                         </div>
-                        <span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-surface/70 text-sub">
-                            <CalendarClock class="size-[18px]" :stroke-width="1.75" aria-hidden="true" />
+                        <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-surface/70 text-sub">
+                            <CalendarClock class="size-[17px]" :stroke-width="1.75" aria-hidden="true" />
                         </span>
                     </div>
 
-                    <div v-if="estimate?.already_met" class="mt-7 rounded-[18px] border border-line bg-surface/50 p-5">
-                        <p class="text-[1.5rem] leading-tight font-medium tracking-[-0.035em] text-success">
+                    <div v-if="estimate?.already_met" class="mt-5 rounded-[16px] border border-line bg-surface/50 p-4">
+                        <p class="text-[1.4rem] leading-tight font-medium tracking-[-0.035em] text-success">
                             Requirement already met
                         </p>
-                        <p class="mt-2 text-sm leading-relaxed text-sub">
+                        <p class="mt-1.5 text-sm leading-relaxed text-sub">
                             You have rendered {{ minutesToHM(progress.rendered_minutes) }} of
                             {{ minutesToHM(progress.required_minutes) }}.
                         </p>
                     </div>
 
-                    <div v-else-if="estimate?.available" class="mt-6">
+                    <div v-else-if="estimate?.available" class="mt-5">
                         <p class="eyebrow">Projected completion</p>
-                        <p class="mt-2 text-[clamp(1.75rem,3vw,2.4rem)] leading-[1.1] font-medium tracking-[-0.04em] text-fg">
+                        <p class="mt-1.5 text-[clamp(1.6rem,2.4vw,2.15rem)] leading-[1.1] font-medium tracking-[-0.04em] text-fg">
                             {{ formatDateLong(estimate.projected_date) }}
                         </p>
-                        <p class="mt-2 text-sm leading-relaxed text-sub">
+                        <p class="mt-1.5 text-sm leading-relaxed text-sub">
                             {{ estimate.workdays_needed }} scheduled working day{{ estimate.workdays_needed === 1 ? '' : 's' }}
                             × {{ minutesToHM(estimate.minutes_per_day) }} per day
                         </p>
-                        <ul class="mt-5 space-y-2 border-t border-line pt-4 text-xs leading-relaxed text-sub">
+                        <ul class="mt-4 space-y-1.5 border-t border-line pt-3.5 text-xs leading-relaxed text-sub">
                             <li v-for="(assumption, index) in estimate.assumptions" :key="index" class="flex items-start gap-2.5">
                                 <span class="mt-[7px] size-1 shrink-0 rounded-full bg-mute" aria-hidden="true"></span>
                                 <span>{{ assumption }}</span>
@@ -413,9 +412,9 @@ onBeforeUnmount(() => {
                         </ul>
                     </div>
 
-                    <div v-else class="mt-6 rounded-[18px] border border-line bg-surface/50 p-5">
+                    <div v-else class="mt-5 rounded-[16px] border border-line bg-surface/50 p-4">
                         <p class="text-sm leading-relaxed text-sub">{{ estimate?.reason }}</p>
-                        <RouterLink :to="{ name: 'settings' }" class="btn btn-secondary btn-sm mt-4">
+                        <RouterLink :to="{ name: 'settings' }" class="btn btn-secondary btn-sm mt-3.5">
                             Update schedule in Settings
                             <ArrowRight class="size-3.5" aria-hidden="true" />
                         </RouterLink>
@@ -424,9 +423,9 @@ onBeforeUnmount(() => {
             </section>
 
             <!-- Recent records & activities -->
-            <section class="grid gap-6 xl:grid-cols-[1.15fr_0.85fr]">
+            <section class="grid gap-4 sm:gap-5 xl:grid-cols-[1.15fr_0.85fr]">
                 <div class="card overflow-hidden">
-                    <div class="flex items-center justify-between gap-3 px-5 py-5 sm:px-7">
+                    <div class="flex items-center justify-between gap-3 px-5 py-4 sm:px-6">
                         <h2 class="card-title">Recent attendance</h2>
                         <RouterLink
                             :to="{ name: 'history' }"
@@ -448,7 +447,7 @@ onBeforeUnmount(() => {
                         <li
                             v-for="record in data.recent_records"
                             :key="record.id"
-                            class="flex items-center justify-between gap-4 px-5 py-4 transition hover:bg-surface/30 sm:px-7"
+                            class="flex items-center justify-between gap-4 px-5 py-3.5 transition hover:bg-surface/30 sm:px-6"
                         >
                             <div class="min-w-0">
                                 <p class="text-sm font-medium text-fg">{{ formatDate(record.attendance_date) }}</p>
@@ -471,7 +470,7 @@ onBeforeUnmount(() => {
                 </div>
 
                 <div class="card overflow-hidden">
-                    <div class="flex items-center justify-between gap-3 px-5 py-5 sm:px-7">
+                    <div class="flex items-center justify-between gap-3 px-5 py-4 sm:px-6">
                         <h2 class="card-title">Recent activities</h2>
                         <RouterLink
                             :to="{ name: 'activities' }"
@@ -498,7 +497,7 @@ onBeforeUnmount(() => {
                         <li
                             v-for="activity in data.recent_activities"
                             :key="activity.id"
-                            class="px-5 py-4 transition hover:bg-surface/30 sm:px-7"
+                            class="px-5 py-3.5 transition hover:bg-surface/30 sm:px-6"
                         >
                             <p class="truncate text-sm font-medium text-fg">{{ activity.title }}</p>
                             <p class="mt-1 text-xs text-sub">

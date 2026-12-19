@@ -9,6 +9,7 @@ const ui = useUiStore();
 
 onMounted(() => {
     ui.initTheme();
+    ui.initSidebar();
 });
 </script>
 

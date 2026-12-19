@@ -126,7 +126,7 @@ Open **Audit** to see your account's history: registrations/logins/logouts, prof
 ## 12. Appearance and mobile use
 
 - Use the theme control in the header/sidebar to switch **light/dark**. The choice is stored in your browser and applied before the page paints.
-- The layout is responsive: the sidebar collapses to a mobile navigation bar, tables become scrollable, and forms stack on small screens.
+- The layout is responsive: on desktop you can collapse or expand the sidebar between full labels and an icon-only rail using the sidebar toggle button (and your preference is remembered in the browser), while on mobile screens the sidebar collapses into a slide-over drawer, tables become scrollable, and forms stack cleanly.
 - Keyboard focus is visible; use Tab/Enter to operate controls. Charts and progress rings are decorative summaries — the numeric values are always shown.
 
 ## 13. Common messages and what to do

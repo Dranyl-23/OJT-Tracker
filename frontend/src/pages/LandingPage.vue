@@ -126,8 +126,8 @@ const privacy = [
     { icon: ScrollText, text: 'Corrections and exports are written to an audit trail you can review.' },
 ];
 
-function onThemeToggle() {
-    ui.toggleTheme();
+function onThemeToggle(event) {
+    ui.toggleTheme(event);
 }
 
 const heroWords = [
@@ -723,7 +723,7 @@ onBeforeUnmount(() => {
         <!-- ========== Navigation ========== -->
         <header class="nav-anim fixed inset-x-0 top-0 z-50 px-3 pt-3 sm:px-6 sm:pt-4">
             <nav
-                class="mx-auto flex max-w-[1180px] items-center justify-between gap-3 rounded-full border py-2 pr-2 pl-3 transition-all duration-500 sm:pl-4"
+                class="mx-auto flex max-w-[1440px] items-center justify-between gap-3 rounded-full border py-2 pr-2 pl-3 transition-all duration-500 sm:pl-4"
                 :class="
                     scrolled
                         ? 'border-line bg-bg/90 shadow-[var(--float-shadow)] backdrop-blur-xl'
@@ -812,7 +812,7 @@ onBeforeUnmount(() => {
                     ></div>
                 </div>
 
-                <div class="hero-copy mx-auto max-w-[1180px] text-center">
+                <div class="hero-copy mx-auto max-w-[1440px] text-center">
                     <a
                         href="#features"
                         class="hero-pill inline-flex items-center gap-2 rounded-full border border-line bg-card/70 py-1.5 pr-3.5 pl-3 text-xs font-medium text-sub backdrop-blur transition-colors hover:border-line-strong hover:text-fg"
@@ -867,7 +867,7 @@ onBeforeUnmount(() => {
                 </div>
 
                 <!-- Product preview -->
-                <div class="hero-mock relative mx-auto mt-16 max-w-[1040px] sm:mt-20" aria-hidden="true">
+                <div class="hero-mock relative mx-auto mt-14 max-w-[1220px] sm:mt-16" aria-hidden="true">
                     <div class="mock-scroll">
                         <div class="mock-tilt relative">
                             <!-- window -->
@@ -1006,7 +1006,7 @@ onBeforeUnmount(() => {
             </section>
 
             <!-- ========== Stats ========== -->
-            <section class="stats-band mx-auto max-w-[1180px] px-5 py-20 sm:px-8 sm:py-28">
+            <section class="stats-band mx-auto max-w-[1440px] px-5 py-20 sm:px-8 sm:py-28">
                 <div class="grid grid-cols-2 gap-y-12 lg:grid-cols-4">
                     <div
                         v-for="(s, i) in stats"
@@ -1033,7 +1033,7 @@ onBeforeUnmount(() => {
             </section>
 
             <!-- ========== Features bento ========== -->
-            <section id="features" class="mx-auto max-w-[1180px] scroll-mt-24 px-5 pb-20 sm:px-8 sm:pb-28">
+            <section id="features" class="mx-auto max-w-[1440px] scroll-mt-24 px-5 pb-20 sm:px-8 sm:pb-28">
                 <div class="features-head mx-auto max-w-2xl text-center">
                     <p class="features-eyebrow eyebrow">Everything in one calm place</p>
                     <h2 class="mt-4 text-[clamp(2.1rem,4.6vw,3.6rem)] leading-[1.03] font-medium tracking-[-0.05em] text-balance">
@@ -1266,7 +1266,7 @@ onBeforeUnmount(() => {
 
             <!-- ========== How it works ========== -->
             <section id="how" class="scroll-mt-24 border-y border-line bg-surface/40 px-5 py-20 sm:px-8 sm:py-28">
-                <div class="mx-auto grid max-w-[1180px] gap-14 lg:grid-cols-[0.8fr_1.2fr] lg:gap-20">
+                <div class="mx-auto grid max-w-[1440px] gap-14 lg:grid-cols-[0.8fr_1.2fr] lg:gap-20">
                     <div class="lg:sticky lg:top-32 lg:self-start" data-reveal>
                         <div class="flex items-center gap-3">
                             <p class="eyebrow">How it works</p>
@@ -1321,7 +1321,7 @@ onBeforeUnmount(() => {
             </section>
 
             <!-- ========== Privacy ========== -->
-            <section id="privacy" class="mx-auto max-w-[1180px] scroll-mt-24 px-5 py-20 sm:px-8 sm:py-28">
+            <section id="privacy" class="mx-auto max-w-[1440px] scroll-mt-24 px-5 py-20 sm:px-8 sm:py-28">
                 <div class="privacy-shell relative overflow-hidden rounded-[32px] bg-btn px-6 py-14 text-btn-fg sm:px-12 sm:py-20">
                     <div
                         class="privacy-glow pointer-events-none absolute -top-32 -right-24 size-[28rem] rounded-full blur-3xl"
@@ -1398,7 +1398,7 @@ onBeforeUnmount(() => {
 
         <!-- ========== Footer ========== -->
         <footer class="border-t border-line px-5 py-8 sm:px-8">
-            <div class="mx-auto flex max-w-[1180px] flex-col items-center justify-between gap-4 text-xs text-sub sm:flex-row">
+            <div class="mx-auto flex max-w-[1440px] flex-col items-center justify-between gap-4 text-xs text-sub sm:flex-row">
                 <div class="flex items-center gap-2.5">
                     <span class="flex size-7 items-center justify-center rounded-full bg-btn text-btn-fg">
                         <Clock class="size-3.5" :stroke-width="1.75" aria-hidden="true" />

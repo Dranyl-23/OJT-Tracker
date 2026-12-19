@@ -314,7 +314,7 @@ onMounted(load);
             <ErrorState :message="error" @retry="load" />
         </div>
 
-        <div v-else-if="active" class="space-y-6">
+        <div v-else-if="active" class="space-y-4 sm:space-y-5">
             <!-- How versioning works -->
             <div class="notice sm:text-[13px]">
                 <ShieldCheck class="mt-0.5 size-4 shrink-0 text-accent" :stroke-width="1.75" aria-hidden="true" />
@@ -327,9 +327,9 @@ onMounted(load);
             </div>
 
             <form novalidate @submit.prevent="save">
-                <div class="grid gap-6 xl:grid-cols-[1.2fr_0.8fr]">
+                <div class="grid gap-4 sm:gap-5 xl:grid-cols-[1.28fr_0.72fr]">
                     <!-- Left: requirement & schedule -->
-                    <div class="space-y-6">
+                    <div class="space-y-4 sm:space-y-5">
                         <section class="card card-pad">
                             <div class="flex items-start gap-3">
                                 <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent">
@@ -585,8 +585,8 @@ onMounted(load);
                     </div>
 
                     <!-- Right: summary + actions -->
-                    <div class="space-y-6">
-                        <section class="card card-pad xl:sticky xl:top-8">
+                    <div class="space-y-4 sm:space-y-5">
+                        <section class="card card-pad xl:sticky xl:top-6">
                             <div class="flex items-start justify-between gap-3">
                                 <div>
                                     <p class="eyebrow">Active policy</p>
@@ -668,7 +668,7 @@ onMounted(load);
 
             <!-- Version history -->
             <section class="card overflow-hidden">
-                <div class="flex items-start gap-3 px-5 py-5 sm:px-7">
+                <div class="flex items-start gap-3 px-5 py-4 sm:px-6">
                     <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-surface text-sub">
                         <History class="size-4" :stroke-width="1.75" aria-hidden="true" />
                     </span>

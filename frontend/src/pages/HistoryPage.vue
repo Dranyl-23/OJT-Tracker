@@ -284,7 +284,7 @@ onMounted(async () => {
         <PageHeader title="Attendance history" subtitle="Every duty session, its calculation breakdown, corrections, and audit trail." />
 
         <!-- Filters -->
-        <section class="card card-pad mb-6" aria-label="Filter attendance history">
+        <section class="card card-pad mb-5" aria-label="Filter attendance history">
             <form class="grid gap-4 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_auto]" @submit.prevent="load(1)">
                 <div>
                     <label for="filter-from" class="label">From date</label>
@@ -396,7 +396,7 @@ onMounted(async () => {
                 </ul>
 
                 <!-- Pagination -->
-                <div v-if="meta && meta.last_page > 1" class="flex flex-col items-center justify-between gap-3 border-t border-line px-5 py-4 sm:flex-row sm:px-7">
+                <div v-if="meta && meta.last_page > 1" class="flex flex-col items-center justify-between gap-3 border-t border-line px-5 py-3.5 sm:flex-row sm:px-6">
                     <p class="text-xs text-sub">
                         Page {{ meta.current_page }} of {{ meta.last_page }} <span class="text-mute">·</span> {{ meta.total }} record{{ meta.total === 1 ? '' : 's' }}
                     </p>

@@ -99,7 +99,7 @@ onMounted(() => {
             </button>
         </PageHeader>
 
-        <div class="notice mb-6">
+        <div class="notice mb-5">
             <ShieldCheck class="mt-0.5 size-4 shrink-0 text-mute" :stroke-width="1.75" aria-hidden="true" />
             <span>
                 Entries are append-only and shown in <strong class="font-medium text-fg">{{ tz }}</strong>.
@@ -135,7 +135,7 @@ onMounted(() => {
                 </div>
 
                 <ol class="divide-y divide-line" :class="{ 'opacity-60': loading }">
-                    <li v-for="log in logs" :key="log.id" class="px-5 py-5 sm:px-7">
+                    <li v-for="log in logs" :key="log.id" class="px-5 py-4 sm:px-6">
                         <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
                             <div class="min-w-0">
                                 <div class="flex flex-wrap items-center gap-2">
@@ -178,7 +178,7 @@ onMounted(() => {
 
                 <div
                     v-if="meta"
-                    class="flex flex-col items-center justify-between gap-3 border-t border-line px-5 py-4 sm:flex-row sm:px-7"
+                    class="flex flex-col items-center justify-between gap-3 border-t border-line px-5 py-3.5 sm:flex-row sm:px-6"
                 >
                     <p class="text-xs text-sub">
                         Page {{ meta.current_page }} of {{ meta.last_page }} <span class="text-mute">·</span>

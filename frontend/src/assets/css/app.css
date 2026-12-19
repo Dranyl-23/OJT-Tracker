@@ -135,6 +135,27 @@
             color 0.35s ease;
     }
 
+    html.theme-transitioning,
+    html.theme-transitioning *,
+    html.theme-transitioning *::before,
+    html.theme-transitioning *::after {
+        transition: none !important;
+    }
+
+    ::view-transition-old(root),
+    ::view-transition-new(root) {
+        animation: none;
+        mix-blend-mode: normal;
+    }
+
+    ::view-transition-old(root) {
+        z-index: 1;
+    }
+
+    ::view-transition-new(root) {
+        z-index: 9999;
+    }
+
     :focus-visible {
         outline: 2px solid var(--fg);
         outline-offset: 2px;
@@ -170,12 +191,12 @@
 
 @layer components {
     .card {
-        @apply rounded-[24px] border border-line bg-card;
+        @apply rounded-[22px] border border-line bg-card;
         box-shadow: var(--card-shadow);
     }
 
     .card-pad {
-        @apply p-5 sm:p-7;
+        @apply p-4 sm:p-5 lg:p-6;
     }
 
     .card-title {
@@ -183,7 +204,7 @@
     }
 
     .display-title {
-        @apply text-[clamp(2rem,3.6vw,3rem)] leading-[1.05] font-medium tracking-[-0.045em] text-fg;
+        @apply text-[clamp(1.7rem,2.6vw,2.35rem)] leading-[1.06] font-medium tracking-[-0.04em] text-fg;
     }
 
     .eyebrow {
@@ -400,15 +421,15 @@
     }
 
     .th {
-        @apply px-4 py-3 text-left text-[11px] font-medium tracking-[0.12em] whitespace-nowrap text-sub uppercase;
+        @apply px-4 py-2.5 text-left text-[11px] font-medium tracking-[0.12em] whitespace-nowrap text-sub uppercase;
     }
 
     .td {
-        @apply px-4 py-3.5 align-middle text-sm text-fg/85;
+        @apply px-4 py-3 align-middle text-sm text-fg/85;
     }
 
     .notice {
-        @apply flex items-start gap-2.5 rounded-[18px] border border-line bg-card px-4 py-3.5 text-xs leading-relaxed text-sub;
+        @apply flex items-start gap-2.5 rounded-[16px] border border-line bg-card px-4 py-3 text-xs leading-relaxed text-sub;
     }
 
     .stat-label {
@@ -416,7 +437,7 @@
     }
 
     .stat-value {
-        @apply text-[1.85rem] leading-none font-medium tracking-[-0.04em] text-fg tabular-nums;
+        @apply text-[1.65rem] leading-none font-medium tracking-[-0.04em] text-fg tabular-nums;
     }
 
     .icon-btn {

@@ -95,7 +95,7 @@ const ui = useUiStore();
                     type="button"
                     class="icon-btn size-10"
                     :aria-label="ui.theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'"
-                    @click="ui.toggleTheme()"
+                    @click="ui.toggleTheme($event)"
                 >
                     <Sun v-if="ui.theme === 'dark'" class="size-[18px]" :stroke-width="1.75" aria-hidden="true" />
                     <Moon v-else class="size-[18px]" :stroke-width="1.75" aria-hidden="true" />

@@ -147,7 +147,7 @@ onBeforeUnmount(() => {
             <ErrorState :message="error" @retry="load" />
         </div>
 
-        <div v-else class="space-y-6">
+        <div v-else class="space-y-4 sm:space-y-5">
             <!-- Active session / Time in -->
             <section class="card relative overflow-hidden">
                 <div
@@ -156,8 +156,8 @@ onBeforeUnmount(() => {
                     aria-hidden="true"
                 ></div>
 
-                <div v-if="active" class="relative p-6 sm:p-8">
-                    <div class="flex flex-col gap-8 lg:flex-row lg:items-start lg:justify-between">
+                <div v-if="active" class="relative p-5 sm:p-6">
+                    <div class="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
                         <div class="min-w-0">
                             <div class="flex flex-wrap items-center gap-2">
                                 <span class="badge badge-emerald">
@@ -171,19 +171,19 @@ onBeforeUnmount(() => {
                                 </span>
                             </div>
 
-                            <p class="eyebrow mt-6">Elapsed since time in</p>
+                            <p class="eyebrow mt-4">Elapsed since time in</p>
                             <p
-                                class="mt-2 text-[clamp(2.9rem,7vw,4.8rem)] leading-none font-medium tracking-[-0.055em] text-fg tabular-nums"
+                                class="mt-2 text-[clamp(2.5rem,5.4vw,4rem)] leading-none font-medium tracking-[-0.055em] text-fg tabular-nums"
                             >
                                 {{ formatElapsed(elapsedSeconds) }}
                             </p>
-                            <p class="mt-3 text-sm leading-relaxed text-sub">
+                            <p class="mt-2.5 text-sm leading-relaxed text-sub">
                                 Timed in at
                                 <strong class="font-medium text-fg">{{ formatTime(active.time_in_at, tz) }}</strong>
                                 <span class="text-mute">·</span> {{ todayLabel }}
                                 <span class="text-mute">·</span> {{ tz }}
                             </p>
-                            <p class="mt-2 max-w-lg text-xs leading-relaxed text-sub">
+                            <p class="mt-1.5 max-w-xl text-xs leading-relaxed text-sub">
                                 This clock is a display preview. Rendered minutes are calculated and stored by the
                                 server on time out.
                             </p>
@@ -261,19 +261,19 @@ onBeforeUnmount(() => {
                     </div>
                 </div>
 
-                <div v-else class="relative p-6 sm:p-8">
-                    <div class="flex flex-col items-start gap-7 lg:flex-row lg:items-end lg:justify-between">
-                        <div class="max-w-2xl">
+                <div v-else class="relative p-5 sm:p-6">
+                    <div class="flex flex-col items-start gap-6 lg:flex-row lg:items-end lg:justify-between">
+                        <div class="max-w-3xl">
                             <span class="badge badge-slate">
                                 <span class="size-1.5 rounded-full bg-mute" aria-hidden="true"></span>
                                 Off duty
                             </span>
                             <h2
-                                class="mt-5 text-[clamp(2rem,3.8vw,3rem)] leading-[1.04] font-medium tracking-[-0.048em] text-fg"
+                                class="mt-4 text-[clamp(1.7rem,3vw,2.35rem)] leading-[1.06] font-medium tracking-[-0.045em] text-fg"
                             >
                                 You have no active duty session.
                             </h2>
-                            <p class="mt-3 max-w-xl text-sm leading-relaxed text-sub">
+                            <p class="mt-2 max-w-2xl text-sm leading-relaxed text-sub">
                                 Timing in records the current server time and opens a session. You can only have one
                                 active session at a time.
                             </p>
@@ -300,13 +300,13 @@ onBeforeUnmount(() => {
 
             <!-- Today's sessions -->
             <section class="card overflow-hidden">
-                <div class="flex items-center justify-between gap-3 px-5 py-5 sm:px-7">
+                <div class="flex items-center justify-between gap-3 px-5 py-4 sm:px-6">
                     <div>
                         <h2 class="card-title">Today's sessions</h2>
-                        <p class="mt-1 text-xs text-sub">{{ todayLabel }} <span class="text-mute">·</span> times shown in {{ tz }}</p>
+                        <p class="mt-0.5 text-xs text-sub">{{ todayLabel }} <span class="text-mute">·</span> times shown in {{ tz }}</p>
                     </div>
-                    <span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-surface/70 text-sub">
-                        <Timer class="size-[18px]" :stroke-width="1.75" aria-hidden="true" />
+                    <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-surface/70 text-sub">
+                        <Timer class="size-[17px]" :stroke-width="1.75" aria-hidden="true" />
                     </span>
                 </div>
 
@@ -320,7 +320,7 @@ onBeforeUnmount(() => {
                     <li
                         v-for="record in todayRecords"
                         :key="record.id"
-                        class="flex flex-wrap items-center justify-between gap-4 px-5 py-4 transition hover:bg-surface/30 sm:px-7"
+                        class="flex flex-wrap items-center justify-between gap-4 px-5 py-3.5 transition hover:bg-surface/30 sm:px-6"
                     >
                         <div class="min-w-0">
                             <p class="text-sm font-medium text-fg">

@@ -94,7 +94,7 @@ onMounted(load);
             subtitle="See rendered time day by day. Times are shown in your policy timezone."
         />
 
-        <div class="grid gap-6 xl:grid-cols-[1.38fr_0.62fr]">
+        <div class="grid gap-4 sm:gap-5 xl:grid-cols-[1.45fr_0.55fr] 2xl:grid-cols-[1.5fr_0.5fr]">
             <section class="card overflow-hidden">
                 <div class="flex items-center justify-between gap-3 border-b border-line px-4 py-4 sm:px-6">
                     <button type="button" class="btn btn-secondary btn-sm" :disabled="loading" @click="shiftMonth(-1)">
@@ -129,11 +129,11 @@ onMounted(load);
 
                 <div v-else class="grid grid-cols-7 gap-px bg-line p-px">
                     <template v-for="(cell, index) in cells" :key="cell ? cell.date : `empty-${index}`">
-                        <div v-if="!cell" class="min-h-[5.5rem] bg-surface/25 sm:min-h-[6.5rem]"></div>
+                        <div v-if="!cell" class="min-h-[4.75rem] bg-surface/25 sm:min-h-[5.5rem]"></div>
                         <button
                             v-else
                             type="button"
-                            class="group flex min-h-[5.5rem] cursor-pointer flex-col items-stretch gap-1.5 bg-card p-2 text-left transition duration-150 hover:bg-surface/40 focus-visible:z-10 sm:min-h-[6.5rem] sm:p-2.5"
+                            class="group flex min-h-[4.75rem] cursor-pointer flex-col items-stretch gap-1 bg-card p-2 text-left transition duration-150 hover:bg-surface/40 focus-visible:z-10 sm:min-h-[5.5rem] sm:p-2.5"
                             :class="{
                                 'bg-surface ring-1 ring-fg ring-inset hover:bg-surface': selectedDate === cell.date,
                             }"
@@ -201,7 +201,7 @@ onMounted(load);
 
             <!-- Selected day panel -->
             <section class="card self-start overflow-hidden">
-                <div class="border-b border-line px-5 py-5 sm:px-6">
+                <div class="border-b border-line px-5 py-4 sm:px-6">
                     <p class="eyebrow flex items-center gap-2">
                         <CalendarDays class="size-3.5" :stroke-width="1.75" aria-hidden="true" />
                         Selected day

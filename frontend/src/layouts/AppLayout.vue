@@ -11,6 +11,8 @@ import {
     Menu,
     Moon,
     NotebookPen,
+    PanelLeftClose,
+    PanelLeftOpen,
     Settings,
     ShieldCheck,
     Sun,
@@ -32,6 +34,7 @@ const ui = useUiStore();
 const mobileOpen = ref(false);
 const signingOut = ref(false);
 const confirmLogoutOpen = ref(false);
+const railTooltip = ref(null);
 
 const navGroups = [
     {
@@ -100,10 +103,40 @@ function requestSignOut() {
     confirmLogoutOpen.value = true;
 }
 
+function showRailTooltip(label, event) {
+    if (!ui.sidebarCollapsed || !label) return;
+    const el = event?.currentTarget;
+    if (!(el instanceof Element)) return;
+    const rect = el.getBoundingClientRect();
+    const sidebarRight = el.closest('aside')?.getBoundingClientRect().right ?? rect.right;
+    railTooltip.value = {
+        label,
+        left: Math.max(rect.right + 12, sidebarRight + 10),
+        top: rect.top + rect.height / 2,
+    };
+}
+
+function hideRailTooltip() {
+    railTooltip.value = null;
+}
+
+function toggleDesktopSidebar() {
+    hideRailTooltip();
+    ui.toggleSidebar();
+}
+
 watch(
     () => route.fullPath,
     () => {
         mobileOpen.value = false;
+        hideRailTooltip();
+    },
+);
+
+watch(
+    () => ui.sidebarCollapsed,
+    () => {
+        hideRailTooltip();
     },
 );
 
@@ -134,59 +167,152 @@ onBeforeUnmount(() => {
 
         <!-- Desktop sidebar -->
         <aside
-            class="fixed inset-y-0 left-0 z-30 hidden w-[268px] flex-col border-r border-line bg-bg/80 backdrop-blur-xl lg:flex"
+            id="desktop-sidebar"
+            class="fixed inset-y-0 left-0 z-30 hidden flex-col overflow-hidden border-r border-line bg-bg/80 backdrop-blur-xl transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] lg:flex"
+            :class="ui.sidebarCollapsed ? 'w-[80px]' : 'w-[268px]'"
         >
-            <RouterLink :to="{ name: 'dashboard' }" class="group flex items-center gap-3 px-6 py-6">
-                <span
-                    class="flex size-10 shrink-0 items-center justify-center rounded-full bg-btn text-btn-fg transition duration-300 group-hover:scale-105"
+            <div
+                class="flex border-b border-line/60"
+                :class="
+                    ui.sidebarCollapsed
+                        ? 'flex-col items-center gap-2.5 px-3 pt-5 pb-3.5'
+                        : 'items-center justify-between gap-2 px-5 pt-6 pb-4'
+                "
+            >
+                <RouterLink
+                    :to="{ name: 'dashboard' }"
+                    class="group flex min-w-0 items-center gap-3"
+                    :aria-label="ui.sidebarCollapsed ? 'OJT Tracker dashboard' : undefined"
+                    @pointerenter="showRailTooltip('OJT Tracker', $event)"
+                    @pointerleave="hideRailTooltip"
+                    @focus="showRailTooltip('OJT Tracker', $event)"
+                    @blur="hideRailTooltip"
                 >
-                    <Clock class="size-[18px]" :stroke-width="1.75" aria-hidden="true" />
-                </span>
-                <span>
-                    <span class="block text-[15px] leading-tight font-medium tracking-[-0.025em] text-fg">
-                        OJT Tracker
+                    <span
+                        class="flex size-10 shrink-0 items-center justify-center rounded-full bg-btn text-btn-fg transition duration-300 group-hover:scale-105"
+                    >
+                        <Clock class="size-[18px]" :stroke-width="1.75" aria-hidden="true" />
                     </span>
-                    <span class="mt-0.5 block text-xs text-sub">Duty hours log</span>
-                </span>
-            </RouterLink>
+                    <span v-if="!ui.sidebarCollapsed" class="min-w-0">
+                        <span class="block truncate text-[15px] leading-tight font-medium tracking-[-0.025em] text-fg">
+                            OJT Tracker
+                        </span>
+                        <span class="mt-0.5 block truncate text-xs text-sub">Duty hours log</span>
+                    </span>
+                </RouterLink>
+                <button
+                    type="button"
+                    class="icon-btn shrink-0"
+                    :aria-label="ui.sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'"
+                    :aria-expanded="!ui.sidebarCollapsed"
+                    aria-controls="desktop-sidebar"
+                    @click="toggleDesktopSidebar"
+                    @pointerenter="showRailTooltip('Expand sidebar', $event)"
+                    @pointerleave="hideRailTooltip"
+                    @focus="showRailTooltip('Expand sidebar', $event)"
+                    @blur="hideRailTooltip"
+                >
+                    <PanelLeftOpen
+                        v-if="ui.sidebarCollapsed"
+                        class="size-[17px]"
+                        :stroke-width="1.75"
+                        aria-hidden="true"
+                    />
+                    <PanelLeftClose v-else class="size-[17px]" :stroke-width="1.75" aria-hidden="true" />
+                </button>
+            </div>
 
-            <NavMenu :groups="navGroups" />
+            <NavMenu
+                :groups="navGroups"
+                :collapsed="ui.sidebarCollapsed"
+                @tooltip-show="showRailTooltip"
+                @tooltip-hide="hideRailTooltip"
+            />
 
-            <div class="border-t border-line p-4">
-                <div class="flex items-center gap-3 px-2 py-1.5">
+            <div class="border-t border-line" :class="ui.sidebarCollapsed ? 'p-3' : 'p-4'">
+                <div
+                    class="flex items-center"
+                    :class="ui.sidebarCollapsed ? 'justify-center py-1' : 'gap-3 px-2 py-1.5'"
+                    :tabindex="ui.sidebarCollapsed ? 0 : undefined"
+                    :aria-label="ui.sidebarCollapsed && auth.user?.name ? `${auth.user.name} (${auth.user.email})` : undefined"
+                    @pointerenter="
+                        showRailTooltip(
+                            auth.user?.name ? `${auth.user.name}${auth.user?.email ? ` · ${auth.user.email}` : ''}` : 'Account',
+                            $event,
+                        )
+                    "
+                    @pointerleave="hideRailTooltip"
+                    @focus="
+                        showRailTooltip(
+                            auth.user?.name ? `${auth.user.name}${auth.user?.email ? ` · ${auth.user.email}` : ''}` : 'Account',
+                            $event,
+                        )
+                    "
+                    @blur="hideRailTooltip"
+                >
                     <span
                         class="flex size-9 shrink-0 items-center justify-center rounded-full bg-btn text-xs font-medium tracking-wide text-btn-fg"
                     >
                         {{ initials() }}
                     </span>
-                    <div class="min-w-0 flex-1">
+                    <div v-if="!ui.sidebarCollapsed" class="min-w-0 flex-1">
                         <p class="truncate text-sm font-medium text-fg">{{ auth.user?.name }}</p>
                         <p class="truncate text-xs text-sub">{{ auth.user?.email }}</p>
                     </div>
                 </div>
-                <div class="mt-3 grid grid-cols-2 gap-2">
+                <div
+                    class="mt-3"
+                    :class="ui.sidebarCollapsed ? 'flex flex-col items-center gap-2' : 'grid grid-cols-2 gap-2'"
+                >
                     <button
                         type="button"
-                        class="btn btn-secondary btn-sm w-full"
+                        class="btn btn-secondary"
+                        :class="ui.sidebarCollapsed ? 'size-9 !min-h-0 !p-0' : 'btn-sm w-full'"
                         :aria-label="ui.theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'"
-                        @click="ui.toggleTheme()"
+                        @click="ui.toggleTheme($event)"
+                        @pointerenter="
+                            showRailTooltip(ui.theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme', $event)
+                        "
+                        @pointerleave="hideRailTooltip"
+                        @focus="
+                            showRailTooltip(ui.theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme', $event)
+                        "
+                        @blur="hideRailTooltip"
                     >
-                        <Sun v-if="ui.theme === 'dark'" class="size-3.5" aria-hidden="true" />
-                        <Moon v-else class="size-3.5" aria-hidden="true" />
-                        {{ ui.theme === 'dark' ? 'Light' : 'Dark' }}
+                        <Sun v-if="ui.theme === 'dark'" class="size-4" aria-hidden="true" />
+                        <Moon v-else class="size-4" aria-hidden="true" />
+                        <span v-if="!ui.sidebarCollapsed">{{ ui.theme === 'dark' ? 'Light' : 'Dark' }}</span>
                     </button>
                     <button
                         type="button"
-                        class="btn btn-secondary btn-sm w-full"
+                        class="btn btn-secondary"
+                        :class="ui.sidebarCollapsed ? 'size-9 !min-h-0 !p-0' : 'btn-sm w-full'"
                         :disabled="signingOut"
+                        :aria-label="ui.sidebarCollapsed ? 'Sign out' : undefined"
                         @click="requestSignOut"
+                        @pointerenter="showRailTooltip('Sign out', $event)"
+                        @pointerleave="hideRailTooltip"
+                        @focus="showRailTooltip('Sign out', $event)"
+                        @blur="hideRailTooltip"
                     >
-                        <LogOut class="size-3.5" aria-hidden="true" />
-                        Sign out
+                        <LogOut class="size-4" aria-hidden="true" />
+                        <span v-if="!ui.sidebarCollapsed">Sign out</span>
                     </button>
                 </div>
             </div>
         </aside>
+
+        <!-- Collapsed sidebar floating tooltip -->
+        <Teleport to="body">
+            <div
+                v-if="railTooltip && ui.sidebarCollapsed"
+                role="tooltip"
+                class="pointer-events-none fixed z-50 -translate-y-1/2 rounded-full border border-line bg-btn px-3 py-1.5 text-xs font-medium whitespace-nowrap text-btn-fg shadow-[var(--float-shadow)]"
+                :style="{ left: `${railTooltip.left}px`, top: `${railTooltip.top}px` }"
+            >
+                {{ railTooltip.label }}
+            </div>
+        </Teleport>
 
         <!-- Mobile drawer -->
         <Teleport to="body">
@@ -230,7 +356,7 @@ onBeforeUnmount(() => {
                                     type="button"
                                     class="btn btn-secondary btn-sm w-full"
                                     :aria-label="ui.theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'"
-                                    @click="ui.toggleTheme()"
+                                    @click="ui.toggleTheme($event)"
                                 >
                                     <Sun v-if="ui.theme === 'dark'" class="size-3.5" aria-hidden="true" />
                                     <Moon v-else class="size-3.5" aria-hidden="true" />
@@ -252,7 +378,10 @@ onBeforeUnmount(() => {
             </Transition>
         </Teleport>
 
-        <div class="relative z-10 lg:pl-[268px]">
+        <div
+            class="relative z-10 transition-[padding] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+            :class="ui.sidebarCollapsed ? 'lg:pl-[80px]' : 'lg:pl-[268px]'"
+        >
             <!-- Mobile header -->
             <header
                 class="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-line bg-bg/85 px-4 backdrop-blur-xl sm:px-6 lg:hidden"
@@ -270,14 +399,14 @@ onBeforeUnmount(() => {
                     type="button"
                     class="icon-btn"
                     :aria-label="ui.theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'"
-                    @click="ui.toggleTheme()"
+                    @click="ui.toggleTheme($event)"
                 >
                     <Sun v-if="ui.theme === 'dark'" class="size-[18px]" :stroke-width="1.75" aria-hidden="true" />
                     <Moon v-else class="size-[18px]" :stroke-width="1.75" aria-hidden="true" />
                 </button>
             </header>
 
-            <main class="mx-auto w-full max-w-[1200px] px-4 py-7 sm:px-6 lg:px-10 lg:py-10">
+            <main class="mx-auto w-full max-w-[1680px] px-4 py-5 sm:px-6 lg:px-7 lg:py-6 2xl:px-8">
                 <RouterView />
             </main>
         </div>

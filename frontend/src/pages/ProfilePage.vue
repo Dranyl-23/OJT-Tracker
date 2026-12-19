@@ -176,7 +176,7 @@ onMounted(load);
             <ErrorState :message="loadError" :show-retry="false" />
         </div>
 
-        <div v-else class="grid gap-6 xl:grid-cols-2">
+        <div v-else class="grid gap-4 sm:gap-5 xl:grid-cols-2">
             <!-- Account -->
             <section class="card card-pad">
                 <div class="flex items-start gap-3">
