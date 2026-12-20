@@ -165,7 +165,7 @@ The bundled compose file listens on plain HTTP and is meant for localhost/demo u
 3. Configure outbound mail (`MAIL_MAILER=smtp`, leave `MAIL_SCHEME=` empty so Laravel picks `smtps` on `465` or STARTTLS on `587`, set `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS`) so Forgot Password links work, then set `AUTH_REQUIRE_EMAIL_VERIFICATION=true` when you want public sign-ups to verify their email address.
 4. Keep `APP_DEBUG=false`, `APP_ENV=production`, and a persistent `APP_KEY` stored in a secret manager. Losing/changing `APP_KEY` invalidates sessions (and encrypted session payloads).
 5. Add HSTS at the TLS edge. Review the CSP in `frontend/nginx.conf` if you add external assets. Optionally configure Google OAuth (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, with Authorized Redirect URI `{APP_URL}/api/auth/google/callback` in Google Cloud Console) to enable **"Continue with Google"** — public legal pages are built into `{FRONTEND_URL}/privacy-policy` and `{FRONTEND_URL}/terms` for OAuth Consent Screen branding links.
-6. For horizontal scaling across multiple nodes, externalize `mysql` to managed MySQL, switch `SESSION_DRIVER`/`CACHE_STORE`/`QUEUE_CONNECTION` to Redis, and set `AVATAR_DISK=s3` with object storage (`league/flysystem-aws-s3-v3`). Single-VPS deployments already run PHP-FPM + OPcache + async mail queues out of the box.
+6. For horizontal scaling across multiple nodes, see **Section 8** below (`docker-compose.scale.yml`, Cloudflare R2 `AVATAR_DISK=s3`, Redis, Managed MySQL TLS, and Nginx/Cloudflare load balancing). Single-VPS deployments run PHP-FPM + OPcache + Redis + async mail queues out of the box.
 7. Only expose the TLS edge; keep MySQL and the backend on the private network. `TRUSTED_PROXIES=*` in Compose is safe only while the backend is unpublished.
 
 ### 4.4 Non-Docker production sketch (php-fpm + nginx)
@@ -298,13 +298,84 @@ Still back up `.env` (especially `APP_KEY` and DB passwords) separately in a pas
 
 ## 7. Monitoring and health
 
-- `GET /api/health` checks MySQL connectivity and private avatar storage (`200 ok` / `503 error`). Wire Cloudflare Health Checks or UptimeRobot to `https://dutytracker.chainbudget.cc/api/health`.
+- `GET /api/health` checks MySQL connectivity, private avatar storage (`local` or `s3`), and Redis (`ok` when active, `skipped` when unused) (`200 ok` / `503 error`). Wire Cloudflare Health Checks or UptimeRobot to `https://dutytracker.chainbudget.cc/api/health`.
 - Error monitoring: set `SENTRY_DSN` (Sentry Free / GlitchTip), `ERROR_ALERT_EMAIL`, and/or `ERROR_ALERT_WEBHOOK_URL` in `.env` for deduplicated PHP/Vue error alerts (no heavy monitoring container needed on the 836 MiB VM).
 - Laravel also registers `/up` (framework health route) on the backend, useful for php-fpm probes; it is not proxied by the bundled nginx.
 - Compose logs: `LOG_CHANNEL=stderr`; non-Docker production logs go to `backend/storage/logs/laravel.log` unless `LOG_CHANNEL` is changed. Watch for 5xx responses, 419/429 spikes (expired CSRF / rate limits) and disk usage for the logs.
 - CI: `.github/workflows/tests.yml` runs the backend suite on PHP 8.3/8.4/8.5 and the frontend production build on Node 22.
 
-## 8. Production go-live checklist
+## 8. Horizontal scaling: Cloudflare R2, Redis, Managed MySQL, and Load Balancing
+
+### 8.1 Offload avatars to Cloudflare R2 (`AVATAR_DISK=s3`)
+
+1. Create a private Cloudflare R2 bucket (for example `ojt-tracker-avatars`) and generate an R2 API Token with **Object Read & Write** permissions scoped to that bucket.
+2. Add the credentials to root `.env` (keep `AVATAR_DISK=local` during initial upload if migrating existing files):
+
+```env
+AVATAR_DISK=local
+AWS_ACCESS_KEY_ID=<r2-access-key-id>
+AWS_SECRET_ACCESS_KEY=<r2-secret-access-key>
+AWS_DEFAULT_REGION=auto
+AWS_BUCKET=ojt-tracker-avatars
+AWS_ENDPOINT=https://<ACCOUNT_ID>.r2.cloudflarestorage.com
+AWS_USE_PATH_STYLE_ENDPOINT=false
+```
+
+3. Test credentials and copy existing local photos cleanly to R2:
+
+```bash
+docker compose up -d --build --wait backend queue scheduler
+docker compose exec backend php artisan ojt:sync-avatars --from=local --to=s3 --dry-run
+docker compose exec backend php artisan ojt:sync-avatars --from=local --to=s3
+```
+
+4. Set `AVATAR_DISK=s3` in `.env`, apply with `docker compose up -d --wait`, verify `/api/health` returns `"storage":"ok"`, and test viewing/uploading an avatar on **Profile**. Keep the R2 bucket private — `/api/profile/avatar` streams objects privately after checking auth.
+
+### 8.2 Sessions, cache, and queues on Redis
+
+Compose includes a lightweight `redis:7-alpine` service (`64 MB` cap, `noeviction`, AOF persistence) and compiles `phpredis` into the backend image (`predis/predis` is also bundled for environments without `ext-redis`):
+
+```env
+SESSION_DRIVER=redis
+CACHE_STORE=redis
+QUEUE_CONNECTION=redis
+REDIS_CLIENT=phpredis
+REDIS_HOST=redis
+REDIS_PORT=6379
+REDIS_PASSWORD=
+```
+
+To point to an external Managed Redis (e.g., Upstash or Azure Cache for Redis) instead of the local container, set `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD`, and `REDIS_SCHEME=tls` (or `REDIS_URL=rediss://...`).
+
+### 8.3 Managed MySQL 8 (e.g., Azure Database for MySQL Flexible Server)
+
+1. Provision a MySQL 8 Flexible Server and create database `ojt_tracker` (`utf8mb4` / `utf8mb4_unicode_ci`).
+2. Take a snapshot on the current host with `./scripts/backup.sh`, pause writes (`docker compose stop frontend backend queue scheduler`), import `mysql.sql.gz` into the Managed MySQL host, and verify row counts.
+3. Update `.env`:
+
+```env
+DB_HOST=<server>.mysql.database.azure.com
+DB_PORT=3306
+DB_DATABASE=ojt_tracker
+DB_USERNAME=<user>
+DB_PASSWORD=<password>
+MYSQL_ATTR_SSL_CA=/etc/ssl/certs/ca-certificates.crt
+```
+
+4. Deploy without the local `mysql`/`redis` containers using `docker-compose.scale.yml` (once both DB and Redis are externalized; only one `scheduler` replica should run across the fleet). `./scripts/backup.sh` and `./scripts/restore.sh` automatically detect external `DB_HOST` and use TLS (`--no-tablespaces --set-gtid-purged=OFF`).
+
+### 8.4 Container-level and multi-VM load balancing
+
+- **Container pool (single host):** `frontend/nginx.conf.template` configures `resolver 127.0.0.11 valid=10s ipv6=off` and retries `backend` replicas automatically on connection/502/503/504 errors (`proxy_next_upstream`):
+
+  ```bash
+  # Requires AVATAR_DISK=s3 and shared Redis/MySQL so replicas are stateless
+  docker compose up -d --scale backend=2 --wait
+  ```
+
+- **External-DB + Multi-replica + Cloudflare Tunnel HA:** run `docker-compose.scale.yml` on each app VM (`--profile tunnel` starts an outbound `cloudflared` replica connecting to your Cloudflare Tunnel via `CLOUDFLARE_TUNNEL_TOKEN`), or place multiple VMs behind **Cloudflare Load Balancing** targeting `/api/health`.
+
+## 9. Production go-live checklist
 
 - [ ] `APP_ENV=production`, `APP_DEBUG=false`, fresh persistent `APP_KEY` stored in a secret manager.
 - [ ] Strong unique MySQL credentials; database not reachable from the internet.

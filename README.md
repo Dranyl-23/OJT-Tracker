@@ -101,7 +101,7 @@ Run each from the stated directory.
 | Frontend production build | `cd frontend && npm run build` (output in `frontend/dist`) |
 | Frontend preview with `/api` proxy | `cd frontend && npm run preview` → `http://localhost:4173` |
 
-Last verified state (2026-12-20): **193 backend tests / 2185 assertions passing**, Pint clean,
+Last verified state (2026-12-20): **196 backend tests / 2243 assertions passing**, Pint clean,
 `php artisan optimize` succeeds, `docker compose config -q` and POSIX shell syntax checks pass,
 headless Chrome strict-CSP E2E passes (`0` CSP violations, `0` runtime errors, `0` HTTP 500s),
 plus **112/112 HTTP smoke checks** from the earlier split/Compose verification runs.
@@ -109,13 +109,7 @@ Details: [docs/08-test-report.md](docs/08-test-report.md).
 
 ## Docker Compose (local/demo full stack)
 
-Runs MySQL 8.4, the Laravel API (`php:8.4-fpm-alpine` + internal nginx + OPcache + GD, port not
-published), a lightweight `queue` worker (`QUEUE_CONNECTION=database`), a `scheduler` container
-(`php artisan schedule:work` for overdue open-session reminders), and nginx serving the built
-SPA plus an `/api` proxy (strict CSP without `'unsafe-inline'`) on **http://localhost:8080** with
-`json-file` log rotation (`10m × 3`). The backend entrypoint waits for MySQL connectivity before
-running migrations, while `queue` and `scheduler` wait for `backend` healthy. Use
-`./scripts/backup.sh` and `./scripts/restore.sh` for snapshot backups and scratch restore drills.
+Runs MySQL 8.4, Redis 7 (`redis:7-alpine` for sessions, cache, and queue), the Laravel API (`php:8.4-fpm-alpine` + internal nginx + OPcache + GD + `phpredis` + `ca-certificates`, port not published), a lightweight `queue` worker (`QUEUE_CONNECTION=redis`), a `scheduler` container (`php artisan schedule:work` for overdue open-session reminders), and nginx serving the built SPA plus a dynamic DNS load-balanced `/api` proxy (strict CSP without `'unsafe-inline'`) on **http://localhost:8080** with `json-file` log rotation (`10m × 3`). The backend entrypoint waits for MySQL (with optional `MYSQL_ATTR_SSL_CA` TLS verification) before running migrations, while `queue` and `scheduler` wait for `backend` healthy. Use `./scripts/backup.sh` and `./scripts/restore.sh` for snapshot backups and scratch restore drills (local or external Managed MySQL), and see `docker-compose.scale.yml` when scaling out to external Managed MySQL/Redis + Cloudflare R2 (`AVATAR_DISK=s3`) + `--scale backend=N`.
 
 ```powershell
 Copy-Item .env.example .env     # bash: cp .env.example .env
@@ -139,10 +133,10 @@ docker compose ps
 
 | File | Used by | Key variables |
 |---|---|---|
-| `backend/.env` (from `backend/.env.example`) | Local API | `APP_KEY`, `DB_*`, `FRONTEND_URL` (allowed SPA origins, comma-separated), `TRUSTED_PROXIES`, `MAIL_*`, `AUTH_REQUIRE_EMAIL_VERIFICATION`, `AVATAR_DISK`, `GOOGLE_*`, `TURNSTILE_*`, `SENTRY_DSN`, `ERROR_ALERT_*`, `CLIENT_ERROR_REPORTING_ENABLED`, session/cookie settings |
+| `backend/.env` (from `backend/.env.example`) | Local API | `APP_KEY`, `DB_*`, `MYSQL_ATTR_SSL_CA`, `FRONTEND_URL` (allowed SPA origins, comma-separated), `TRUSTED_PROXIES`, `MAIL_*`, `AUTH_REQUIRE_EMAIL_VERIFICATION`, `AVATAR_DISK`, `AWS_*`, `REDIS_*`, `GOOGLE_*`, `TURNSTILE_*`, `SENTRY_DSN`, `ERROR_ALERT_*`, `CLIENT_ERROR_REPORTING_ENABLED`, session/cookie settings |
 | `frontend/.env.development` (committed) | Vite dev server | `VITE_API_BASE_URL=http://localhost:8000/api` |
 | `frontend/.env.production` (committed) | Production build | `VITE_API_BASE_URL=/api` (same-origin via nginx/preview proxy) |
-| root `.env` (from root `.env.example`) | Docker Compose only | `APP_PORT`, `APP_KEY`, `DB_*` credentials, `SESSION_*`, `FRONTEND_URL`, `QUEUE_CONNECTION`, `MAIL_*`, `AUTH_REQUIRE_EMAIL_VERIFICATION`, `AVATAR_DISK`, `GOOGLE_*`, `TURNSTILE_*`, `SENTRY_DSN`, `ERROR_ALERT_*`, `CLIENT_ERROR_REPORTING_ENABLED`, `BACKUP_*` |
+| root `.env` (from root `.env.example`) | Docker Compose only | `APP_PORT`, `APP_KEY`, `DB_*` & `MYSQL_ATTR_SSL_CA`, `SESSION_*`, `CACHE_STORE`, `QUEUE_CONNECTION`, `REDIS_*`, `FRONTEND_URL`, `MAIL_*`, `AUTH_REQUIRE_EMAIL_VERIFICATION`, `AVATAR_DISK`, `AWS_*`, `API_UPSTREAM`, `BACKEND_REPLICAS`, `CLOUDFLARE_TUNNEL_TOKEN`, `GOOGLE_*`, `TURNSTILE_*`, `SENTRY_DSN`, `ERROR_ALERT_*`, `CLIENT_ERROR_REPORTING_ENABLED`, `BACKUP_*` |
 
 Secrets and real `.env` files are git-ignored. `VITE_*` values are inlined at build time — never put
 secrets there.

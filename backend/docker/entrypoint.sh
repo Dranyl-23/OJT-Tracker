@@ -36,6 +36,15 @@ wait_for_database() {
 
     while ! run_as_app php -r '
         try {
+            $options = [PDO::ATTR_TIMEOUT => 3];
+            $sslCa = getenv("MYSQL_ATTR_SSL_CA");
+            if (is_string($sslCa) && $sslCa !== "") {
+                $sslAttr = defined("Pdo\\Mysql::ATTR_SSL_CA")
+                    ? constant("Pdo\\Mysql::ATTR_SSL_CA")
+                    : PDO::MYSQL_ATTR_SSL_CA;
+                $options[$sslAttr] = $sslCa;
+            }
+
             new PDO(
                 sprintf(
                     "mysql:host=%s;port=%s;dbname=%s",
@@ -45,7 +54,7 @@ wait_for_database() {
                 ),
                 getenv("DB_USERNAME") ?: "",
                 getenv("DB_PASSWORD") ?: "",
-                [PDO::ATTR_TIMEOUT => 3]
+                $options
             );
             exit(0);
         } catch (Throwable $e) {

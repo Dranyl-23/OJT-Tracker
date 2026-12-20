@@ -31,8 +31,8 @@ php artisan test
 Result:
 
 ```
-Tests:    193 passed (2185 assertions)
-Duration: ~14.4s
+Tests:    196 passed (2243 assertions)
+Duration: ~14.3s
 ```
 
 All tests use in-memory SQLite and `RefreshDatabase`; no MySQL state is touched. `vendor/bin/pint` reports no style violations.
@@ -59,8 +59,9 @@ Test files and focus:
 | `tests/Feature/SecurityAndMonitoringTest.php` | `/api/config` & `/api/health` (DB + private storage checks), Turnstile fail-closed `siteverify` on register/forgot/reset-password, and `POST /api/client-errors` → `ReportExceptionJob` Sentry/webhook/email dispatch |
 | `tests/Feature/AnalyticsFiltersAndAccountDataTest.php` | Dashboard/report analytics payloads (weekly rendered-vs-target skipping calendar overrides, regular/OT split, punctuality rate/streak/avg delay), SQL LIKE wildcard-safe search & flag filters (`/api/attendance`, `/api/activities`), complete personal ZIP export (`GET /api/profile/export` with CSV formula neutralization + audit), and password/confirmation-gated permanent account erasure (`DELETE /api/profile`) |
 | `tests/Feature/GoogleOAuthAndTwoFactorTest.php` | `/api/config` `oauth.google` secret-safe exposure, Socialite Google OAuth onboarding (`password = null`, verified email, initial policy) & verified email account linking, TOTP setup/confirm/recovery-codes/disable lifecycle, `/api/login` → `/api/two-factor-challenge` (TOTP & single-use recovery code replay prevention), Google OAuth + 2FA challenge gating, and passwordless account deletion |
+| `tests/Feature/ScaleAndExternalStorageTest.php` | Private S3/R2 avatar lifecycle (`Storage::fake('s3')` upload, private stream headers, replacement, ZIP export, account erasure), `ojt:sync-avatars` (`--dry-run`, copy, skip existing, `--delete-source`), stateless `/api/health` (`Set-Cookie` omitted), and Redis/storage failure `503` probes |
 
-Earlier in the project (pre-split monolith) the suite stood at **156 tests / 1612 assertions**, all passing after fixing the issues listed in section 5. The split added `CrossOriginAuthTest` (9 tests / 52 assertions), replaced the obsolete SPA-shell test with `test_backend_no_longer_serves_the_spa_shell`, Compose validation added a registration-response `role` assertion in `AuthTest`, profile avatar support added 4 tests (`169 / 1747`), public auth lifecycle flows added 2 feature tests (`171 / 1812`), the production hardening pass added `AvatarImageServiceTest` (2 unit tests) + database-queued notification delivery (`1` feature test) + avatar cache-header/optimization assertions (`174 / 1832`), the multi-term / calendar-override / open-session-reminder / Turnstile / error-monitoring release added 7 tests (`181 / 1959`), the analytics charts, filtering presets, ZIP archive, and account deletion release added 5 tests (`186 / 2071`), and Google OAuth + TOTP 2FA added `TwoFactorServiceTest` (1 unit test) + `GoogleOAuthAndTwoFactorTest` (6 feature tests) for a final total of **193 / 2185**.
+Earlier in the project (pre-split monolith) the suite stood at **156 tests / 1612 assertions**, all passing after fixing the issues listed in section 5. The split added `CrossOriginAuthTest` (9 tests / 52 assertions), replaced the obsolete SPA-shell test with `test_backend_no_longer_serves_the_spa_shell`, Compose validation added a registration-response `role` assertion in `AuthTest`, profile avatar support added 4 tests (`169 / 1747`), public auth lifecycle flows added 2 feature tests (`171 / 1812`), the production hardening pass added `AvatarImageServiceTest` (2 unit tests) + database-queued notification delivery (`1` feature test) + avatar cache-header/optimization assertions (`174 / 1832`), the multi-term / calendar-override / open-session-reminder / Turnstile / error-monitoring release added 7 tests (`181 / 1959`), the analytics charts, filtering presets, ZIP archive, and account deletion release added 5 tests (`186 / 2071`), Google OAuth + TOTP 2FA added `TwoFactorServiceTest` (1 unit test) + `GoogleOAuthAndTwoFactorTest` (6 feature tests) (`193 / 2185`), and external object storage / Redis health / avatar sync readiness added `ScaleAndExternalStorageTest` (3 feature tests) for a final total of **196 / 2243**.
 
 ## 3. End-to-end smoke tests
 

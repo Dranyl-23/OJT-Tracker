@@ -125,8 +125,55 @@ read_env_value() {
 
 DB_DATABASE="${DB_DATABASE:-$(read_env_value DB_DATABASE)}"
 DB_DATABASE="${DB_DATABASE:-ojt_tracker}"
+DB_HOST="${DB_HOST:-$(read_env_value DB_HOST)}"
+DB_HOST="${DB_HOST:-mysql}"
+DB_PORT="${DB_PORT:-$(read_env_value DB_PORT)}"
+DB_PORT="${DB_PORT:-3306}"
+DB_USERNAME="${DB_USERNAME:-$(read_env_value DB_USERNAME)}"
+DB_USERNAME="${DB_USERNAME:-ojt}"
+DB_PASSWORD="${DB_PASSWORD:-$(read_env_value DB_PASSWORD)}"
+MYSQL_ATTR_SSL_CA="${MYSQL_ATTR_SSL_CA:-$(read_env_value MYSQL_ATTR_SSL_CA)}"
+AVATAR_DISK="${AVATAR_DISK:-$(read_env_value AVATAR_DISK)}"
+AVATAR_DISK="${AVATAR_DISK:-local}"
 PROJECT_NAME="${COMPOSE_PROJECT_NAME:-$(read_env_value COMPOSE_PROJECT_NAME)}"
 PROJECT_NAME="${PROJECT_NAME:-ojt-duty-hours-tracker}"
+
+run_mysql_cmd() {
+    local target_schema="${1:-}"
+    local mysql_container
+    mysql_container="$(docker compose ps -q mysql 2>/dev/null || true)"
+
+    if [[ "$DB_HOST" == "mysql" || "$DB_HOST" == "127.0.0.1" || "$DB_HOST" == "localhost" ]] && [[ -n "$mysql_container" ]]; then
+        if [[ -n "$target_schema" ]]; then
+            docker compose exec -T mysql sh -c \
+                'exec mysql -uroot -p"$MYSQL_ROOT_PASSWORD" "$1"' _ "$target_schema"
+        else
+            docker compose exec -T mysql sh -c \
+                'exec mysql -uroot -p"$MYSQL_ROOT_PASSWORD"'
+        fi
+        return
+    fi
+
+    if [[ "$DB_HOST" == "mysql" ]]; then
+        echo "ERROR: mysql container is not running and external DB_HOST is not configured." >&2
+        exit 1
+    fi
+
+    local ssl_flags=(--ssl-mode=REQUIRED)
+    local docker_ssl_mounts=()
+    if [[ -n "$MYSQL_ATTR_SSL_CA" && -f "$MYSQL_ATTR_SSL_CA" ]]; then
+        docker_ssl_mounts=(-v "${MYSQL_ATTR_SSL_CA}:/tmp/mysql-ca.crt:ro")
+        ssl_flags=(--ssl-mode=VERIFY_CA --ssl-ca=/tmp/mysql-ca.crt)
+    fi
+
+    if [[ -n "$target_schema" ]]; then
+        docker run --rm -i --network host "${docker_ssl_mounts[@]}" -e MYSQL_PWD="$DB_PASSWORD" mysql:8.4 \
+            mysql -h "$DB_HOST" -P "$DB_PORT" -u "$DB_USERNAME" "${ssl_flags[@]}" "$target_schema"
+    else
+        docker run --rm -i --network host "${docker_ssl_mounts[@]}" -e MYSQL_PWD="$DB_PASSWORD" mysql:8.4 \
+            mysql -h "$DB_HOST" -P "$DB_PORT" -u "$DB_USERNAME" "${ssl_flags[@]}"
+    fi
+}
 
 cd "$PROJECT_DIR"
 
@@ -137,24 +184,20 @@ if [[ -n "$TARGET_DB" ]]; then
     fi
 
     echo "[2/3] Creating scratch database (${TARGET_DB}) and restoring dump..."
-    docker compose exec -T mysql sh -c \
-        'exec mysql -uroot -p"$MYSQL_ROOT_PASSWORD" -e "CREATE DATABASE IF NOT EXISTS \`'"${TARGET_DB}"'\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"'
+    run_mysql_cmd <<< "CREATE DATABASE IF NOT EXISTS \`${TARGET_DB}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
 
-    gzip -dc "${BACKUP_PATH}/mysql.sql.gz" | docker compose exec -T mysql sh -c \
-        'exec mysql -uroot -p"$MYSQL_ROOT_PASSWORD" "$1"' _ "$TARGET_DB"
+    gzip -dc "${BACKUP_PATH}/mysql.sql.gz" | run_mysql_cmd "$TARGET_DB"
 
     echo "[3/3] Scratch restore counts for ${TARGET_DB}:"
-    docker compose exec -T mysql sh -c \
-        'exec mysql -uroot -p"$MYSQL_ROOT_PASSWORD" -D "$1" -e "SELECT (SELECT COUNT(*) FROM users) AS users, (SELECT COUNT(*) FROM ojt_policies) AS policies, (SELECT COUNT(*) FROM attendance_records) AS attendance_records, (SELECT COUNT(*) FROM activity_logs) AS activity_logs, (SELECT COUNT(*) FROM audit_logs) AS audit_logs;"' \
-        _ "$TARGET_DB"
+    run_mysql_cmd "$TARGET_DB" <<< "SELECT (SELECT COUNT(*) FROM users) AS users, (SELECT COUNT(*) FROM ojt_policies) AS policies, (SELECT COUNT(*) FROM attendance_records) AS attendance_records, (SELECT COUNT(*) FROM activity_logs) AS activity_logs, (SELECT COUNT(*) FROM audit_logs) AS audit_logs;"
 
     echo "Scratch restore drill completed. Drop it when finished with:"
-    echo "  docker compose exec -T mysql sh -c 'exec mysql -uroot -p\"\$MYSQL_ROOT_PASSWORD\" -e \"DROP DATABASE \`${TARGET_DB}\`;\"'"
+    echo "  DROP DATABASE \`${TARGET_DB}\`;"
     exit 0
 fi
 
 if [[ "$ASSUME_YES" -ne 1 ]]; then
-    read -r -p "This will overwrite live database '${DB_DATABASE}' and private storage from ${BACKUP_PATH}. Continue? [y/N] " reply
+    read -r -p "This will overwrite live database '${DB_DATABASE}' (${DB_HOST}:${DB_PORT}) and private storage from ${BACKUP_PATH}. Continue? [y/N] " reply
     if [[ ! "$reply" =~ ^[Yy]$ ]]; then
         echo "Aborted."
         exit 1
@@ -172,19 +215,20 @@ if [[ ${#STOP_SERVICES[@]} -gt 0 ]]; then
     docker compose stop "${STOP_SERVICES[@]}"
 fi
 
-gzip -dc "${BACKUP_PATH}/mysql.sql.gz" | docker compose exec -T mysql sh -c \
-    'exec mysql -uroot -p"$MYSQL_ROOT_PASSWORD" "$1"' _ "$DB_DATABASE"
+gzip -dc "${BACKUP_PATH}/mysql.sql.gz" | run_mysql_cmd "$DB_DATABASE"
 
 VOLUME_NAME="$(docker volume ls -q --filter "label=com.docker.compose.project=${PROJECT_NAME}" --filter "label=com.docker.compose.volume=backend_storage" | head -n 1 || true)"
 VOLUME_NAME="${VOLUME_NAME:-${PROJECT_NAME}_backend_storage}"
-if ! docker volume inspect "$VOLUME_NAME" >/dev/null 2>&1; then
+if docker volume inspect "$VOLUME_NAME" >/dev/null 2>&1; then
+    docker run --rm -i -v "${VOLUME_NAME}:/target" alpine:3.21 sh -c \
+        'find /target -mindepth 1 -delete && tar -xzf - -C /target && chown -R 82:82 /target' \
+        < "${BACKUP_PATH}/backend-storage.tar.gz"
+elif [[ "$AVATAR_DISK" == "s3" ]]; then
+    echo "Note: AVATAR_DISK=s3; restore bucket objects from your off-site S3/R2 snapshot if needed."
+else
     echo "ERROR: Could not locate ${VOLUME_NAME} volume." >&2
     exit 1
 fi
-
-docker run --rm -i -v "${VOLUME_NAME}:/target" alpine:3.21 sh -c \
-    'find /target -mindepth 1 -delete && tar -xzf - -C /target && chown -R 82:82 /target' \
-    < "${BACKUP_PATH}/backend-storage.tar.gz"
 
 echo "[3/3] Starting application services..."
 docker compose up -d backend queue scheduler frontend

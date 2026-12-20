@@ -30,6 +30,7 @@ WORKDIR /var/www/html
 # front-end to local php-fpm, and su-exec for dropping privileges cleanly.
 # dom/xml/mbstring/openssl/curl/pdo_sqlite are compiled into the base image.
 RUN apk add --no-cache \
+        ca-certificates \
         nginx \
         su-exec \
         freetype \
@@ -46,6 +47,8 @@ RUN apk add --no-cache \
         libzip-dev \
     && docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp \
     && docker-php-ext-install -j"$(nproc)" gd exif pdo_mysql opcache pcntl posix zip \
+    && pecl install redis \
+    && docker-php-ext-enable redis \
     && apk del .build-deps
 
 COPY --from=vendor /app /var/www/html

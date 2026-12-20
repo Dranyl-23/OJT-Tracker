@@ -17,7 +17,7 @@ Status legend:
 |---|---|---|---|---|
 | 1. Automated Backups & Server Hygiene | 1 | 2 | 0 | Backup/restore scripts, off-site sync, secret separation, log rotation |
 | 2. Backend Optimization | 2 | 1 | 1 | PHP-FPM + OPcache, async queues, avatar compression/EXIF strip, dashboard summary caching |
-| 3. Scalability & Load Balancing | 0 | 0 | 3 | RAM vertical scale, external storage/Redis/MySQL, nginx & Cloudflare load balancing |
+| 3. Scalability & Load Balancing | 0 | 2 | 1 | RAM vertical scale, external storage/Redis/MySQL, nginx & Cloudflare load balancing |
 | 4. Product & Domain Features | 2 | 0 | 2 | Supervisor portal, custom PH DTR PDFs, **reminders/holidays/terms**, **Google OAuth + 2FA** |
 | 5. UI/UX Enhancements | 2 | 0 | 1 | PWA, **interactive analytics charts**, **saved filters & self-service account/data export** |
 | 6. Security & Observability | 1 | 2 | 0 | **Cloudflare Turnstile**, **uptime + error monitoring**, **strict CSP without `'unsafe-inline'`** |
@@ -60,13 +60,13 @@ Status legend:
 
 - `[ ]` **Vertical scale RAM first**
   - When concurrent traffic across `Library-Management` and `OJT-Tracker` strains `server-vps` (`836 MiB` physical RAM / `4.0 GiB` swap), upgrade the VM tier (`2–4 GB` RAM) before adding distributed infrastructure.
-- `[ ]` **Externalize stateful storage before scaling out**
-  - **Avatars → Object Storage:** `AVATAR_DISK` is already abstracted in `config/filesystems.php`, `ProfileController`, and `docker-compose.yml`; still needed: install `league/flysystem-aws-s3-v3` and configure S3/Cloudflare R2/Azure Blob (`AVATAR_DISK=s3`).
-  - **Sessions & Cache → Redis:** Provision Redis and switch `SESSION_DRIVER=redis`, `CACHE_STORE=redis`, and optionally `QUEUE_CONNECTION=redis` to offload MySQL session churn and share sessions across nodes.
-  - **Managed MySQL:** Migrate the bundled `mysql:8.4` container to managed MySQL 8 (e.g., Azure Database for MySQL) with automated point-in-time recovery.
-- `[ ]` **Load Balancing**
-  - **Container-level:** Add a multi-upstream pool in `frontend/nginx.conf` across stateless `backend` replicas.
-  - **Multi-VM / Edge-level:** Run multiple `cloudflared` tunnel replicas or Cloudflare Load Balancing across app VMs once DB, Redis, and S3/R2 storage are externalized.
+- `[~]` **Externalize stateful storage before scaling out**
+  - **Done in repo (Avatars → Object Storage):** Installed `league/flysystem-aws-s3-v3`, wired `AWS_*` (R2/S3) variables across `docker-compose.yml` and `.env.example`, defaulted `AWS_DEFAULT_REGION=auto`, added S3-compatible `ojt:sync-avatars` migration command (`SyncAvatarsCommand`) with tests (`ScaleAndExternalStorageTest`), and verified private `/api/profile/avatar` streaming + ZIP exports via `Storage::fake('s3')`. *Remaining operator step:* create R2/S3 bucket & access keys, copy avatars via `ojt:sync-avatars`, and switch `AVATAR_DISK=s3`.
+  - **Done in repo (Sessions, Cache & Queue → Redis):** Installed `predis/predis` + compiled `phpredis` in `backend/Dockerfile`, added `REDIS_SCHEME` TLS support, added a memory-capped `redis:7-alpine` service + Redis-capable `queue:work` command to `docker-compose.yml`, updated `/api/health` to verify active Redis connections (`503` on failure, `skipped` when unused), and documented managed Redis cutover. *Remaining operator step:* rebuild Compose on `server-vps` (or point `.env` to external Managed Redis).
+  - **Done in repo (Managed MySQL readiness):** Added `ca-certificates` to `backend/Dockerfile`, TLS `MYSQL_ATTR_SSL_CA` support in `backend/docker/entrypoint.sh` and `.env.example`, external-DB support in `scripts/backup.sh` and `scripts/restore.sh`, and `docker-compose.scale.yml` to disable bundled `mysql`/`redis` containers cleanly. *Remaining operator step:* provision Managed MySQL 8 (e.g. Azure Database for MySQL) and migrate the database dump when moving off single-node Compose.
+- `[~]` **Load Balancing**
+  - **Done (Container-level):** Updated `frontend/Dockerfile` and `frontend/nginx.conf.template` with dynamic Docker DNS resolution (`resolver 127.0.0.11 valid=10s`) and `proxy_next_upstream` failover across stateless `--scale backend=N` replicas, plus added `docker-compose.scale.yml`.
+  - **Ready in docs/Compose (Multi-VM / Edge-level):** Documented multi-VM `cloudflared` tunnel replicas (`--profile tunnel` in `docker-compose.scale.yml`) and Cloudflare Load Balancing health-check integration in `docs/06-deployment-and-backup.md`. *Remaining operator step:* provision additional VM(s) and Cloudflare Load Balancer when scaling beyond a single node.
 
 ---
 

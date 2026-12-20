@@ -1,0 +1,44 @@
+# Horizontal scale & external stateful infrastructure override:
+#
+# Use when moving MySQL -> Managed MySQL (e.g. Azure Database for MySQL),
+# Redis -> Managed Redis (or keep local Redis), Avatars -> Cloudflare R2 / S3
+# (AVATAR_DISK=s3), and running stateless backend replicas + optional cloudflared:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.scale.yml up -d --build --wait
+#   # Include Cloudflare Tunnel sidecar (requires CLOUDFLARE_TUNNEL_TOKEN in .env):
+#   docker compose -f docker-compose.yml -f docker-compose.scale.yml --profile tunnel up -d --build --wait
+#
+# Note: only one scheduler instance should run across the fleet (leave scheduler
+# replicas at 1, or run scheduler on a single designated node).
+
+services:
+  mysql:
+    profiles: ["local-only"]
+
+  redis:
+    profiles: ["local-only"]
+
+  backend:
+    depends_on: !reset {}
+    deploy:
+      replicas: ${BACKEND_REPLICAS:-2}
+
+  queue:
+    deploy:
+      replicas: ${QUEUE_REPLICAS:-1}
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    profiles: ["tunnel"]
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    command: ["tunnel", "--no-autoupdate", "run", "--token", "${CLOUDFLARE_TUNNEL_TOKEN:-}"]
+    depends_on:
+      frontend:
+        condition: service_healthy
+    networks:
+      - ojt

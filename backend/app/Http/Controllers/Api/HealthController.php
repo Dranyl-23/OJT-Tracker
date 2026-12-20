@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Redis;
 use Illuminate\Support\Facades\Storage;
 use Throwable;
 
@@ -14,6 +15,7 @@ class HealthController extends Controller
     {
         $dbStatus = 'ok';
         $storageStatus = 'ok';
+        $redisStatus = 'skipped';
 
         try {
             DB::select('select 1');
@@ -27,12 +29,40 @@ class HealthController extends Controller
             $storageStatus = 'unavailable';
         }
 
-        $healthy = $dbStatus === 'ok' && $storageStatus === 'ok';
+        $redisConnections = [];
+        if ((string) config('session.driver') === 'redis') {
+            $redisConnections[] = (string) (config('session.connection') ?: 'default');
+        }
+        if ((string) config('cache.default') === 'redis') {
+            $redisConnections[] = (string) config('cache.stores.redis.connection', 'cache');
+        }
+        if ((string) config('queue.default') === 'redis') {
+            $redisConnections[] = (string) config('queue.connections.redis.connection', 'default');
+        }
+
+        $redisConnections = array_values(array_unique(array_filter($redisConnections, fn (string $c): bool => $c !== '')));
+
+        if ($redisConnections !== []) {
+            $redisStatus = 'ok';
+
+            try {
+                foreach ($redisConnections as $connection) {
+                    Redis::connection($connection)->ping();
+                }
+            } catch (Throwable) {
+                $redisStatus = 'unavailable';
+            }
+        }
+
+        $healthy = $dbStatus === 'ok'
+            && $storageStatus === 'ok'
+            && $redisStatus !== 'unavailable';
 
         return response()->json([
             'status' => $healthy ? 'ok' : 'error',
             'database' => $dbStatus,
             'storage' => $storageStatus,
+            'redis' => $redisStatus,
             'timestamp' => now('UTC')->toIso8601ZuluString(),
         ], $healthy ? 200 : 503);
     }

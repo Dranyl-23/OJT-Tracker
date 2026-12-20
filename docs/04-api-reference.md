@@ -73,7 +73,7 @@ Authenticated throttles are keyed per user.
 
 | Method | Path | Auth | Description |
 |---|---|---|---|
-| GET | `/api/health` | Public | Checks database (`select 1`) and private avatar storage readiness. `200` → `{ "status": "ok", "database": "ok", "storage": "ok", "timestamp": "..." }`; `503` → `{ "status": "error", "database": "...", "storage": "..." }`. |
+| GET | `/api/health` | Public | Checks database (`select 1`), private avatar storage disk, and Redis (when `session.driver`, `cache.default`, or `queue.default` is `redis`, else `"skipped"`). `200` → `{ "status": "ok", "database": "ok", "storage": "ok", "redis": "ok"|"skipped", "timestamp": "..." }`; `503` → `{ "status": "error", "database": "...", "storage": "...", "redis": "..." }`. |
 | GET | `/api/config` | Public | Exposes non-secret SPA runtime configuration: `{ "data": { "turnstile": { "enabled": bool, "site_key": string\|null }, "oauth": { "google": bool }, "client_error_reporting": bool } }`. |
 | POST | `/api/client-errors` | Public (`throttle:15,1`) | Accepts validated frontend runtime errors (`message` ≤1000, optional `source`, `stack`, `route`, `component`, `level`), logs warning, and forwards deduplicated alerts when `SENTRY_DSN` / `ERROR_ALERT_EMAIL` / `ERROR_ALERT_WEBHOOK_URL` is configured (`202`). |
 | GET | `/api/csrf-cookie` | Public (`web` middleware) | `204 No Content`. Starts the session and queues the readable `XSRF-TOKEN` cookie. Call before the first guest mutation (login/register). |

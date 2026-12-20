@@ -19,7 +19,12 @@ use App\Http\Controllers\Api\SettingsController;
 use App\Http\Controllers\Api\TermController;
 use App\Http\Controllers\Api\TwoFactorController;
 use App\Http\Middleware\EnsureEmailIsVerifiedWhenRequired;
+use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
+use Illuminate\Cookie\Middleware\EncryptCookies;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
+use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Route;
+use Illuminate\View\Middleware\ShareErrorsFromSession;
 
 /*
 |--------------------------------------------------------------------------
@@ -30,7 +35,13 @@ use Illuminate\Support\Facades\Route;
 */
 
 Route::prefix('api')->group(function () {
-    Route::get('/health', HealthController::class);
+    Route::get('/health', HealthController::class)->withoutMiddleware([
+        EncryptCookies::class,
+        AddQueuedCookiesToResponse::class,
+        StartSession::class,
+        ShareErrorsFromSession::class,
+        PreventRequestForgery::class,
+    ]);
     Route::get('/config', ConfigController::class);
     Route::post('/client-errors', ClientErrorController::class)->middleware('throttle:15,1');
 
