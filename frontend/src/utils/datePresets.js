@@ -39,6 +39,59 @@ export function buildDatePresets(timezone, policyStartDate = null) {
     return presets;
 }
 
+/**
+ * Philippine OJT / payroll 15-day cutoff ranges anchored to the policy timezone.
+ */
+export function buildCutoffPresets(timezone) {
+    const today = todayInZone(timezone);
+    const [yearStr, monthStr, dayStr] = today.split('-');
+    const year = Number(yearStr);
+    const month = Number(monthStr);
+    const day = Number(dayStr);
+
+    if (!year || !month || !day) return [];
+
+    const pad = (n) => String(n).padStart(2, '0');
+    const currentYm = `${year}-${pad(month)}`;
+    const currentMonthLastDay = new Date(year, month, 0).getDate();
+
+    const firstHalf = {
+        key: 'cutoff_first',
+        label: `1st–15th (${currentYm})`,
+        from: `${currentYm}-01`,
+        to: `${currentYm}-15`,
+    };
+    const secondHalf = {
+        key: 'cutoff_second',
+        label: `16th–${currentMonthLastDay} (${currentYm})`,
+        from: `${currentYm}-16`,
+        to: `${currentYm}-${pad(currentMonthLastDay)}`,
+    };
+
+    let lastCutoff;
+    if (day >= 16) {
+        lastCutoff = {
+            key: 'cutoff_previous',
+            label: 'Previous cutoff',
+            from: firstHalf.from,
+            to: firstHalf.to,
+        };
+    } else {
+        const prevMonth = month === 1 ? 12 : month - 1;
+        const prevYear = month === 1 ? year - 1 : year;
+        const prevYm = `${prevYear}-${pad(prevMonth)}`;
+        const prevLastDay = new Date(prevYear, prevMonth, 0).getDate();
+        lastCutoff = {
+            key: 'cutoff_previous',
+            label: 'Previous cutoff',
+            from: `${prevYm}-16`,
+            to: `${prevYm}-${pad(prevLastDay)}`,
+        };
+    }
+
+    return [firstHalf, secondHalf, lastCutoff];
+}
+
 const STORAGE_PREFIX = 'ojt_saved_presets';
 const MAX_SAVED_PRESETS = 8;
 

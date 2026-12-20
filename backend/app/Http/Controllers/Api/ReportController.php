@@ -11,6 +11,7 @@ use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Validation\Rule;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ReportController extends Controller
@@ -35,35 +36,76 @@ class ReportController extends Controller
 
     public function export(Request $request): StreamedResponse|Response
     {
-        $request->validate(['format' => ['required', 'string', 'in:csv,pdf']]);
+        $request->validate([
+            'format' => ['required', 'string', 'in:csv,pdf'],
+            'template' => ['nullable', 'string', Rule::in(AttendanceReportService::PDF_TEMPLATES)],
+        ]);
         [$from, $to] = $this->validatedRange($request);
 
         /** @var User $user */
         $user = $request->user();
         $term = $this->terms->resolveForRead($user, $request);
-        $report = $this->reports->summary($user, $from, $to, $term);
         $format = $request->string('format')->toString();
+        $template = $request->string('template')->toString() ?: AttendanceReportService::TEMPLATE_STANDARD;
 
+        if ($format === 'csv') {
+            $report = $this->reports->summary($user, $from, $to, $term);
+            $this->audit->log($user, 'reports.exported', null, null, [
+                'term_id' => $term?->id,
+                'format' => $format,
+                'template' => AttendanceReportService::TEMPLATE_STANDARD,
+                'from' => $from,
+                'to' => $to,
+                'sessions' => $report['totals']['sessions'],
+            ]);
+
+            return $this->csvDownload($report, "ojt-attendance-report-{$from}-to-{$to}");
+        }
+
+        $user->load('studentProfile');
+
+        if ($template === AttendanceReportService::TEMPLATE_STANDARD) {
+            $report = $this->reports->summary($user, $from, $to, $term);
+            $this->audit->log($user, 'reports.exported', null, null, [
+                'term_id' => $term?->id,
+                'format' => $format,
+                'template' => $template,
+                'from' => $from,
+                'to' => $to,
+                'sessions' => $report['totals']['sessions'],
+            ]);
+
+            $pdf = Pdf::loadView('reports.attendance_pdf', [
+                'report' => $report,
+                'user' => $user,
+            ])->setPaper('a4', 'landscape');
+
+            return $pdf->download("ojt-attendance-report-{$from}-to-{$to}.pdf");
+        }
+
+        $packet = $this->reports->documentPacket($user, $from, $to, $term);
         $this->audit->log($user, 'reports.exported', null, null, [
             'term_id' => $term?->id,
             'format' => $format,
+            'template' => $template,
             'from' => $from,
             'to' => $to,
-            'sessions' => $report['totals']['sessions'],
+            'sessions' => $packet['totals']['sessions'],
+            'activities' => $packet['totals']['activities_logged'],
         ]);
 
-        $filename = "ojt-attendance-report-{$from}-to-{$to}";
+        [$view, $prefix] = match ($template) {
+            AttendanceReportService::TEMPLATE_PH_DTR => ['reports.ph_dtr_pdf', 'ojt-ph-dtr'],
+            AttendanceReportService::TEMPLATE_NARRATIVE => ['reports.narrative_pdf', 'ojt-weekly-narrative'],
+            default => ['reports.combined_pdf', 'ojt-dtr-and-narrative'],
+        };
 
-        if ($format === 'csv') {
-            return $this->csvDownload($report, $filename);
-        }
+        $pdf = Pdf::loadView($view, [
+            'packet' => $packet,
+            'user' => $user,
+        ])->setPaper('a4', 'portrait');
 
-        $pdf = Pdf::loadView('reports.attendance_pdf', [
-            'report' => $report,
-            'user' => $user->load('studentProfile'),
-        ])->setPaper('a4', 'landscape');
-
-        return $pdf->download($filename.'.pdf');
+        return $pdf->download("{$prefix}-{$from}-to-{$to}.pdf");
     }
 
     /**

@@ -18,7 +18,7 @@ Status legend:
 | 1. Automated Backups & Server Hygiene | 1 | 2 | 0 | Backup/restore scripts, off-site sync, secret separation, log rotation |
 | 2. Backend Optimization | 2 | 1 | 1 | PHP-FPM + OPcache, async queues, avatar compression/EXIF strip, dashboard summary caching |
 | 3. Scalability & Load Balancing | 0 | 2 | 1 | RAM vertical scale, external storage/Redis/MySQL, nginx & Cloudflare load balancing |
-| 4. Product & Domain Features | 2 | 0 | 2 | Supervisor portal, custom PH DTR PDFs, **reminders/holidays/terms**, **Google OAuth + 2FA** |
+| 4. Product & Domain Features | 3 | 0 | 1 | Supervisor portal, **custom PH DTR & narrative PDFs**, **reminders/holidays/terms**, **Google OAuth + 2FA** |
 | 5. UI/UX Enhancements | 2 | 0 | 1 | PWA, **interactive analytics charts**, **saved filters & self-service account/data export** |
 | 6. Security & Observability | 1 | 2 | 0 | **Cloudflare Turnstile**, **uptime + error monitoring**, **strict CSP without `'unsafe-inline'`** |
 
@@ -74,8 +74,8 @@ Status legend:
 
 - `[ ]` **Supervisor / Coordinator Verification Portal**
   - Expand `users.role` (already defaults to `'student'`), `attendance_records.verification_status`, and `attendance_corrections.reviewed_by` into supervisor/adviser accounts or scoped review links so coordinators can verify DTR logs, sign off corrections, and inspect cohort progress.
-- `[ ]` **Customizable DTR & Narrative PDF Templates**
-  - Add Philippine university/company-friendly DTR formats in `ReportController::export()`: 15-day cutoffs, AM/PM columns, supervisor sign-off blocks, and weekly narrative journal exports from `ActivityLog`.
+- `[x]` **Customizable DTR & Narrative PDF Templates**
+  - **Done:** Extended `AttendanceReportService::documentPacket()` and `ReportController::export()` with `template=standard | ph_dtr | narrative | combined` (stored in `reports.exported` audit logs), added A4 portrait Blade PDF templates (`ph_dtr_pdf`, `narrative_pdf`, `combined_pdf` + shared header/signature partials) with AM/PM columns derived honestly from multi-session days or recorded manual breaks (preserving dashes instead of inventing fixed-break timestamps), calendar overrides, trainee/supervisor sign-off blocks, and weekly Mon–Sun `ActivityLog` narrative grouping; wired `buildCutoffPresets()` (`1st–15th`, `16th–End`, `Previous cutoff`) and the PDF template picker into `ReportsPage.vue`. Covered by `ReportTemplatesTest`.
 - `[x]` **Open-Session Reminders, Holidays & Term Archiving**
   - **Done (Open-Session Reminders):** Added `open_session_reminder_enabled` and `open_session_reminder_minutes` preferences on `users` (`PUT /api/profile/reminders`) plus `reminder_sent_at` on `attendance_records`. `SendOpenSessionReminders` (`php artisan ojt:send-open-session-reminders`) runs every 5 minutes via `backend/routes/console.php` and a dedicated Compose `scheduler` container (`php artisan schedule:work`), queuing `QueuedOpenSessionReminder` emails once per overdue open session without blocking HTTP requests. On the SPA, `DashboardPage.vue` and `AttendancePage.vue` surface a live overdue-session warning banner and optional Browser `Notification` alerts (`frontend/src/services/reminders.js`) alongside Profile toggles (`ProfilePage.vue`). Covered by `OpenSessionReminderTest`.
   - **Done (Holidays & Suspended-Workday Overrides):** Added `calendar_overrides` (`holiday`, `suspended`, `leave`) per term (`PUT /api/calendar/overrides`, `DELETE /api/calendar/overrides/{override}`), surfaced interactive override pills and editing controls in `CalendarPage.vue`, and updated `OjtProgressService` so completion date projections automatically skip scheduled workdays covered by an excluded override (`holiday`, `suspended`, `leave`). Covered by `OjtProgressServiceTest` and `TermsAndHolidaysTest`.

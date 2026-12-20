@@ -9,10 +9,12 @@ import SavedPresetsBar from '@/components/SavedPresetsBar.vue';
 import SkeletonLoader from '@/components/SkeletonLoader.vue';
 import Spinner from '@/components/Spinner.vue';
 import UiDatePicker from '@/components/UiDatePicker.vue';
+import UiSelect from '@/components/UiSelect.vue';
 import { reportsApi } from '@/services/endpoints';
 import { errorMessage } from '@/services/api';
 import { useOjtStore } from '@/stores/ojt';
 import { useUiStore } from '@/stores/ui';
+import { buildCutoffPresets } from '@/utils/datePresets';
 import { formatDate, minutesToHM, minutesToShort, todayInZone } from '@/utils/format';
 
 const ojt = useOjtStore();
@@ -20,13 +22,45 @@ const ui = useUiStore();
 
 const from = ref('');
 const to = ref('');
+const pdfTemplate = ref('ph_dtr');
 const report = ref(null);
 const loading = ref(true);
 const error = ref('');
 const exporting = ref('');
 const rangeError = ref('');
 
+const pdfTemplateOptions = [
+    {
+        value: 'ph_dtr',
+        label: 'PH DTR (AM/PM)',
+        hint: 'Daily calendar rows, AM/PM split, and trainee/supervisor sign-off blocks',
+    },
+    {
+        value: 'narrative',
+        label: 'Weekly Narrative Journal',
+        hint: 'Activity logs grouped by training week with accomplishment sign-off',
+    },
+    {
+        value: 'combined',
+        label: 'Combined DTR + Journal',
+        hint: 'PH DTR followed by the Weekly Narrative Journal in one PDF',
+    },
+    {
+        value: 'standard',
+        label: 'Standard Session Ledger',
+        hint: 'Landscape table with gross, break, rendered, regular, and OT columns',
+    },
+];
+
+const pdfFilenamePrefix = {
+    standard: 'ojt-attendance-report',
+    ph_dtr: 'ojt-ph-dtr',
+    narrative: 'ojt-weekly-narrative',
+    combined: 'ojt-dtr-and-narrative',
+};
+
 const tz = computed(() => report.value?.timezone || ojt.timezone);
+const cutoffPresets = computed(() => buildCutoffPresets(ojt.timezone));
 
 function validateRange() {
     if (!from.value || !to.value) {
@@ -59,12 +93,17 @@ async function exportFile(format) {
     if (exporting.value || !validateRange()) return;
     exporting.value = format;
     try {
-        const response = await reportsApi.exportFile({ format, from: from.value, to: to.value });
+        const params = { format, from: from.value, to: to.value };
+        if (format === 'pdf') {
+            params.template = pdfTemplate.value;
+        }
+        const response = await reportsApi.exportFile(params);
         const blob = response.data instanceof Blob ? response.data : new Blob([response.data]);
         const url = URL.createObjectURL(blob);
         const link = document.createElement('a');
         link.href = url;
-        link.download = `ojt-attendance-report-${from.value}-to-${to.value}.${format}`;
+        const prefix = format === 'pdf' ? pdfFilenamePrefix[pdfTemplate.value] || 'ojt-attendance-report' : 'ojt-attendance-report';
+        link.download = `${prefix}-${from.value}-to-${to.value}.${format}`;
         document.body.appendChild(link);
         link.click();
         link.remove();
@@ -156,25 +195,59 @@ onMounted(async () => {
                 @apply-saved="applySavedPreset"
             />
 
+            <div v-if="cutoffPresets.length" class="mt-2.5 flex flex-wrap items-center gap-1.5">
+                <span class="mr-1 inline-flex items-center gap-1 text-[11px] font-medium tracking-[0.08em] text-sub uppercase">
+                    <CalendarClock class="size-3" aria-hidden="true" />
+                    15-day cutoffs
+                </span>
+                <button
+                    v-for="cutoff in cutoffPresets"
+                    :key="cutoff.key"
+                    type="button"
+                    class="rounded-full border px-2.5 py-1 text-xs font-medium transition"
+                    :class="
+                        from === cutoff.from && to === cutoff.to
+                            ? 'border-fg bg-btn text-btn-fg'
+                            : 'border-line bg-surface/50 text-sub hover:bg-surface hover:text-fg'
+                    "
+                    @click="applyPresetRange({ from: cutoff.from, to: cutoff.to })"
+                >
+                    {{ cutoff.label }}
+                </button>
+            </div>
+
             <div
-                class="mt-5 flex flex-col gap-4 border-t border-line pt-5 sm:flex-row sm:items-center sm:justify-between"
+                class="mt-5 flex flex-col gap-4 border-t border-line pt-5 xl:flex-row xl:items-end xl:justify-between"
             >
-                <p class="max-w-3xl text-xs leading-relaxed text-sub">
+                <p class="min-w-0 max-w-lg text-xs leading-relaxed text-sub">
                     Exports use the same range and totals as the preview. Times are shown in
-                    <strong class="font-medium text-fg">{{ tz }}</strong>. CSV opens directly in Excel with correct
-                    encoding; PDF is ready for printing or submission.
+                    <strong class="font-medium text-fg">{{ tz }}</strong>. CSV exports the raw session table; choose a
+                    PDF template (PH DTR with AM/PM &amp; supervisor sign-off, Weekly Narrative Journal, or Combined).
                 </p>
-                <div class="flex shrink-0 flex-wrap gap-2">
-                    <button type="button" class="btn btn-secondary" :disabled="exporting !== ''" @click="exportFile('csv')">
-                        <Spinner v-if="exporting === 'csv'" />
-                        <FileSpreadsheet v-else class="size-4" aria-hidden="true" />
-                        Export CSV
-                    </button>
-                    <button type="button" class="btn btn-secondary" :disabled="exporting !== ''" @click="exportFile('pdf')">
-                        <Spinner v-if="exporting === 'pdf'" />
-                        <FileText v-else class="size-4" aria-hidden="true" />
-                        Export PDF
-                    </button>
+                <div class="flex flex-wrap items-end gap-2.5">
+                    <div class="w-full min-w-0 sm:w-[240px]">
+                        <label for="report-pdf-template" class="label">PDF template</label>
+                        <UiSelect
+                            id="report-pdf-template"
+                            v-model="pdfTemplate"
+                            :options="pdfTemplateOptions"
+                            :searchable="false"
+                            size="sm"
+                            aria-label="PDF template"
+                        />
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <button type="button" class="btn btn-secondary" :disabled="exporting !== ''" @click="exportFile('csv')">
+                            <Spinner v-if="exporting === 'csv'" />
+                            <FileSpreadsheet v-else class="size-4" aria-hidden="true" />
+                            Export CSV
+                        </button>
+                        <button type="button" class="btn btn-primary" :disabled="exporting !== ''" @click="exportFile('pdf')">
+                            <Spinner v-if="exporting === 'pdf'" />
+                            <FileText v-else class="size-4" aria-hidden="true" />
+                            Export PDF
+                        </button>
+                    </div>
                 </div>
             </div>
         </section>

@@ -31,8 +31,7 @@ Authentication uses Laravel's session guard (cookies + CSRF). The SPA primes `XS
   recomputes with the original policy, sets `is_self_corrected`, resets `verification_status` to
   `unverified`, and keeps both the original snapshot and audit rows. (Supervisor verification is
   schema-ready but deferred — self-applied corrections are labelled **not supervisor-verified**.)
-- **Reports** — on-screen summary, CSV (UTF-8 BOM, quoted headers, totals row) and PDF (A4 landscape
-  with student profile header).
+- **Reports** — on-screen summary, CSV (UTF-8 BOM, quoted headers, totals row), 15-day cutoff presets, and PDF export templates (Standard landscape session ledger, **PH DTR** with AM/PM columns + trainee/supervisor signatures, **Weekly Narrative Journal** from `ActivityLog`, and **Combined** DTR + narrative packet).
 - **Multi-term tracking & calendar overrides** — organize practicums into separate OJT terms
   (switching terms scopes policies, sessions, activities, calendar, reports, and projections; archived
   terms stay read-only), and mark holidays, suspended workdays, or leaves so completion projections
@@ -101,7 +100,7 @@ Run each from the stated directory.
 | Frontend production build | `cd frontend && npm run build` (output in `frontend/dist`) |
 | Frontend preview with `/api` proxy | `cd frontend && npm run preview` → `http://localhost:4173` |
 
-Last verified state (2026-12-20): **196 backend tests / 2243 assertions passing**, Pint clean,
+Last verified state (2026-12-20): **199 backend tests / 2291 assertions passing**, Pint clean,
 `php artisan optimize` succeeds, `docker compose config -q` and POSIX shell syntax checks pass,
 headless Chrome strict-CSP E2E passes (`0` CSP violations, `0` runtime errors, `0` HTTP 500s),
 plus **112/112 HTTP smoke checks** from the earlier split/Compose verification runs.
