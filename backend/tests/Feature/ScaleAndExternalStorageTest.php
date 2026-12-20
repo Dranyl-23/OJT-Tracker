@@ -135,6 +135,7 @@ class ScaleAndExternalStorageTest extends TestCase
             ->assertJsonPath('storage', 'ok')
             ->assertJsonPath('redis', 'skipped');
         $baseline->assertHeaderMissing('Set-Cookie');
+        $this->get('/up')->assertOk();
 
         config([
             'session.driver' => 'redis',
