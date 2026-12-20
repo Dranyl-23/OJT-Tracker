@@ -316,8 +316,8 @@ onMounted(async () => {
 
         <!-- Filters -->
         <section class="card card-pad mb-5" aria-label="Filter attendance history">
-            <form class="grid gap-4 sm:grid-cols-2 lg:grid-cols-[1.2fr_1fr_1fr_0.9fr_0.9fr_auto]" @submit.prevent="load(1)">
-                <div>
+            <form class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-[1.45fr_1fr_1fr_0.9fr_0.9fr_auto]" @submit.prevent="load(1)">
+                <div class="min-w-0">
                     <label for="filter-search" class="label">Search remarks or date</label>
                     <div class="relative">
                         <Search class="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-mute" aria-hidden="true" />
@@ -331,15 +331,15 @@ onMounted(async () => {
                         />
                     </div>
                 </div>
-                <div>
+                <div class="min-w-0">
                     <label for="filter-from" class="label">From date</label>
                     <UiDatePicker id="filter-from" v-model="filters.from" clearable placeholder="Any start date" />
                 </div>
-                <div>
+                <div class="min-w-0">
                     <label for="filter-to" class="label">To date</label>
                     <UiDatePicker id="filter-to" v-model="filters.to" clearable placeholder="Any end date" />
                 </div>
-                <div>
+                <div class="min-w-0">
                     <label for="filter-status" class="label">Status</label>
                     <UiSelect
                         id="filter-status"
@@ -348,7 +348,7 @@ onMounted(async () => {
                         placeholder="All statuses"
                     />
                 </div>
-                <div>
+                <div class="min-w-0">
                     <label for="filter-flag" class="label">Flag</label>
                     <UiSelect
                         id="filter-flag"
@@ -357,8 +357,8 @@ onMounted(async () => {
                         placeholder="All flags"
                     />
                 </div>
-                <div class="flex items-end gap-2">
-                    <button type="submit" class="btn btn-primary flex-1 lg:flex-none">
+                <div class="flex min-w-0 items-end gap-2">
+                    <button type="submit" class="btn btn-primary flex-1 2xl:flex-none">
                         <Search class="size-4" :stroke-width="1.75" aria-hidden="true" />
                         Apply
                     </button>

@@ -218,8 +218,8 @@ onMounted(() => {
         </div>
 
         <section class="card card-pad mb-5" aria-label="Filter activities">
-            <form class="grid gap-4 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_auto]" @submit.prevent="load(1)">
-                <div>
+            <form class="grid gap-4 sm:grid-cols-2 xl:grid-cols-[1.4fr_1fr_1fr_auto]" @submit.prevent="load(1)">
+                <div class="min-w-0">
                     <label for="activity-search" class="label">Search title, notes, or date</label>
                     <div class="relative">
                         <Search class="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-mute" aria-hidden="true" />
@@ -233,16 +233,16 @@ onMounted(() => {
                         />
                     </div>
                 </div>
-                <div>
+                <div class="min-w-0">
                     <label for="activity-filter-from" class="label">From date</label>
                     <UiDatePicker id="activity-filter-from" v-model="filters.from" clearable placeholder="Any start date" />
                 </div>
-                <div>
+                <div class="min-w-0">
                     <label for="activity-filter-to" class="label">To date</label>
                     <UiDatePicker id="activity-filter-to" v-model="filters.to" clearable placeholder="Any end date" />
                 </div>
-                <div class="flex items-end gap-2">
-                    <button type="submit" class="btn btn-primary flex-1 lg:flex-none">
+                <div class="flex min-w-0 items-end gap-2">
+                    <button type="submit" class="btn btn-primary flex-1 xl:flex-none">
                         <Search class="size-4" :stroke-width="1.75" aria-hidden="true" />
                         Apply
                     </button>

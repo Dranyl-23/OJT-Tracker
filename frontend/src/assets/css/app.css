@@ -232,7 +232,7 @@
     }
 
     .ui-control {
-        @apply flex min-h-[44px] w-full cursor-pointer items-center justify-between gap-2 rounded-[14px] border border-line bg-card px-3.5 py-2.5 text-left text-sm text-fg transition duration-200 focus:border-fg focus:ring-4 focus:ring-fg/10 focus:outline-none disabled:cursor-not-allowed disabled:bg-surface disabled:text-sub disabled:opacity-70;
+        @apply flex min-h-[44px] w-full min-w-0 cursor-pointer items-center justify-between gap-2 rounded-[14px] border border-line bg-card px-3.5 py-2.5 text-left text-sm text-fg transition duration-200 focus:border-fg focus:ring-4 focus:ring-fg/10 focus:outline-none disabled:cursor-not-allowed disabled:bg-surface disabled:text-sub disabled:opacity-70;
     }
 
     .ui-control[aria-expanded='true'] {

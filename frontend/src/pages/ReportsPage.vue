@@ -171,15 +171,15 @@ onMounted(async () => {
         <!-- Range controls -->
         <section class="card card-pad mb-5">
             <form class="grid gap-4 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_auto] lg:items-end" novalidate @submit.prevent="generate">
-                <div>
+                <div class="min-w-0">
                     <label for="report-from" class="label">From date</label>
                     <UiDatePicker id="report-from" v-model="from" clearable placeholder="Choose a start date" />
                 </div>
-                <div>
+                <div class="min-w-0">
                     <label for="report-to" class="label">To date</label>
                     <UiDatePicker id="report-to" v-model="to" clearable placeholder="Choose an end date" />
                 </div>
-                <button type="submit" class="btn btn-primary w-full lg:w-auto" :disabled="loading">
+                <button type="submit" class="btn btn-primary w-full sm:col-span-2 lg:col-span-1 lg:w-auto" :disabled="loading">
                     <Search class="size-4" aria-hidden="true" />
                     Generate report
                 </button>
