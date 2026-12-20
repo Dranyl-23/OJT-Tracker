@@ -20,6 +20,7 @@ class AttendanceService
         private readonly DutyHoursCalculatorService $calculator,
         private readonly AuditLogService $audit,
         ?OjtTermService $terms = null,
+        private readonly ProgressCacheService $progressCache = new ProgressCacheService,
     ) {
         $this->terms = $terms ?? new OjtTermService;
     }
@@ -29,7 +30,7 @@ class AttendanceService
      */
     public function timeIn(User $user, ?OjtTerm $term = null): AttendanceRecord
     {
-        return DB::transaction(function () use ($user, $term) {
+        $record = DB::transaction(function () use ($user, $term) {
             $this->lockUser($user);
 
             $targetTerm = $term ?? $this->terms->resolveForWrite($user);
@@ -69,6 +70,10 @@ class AttendanceService
 
             return $record;
         });
+
+        $this->progressCache->forget($user->id, $record->ojt_term_id);
+
+        return $record;
     }
 
     /**
@@ -76,7 +81,7 @@ class AttendanceService
      */
     public function timeOut(User $user, ?OjtTerm $term = null): AttendanceRecord
     {
-        return DB::transaction(function () use ($user, $term) {
+        $record = DB::transaction(function () use ($user, $term) {
             $this->lockUser($user);
 
             $record = AttendanceRecord::query()
@@ -124,6 +129,10 @@ class AttendanceService
 
             return $record;
         });
+
+        $this->progressCache->forget($user->id, $record->ojt_term_id);
+
+        return $record;
     }
 
     public function openSessionFor(User $user, ?OjtTerm $term = null): ?AttendanceRecord
@@ -141,7 +150,7 @@ class AttendanceService
      */
     public function startBreak(User $user, AttendanceRecord $record): AttendanceBreak
     {
-        return DB::transaction(function () use ($user, $record) {
+        [$break, $termId] = DB::transaction(function () use ($user, $record) {
             $this->lockUser($user);
 
             $record = AttendanceRecord::query()
@@ -189,8 +198,12 @@ class AttendanceService
                 'break_start_at' => $break->break_start_at->toIso8601ZuluString(),
             ]);
 
-            return $break;
+            return [$break, $record->ojt_term_id];
         });
+
+        $this->progressCache->forget($user->id, $termId);
+
+        return $break;
     }
 
     /**
@@ -198,7 +211,7 @@ class AttendanceService
      */
     public function endBreak(User $user, AttendanceBreak $break): AttendanceBreak
     {
-        return DB::transaction(function () use ($user, $break) {
+        [$break, $termId] = DB::transaction(function () use ($user, $break) {
             $this->lockUser($user);
 
             $break = AttendanceBreak::query()
@@ -240,8 +253,12 @@ class AttendanceService
                 'break_end_at' => $break->break_end_at->toIso8601ZuluString(),
             ]);
 
-            return $break;
+            return [$break, $record->ojt_term_id];
         });
+
+        $this->progressCache->forget($user->id, $termId);
+
+        return $break;
     }
 
     private function lockUser(User $user): void

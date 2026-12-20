@@ -20,8 +20,10 @@ class OjtPolicyService
 
     private readonly OjtTermService $terms;
 
-    public function __construct(?OjtTermService $terms = null)
-    {
+    public function __construct(
+        ?OjtTermService $terms = null,
+        private readonly ProgressCacheService $progressCache = new ProgressCacheService,
+    ) {
         $this->terms = $terms ?? new OjtTermService;
     }
 
@@ -84,7 +86,7 @@ class OjtPolicyService
      */
     public function createInitial(User $user, ?OjtTerm $term = null, ?array $attributes = null): OjtPolicy
     {
-        return DB::transaction(function () use ($user, $term, $attributes) {
+        $policy = DB::transaction(function () use ($user, $term, $attributes) {
             User::whereKey($user->id)->lockForUpdate()->first();
 
             $targetTerm = $term ?? $this->terms->activeFor($user) ?? $this->terms->createInitial($user);
@@ -108,6 +110,10 @@ class OjtPolicyService
                 ],
             ));
         });
+
+        $this->progressCache->forget($user->id, $policy->ojt_term_id);
+
+        return $policy;
     }
 
     /**
@@ -116,7 +122,7 @@ class OjtPolicyService
      */
     public function saveVersion(User $user, array $attributes, ?OjtTerm $term = null): array
     {
-        return DB::transaction(function () use ($user, $attributes, $term) {
+        $result = DB::transaction(function () use ($user, $attributes, $term) {
             User::whereKey($user->id)->lockForUpdate()->first();
 
             $targetTerm = $term ?? $this->terms->resolveForWrite($user);
@@ -138,6 +144,12 @@ class OjtPolicyService
 
             return ['policy' => $policy->refresh(), 'created' => true];
         });
+
+        if ($result['created']) {
+            $this->progressCache->forget($user->id, $result['policy']->ojt_term_id);
+        }
+
+        return $result;
     }
 
     /**

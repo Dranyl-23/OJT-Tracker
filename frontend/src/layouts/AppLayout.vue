@@ -17,8 +17,10 @@ import {
     PanelLeftOpen,
     Settings,
     ShieldCheck,
+    Smartphone,
     Sun,
     UserRound,
+    WifiOff,
     X,
 } from '@lucide/vue';
 import NavMenu from '@/components/NavMenu.vue';
@@ -30,6 +32,7 @@ import UserAvatar from '@/components/UserAvatar.vue';
 import { useAuthStore } from '@/stores/auth';
 import { useOjtStore } from '@/stores/ojt';
 import { useUiStore } from '@/stores/ui';
+import { usePwa } from '@/services/pwa';
 import { minutesToShort } from '@/utils/format';
 
 const route = useRoute();
@@ -37,6 +40,7 @@ const router = useRouter();
 const auth = useAuthStore();
 const ojt = useOjtStore();
 const ui = useUiStore();
+const pwa = usePwa();
 
 const mobileOpen = ref(false);
 const signingOut = ref(false);
@@ -390,6 +394,22 @@ onBeforeUnmount(() => {
                         <LogOut class="size-4" aria-hidden="true" />
                         <span v-if="!ui.sidebarCollapsed">Sign out</span>
                     </button>
+                    <button
+                        v-if="pwa.canInstall"
+                        type="button"
+                        class="btn btn-primary"
+                        :class="ui.sidebarCollapsed ? 'size-9 !min-h-0 !p-0' : 'btn-sm col-span-2 w-full'"
+                        :disabled="pwa.installing"
+                        :aria-label="ui.sidebarCollapsed ? 'Install app' : undefined"
+                        @click="pwa.promptInstall()"
+                        @pointerenter="showRailTooltip('Install app', $event)"
+                        @pointerleave="hideRailTooltip"
+                        @focus="showRailTooltip('Install app', $event)"
+                        @blur="hideRailTooltip"
+                    >
+                        <Smartphone class="size-4" aria-hidden="true" />
+                        <span v-if="!ui.sidebarCollapsed">Install app</span>
+                    </button>
                 </div>
             </div>
         </aside>
@@ -484,6 +504,16 @@ onBeforeUnmount(() => {
                                     <LogOut class="size-3.5" aria-hidden="true" />
                                     Sign out
                                 </button>
+                                <button
+                                    v-if="pwa.canInstall"
+                                    type="button"
+                                    class="btn btn-primary btn-sm col-span-2 w-full"
+                                    :disabled="pwa.installing"
+                                    @click="pwa.promptInstall()"
+                                >
+                                    <Smartphone class="size-3.5" aria-hidden="true" />
+                                    Install app
+                                </button>
                             </div>
                         </div>
                     </div>
@@ -518,6 +548,16 @@ onBeforeUnmount(() => {
             </header>
 
             <main class="mx-auto w-full max-w-[1680px] px-4 py-5 sm:px-6 lg:px-7 lg:py-6 2xl:px-8">
+                <div
+                    v-if="!pwa.isOnline"
+                    class="mb-4 flex flex-wrap items-center gap-2.5 rounded-[18px] border border-warning/30 bg-warning-soft/75 px-4 py-3 text-sm text-fg"
+                    role="status"
+                >
+                    <WifiOff class="size-4 shrink-0 text-warning" aria-hidden="true" />
+                    <span>
+                        You are offline — app pages remain available, while Time In, Break, and Time Out require a live server connection for authoritative timestamps.
+                    </span>
+                </div>
                 <div
                     v-if="ojt.isViewingArchived"
                     class="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-[18px] border border-warning/30 bg-warning-soft/75 px-4 py-3 text-sm text-fg"

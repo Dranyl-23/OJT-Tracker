@@ -138,10 +138,11 @@ regular    = rendered - overtime
 3. `reject`: mark `rejected` with optional review note and audit entry.
 4. Applied corrections never delete the original snapshot; the audit trail links both.
 
-### Progress (`OjtProgressService`)
+### Progress (`OjtProgressService` & `ProgressCacheService`)
 
 - `required = active.required_minutes`; `rendered = Σ completed.rendered_minutes` for the owner.
 - `remaining = max(0, required - rendered)`; `excess = max(0, rendered - required)`.
+- Per-user/term completed aggregates (`sessions`, `gross/break/net/rendered/regular/overtime`, late/self-corrected counts) and calendar override maps are cached via `ProgressCacheService` (6 h TTL, falling back transparently to SQL if the cache store is unavailable) and invalidated after transaction commit on Time In/Out, break start/end, correction apply/reject, policy version save, term changes, calendar override edits/deletions, and account deletion. Date-dependent progress percentages and `estimate()` projections stay live across timezone boundaries and midnights.
 - Completion estimate:
   - Requires `workdays` non-empty and a shift whose scheduled minutes (shift duration minus fixed deductible break) > 0.
   - Projects scheduled workdays forward from the next working day, skipping days already worked.

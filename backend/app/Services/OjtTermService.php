@@ -16,6 +16,10 @@ class OjtTermService
 
     public const DEFAULT_TERM_CODE = 'TERM-1';
 
+    public function __construct(
+        private readonly ProgressCacheService $progressCache = new ProgressCacheService,
+    ) {}
+
     /**
      * Return the user's currently active unarchived term, creating the first
      * default term lazily if the user has no terms at all.
@@ -120,7 +124,7 @@ class OjtTermService
 
     public function createInitial(User $user): OjtTerm
     {
-        return DB::transaction(function () use ($user): OjtTerm {
+        $term = DB::transaction(function () use ($user): OjtTerm {
             User::whereKey($user->id)->lockForUpdate()->first();
 
             $existing = $user->terms()->orderByDesc('id')->first();
@@ -139,6 +143,10 @@ class OjtTermService
                 'archived_at' => null,
             ]);
         });
+
+        $this->progressCache->forget($user->id, $term->id);
+
+        return $term;
     }
 
     /**
@@ -148,7 +156,7 @@ class OjtTermService
     {
         $makeActive = (bool) ($attributes['make_active'] ?? true);
 
-        return DB::transaction(function () use ($user, $attributes, $makeActive, $policies, $audit): OjtTerm {
+        $term = DB::transaction(function () use ($user, $attributes, $makeActive, $policies, $audit): OjtTerm {
             User::whereKey($user->id)->lockForUpdate()->first();
 
             if ($user->terms()->doesntExist()) {
@@ -211,11 +219,15 @@ class OjtTermService
 
             return $term->refresh();
         });
+
+        $this->progressCache->forget($user->id, $term->id);
+
+        return $term;
     }
 
     public function activate(User $user, OjtTerm $term, AuditLogService $audit): OjtTerm
     {
-        return DB::transaction(function () use ($user, $term, $audit): OjtTerm {
+        $activated = DB::transaction(function () use ($user, $term, $audit): OjtTerm {
             User::whereKey($user->id)->lockForUpdate()->first();
 
             $term = $user->terms()->lockForUpdate()->findOrFail($term->id);
@@ -241,11 +253,15 @@ class OjtTermService
 
             return $term->refresh();
         });
+
+        $this->progressCache->forget($user->id, $activated->id);
+
+        return $activated;
     }
 
     public function archive(User $user, OjtTerm $term, AuditLogService $audit): OjtTerm
     {
-        return DB::transaction(function () use ($user, $term, $audit): OjtTerm {
+        $archived = DB::transaction(function () use ($user, $term, $audit): OjtTerm {
             User::whereKey($user->id)->lockForUpdate()->first();
 
             $term = $user->terms()->lockForUpdate()->findOrFail($term->id);
@@ -291,11 +307,15 @@ class OjtTermService
 
             return $term->refresh();
         });
+
+        $this->progressCache->forgetAllForUser($user->id, $user->terms()->pluck('id'));
+
+        return $archived;
     }
 
     public function reopen(User $user, OjtTerm $term, AuditLogService $audit): OjtTerm
     {
-        return DB::transaction(function () use ($user, $term, $audit): OjtTerm {
+        $reopened = DB::transaction(function () use ($user, $term, $audit): OjtTerm {
             User::whereKey($user->id)->lockForUpdate()->first();
 
             $term = $user->terms()->lockForUpdate()->findOrFail($term->id);
@@ -321,6 +341,10 @@ class OjtTermService
 
             return $term->refresh();
         });
+
+        $this->progressCache->forget($user->id, $reopened->id);
+
+        return $reopened;
     }
 
     private function requestedTermId(?Request $request): ?int

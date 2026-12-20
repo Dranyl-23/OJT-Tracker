@@ -25,6 +25,7 @@ class AttendanceCorrectionService
         private readonly AttendanceService $attendance,
         private readonly AuditLogService $audit,
         ?OjtTermService $terms = null,
+        private readonly ProgressCacheService $progressCache = new ProgressCacheService,
     ) {
         $this->terms = $terms ?? new OjtTermService;
     }
@@ -105,7 +106,7 @@ class AttendanceCorrectionService
      */
     public function apply(User $user, AttendanceCorrection $correction, ?string $notes = null): AttendanceRecord
     {
-        return DB::transaction(function () use ($user, $correction, $notes) {
+        $record = DB::transaction(function () use ($user, $correction, $notes) {
             User::query()->whereKey($user->id)->lockForUpdate()->first();
 
             $correction = AttendanceCorrection::query()->lockForUpdate()->findOrFail($correction->id);
@@ -210,11 +211,15 @@ class AttendanceCorrectionService
 
             return $record;
         });
+
+        $this->progressCache->forget($user->id, $record->ojt_term_id);
+
+        return $record;
     }
 
     public function reject(User $user, AttendanceCorrection $correction, ?string $notes = null): AttendanceCorrection
     {
-        return DB::transaction(function () use ($user, $correction, $notes) {
+        [$rejected, $termId] = DB::transaction(function () use ($user, $correction, $notes) {
             $correction = AttendanceCorrection::query()->lockForUpdate()->findOrFail($correction->id);
 
             if ($correction->user_id !== $user->id) {
@@ -245,8 +250,12 @@ class AttendanceCorrectionService
                 ['correction_id' => $correction->id, 'status' => AttendanceCorrection::STATUS_REJECTED, 'review_notes' => $notes],
             );
 
-            return $correction->refresh();
+            return [$correction->refresh(), $record?->ojt_term_id];
         });
+
+        $this->progressCache->forget($user->id, $termId);
+
+        return $rejected;
     }
 
     /**

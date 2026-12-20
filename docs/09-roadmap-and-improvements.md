@@ -16,10 +16,10 @@ Status legend:
 | Track | Done (`[x]`) | Partial (`[~]`) | Planned (`[ ]`) | Focus |
 |---|---|---|---|---|
 | 1. Automated Backups & Server Hygiene | 1 | 2 | 0 | Backup/restore scripts, off-site sync, secret separation, log rotation |
-| 2. Backend Optimization | 2 | 1 | 1 | PHP-FPM + OPcache, async queues, avatar compression/EXIF strip, dashboard summary caching |
+| 2. Backend Optimization | 3 | 1 | 0 | PHP-FPM + OPcache, async queues, avatar compression/EXIF strip, **dashboard summary caching** |
 | 3. Scalability & Load Balancing | 0 | 2 | 1 | RAM vertical scale, external storage/Redis/MySQL, nginx & Cloudflare load balancing |
 | 4. Product & Domain Features | 3 | 0 | 1 | Supervisor portal, **custom PH DTR & narrative PDFs**, **reminders/holidays/terms**, **Google OAuth + 2FA** |
-| 5. UI/UX Enhancements | 2 | 0 | 1 | PWA, **interactive analytics charts**, **saved filters & self-service account/data export** |
+| 5. UI/UX Enhancements | 3 | 0 | 0 | **PWA**, **interactive analytics charts**, **saved filters & self-service account/data export** |
 | 6. Security & Observability | 1 | 2 | 0 | **Cloudflare Turnstile**, **uptime + error monitoring**, **strict CSP without `'unsafe-inline'`** |
 
 ---
@@ -51,8 +51,8 @@ Status legend:
   - **Remaining (PDF Exports):** `ReportController::export()` currently generates and streams DomPDF downloads synchronously inside the HTTP request. Moving heavy PDF generation to a queued job + ready-download flow remains future work.
 - `[x]` **Server-side avatar compression & resizing**
   - **Done:** `App\Services\AvatarImageService` (wired into `ProfileController::updateAvatar()`) reads EXIF orientation on JPEGs before re-encoding, clamps oversized dimensions down to `768×768` px while preserving aspect ratio and PNG/WebP transparency, and re-encodes via GD (`jpeg`/`png`/`webp`) to strip EXIF/GPS metadata and extraneous chunks. `gd` and `exif` extensions are enabled in `backend/Dockerfile` and `.github/workflows/tests.yml` (with clean pass-through fallback on dev machines without `ext-gd`). `ProfileController::showAvatar()` also sets `Cache-Control: private, max-age=604800, immutable` on `?v=`-busted requests (`private, no-cache` without `?v=`). Covered by `AvatarImageServiceTest` and `AuthTest`.
-- `[ ]` **Cache aggregated progress summaries**
-  - `OjtProgressService::summary()` runs an indexed `SUM(...)` aggregate on `attendance_records` `(user_id, status)` per dashboard load. Future enhancement: cache per-user rendered totals cleanly and invalidate on Time In/Out, break start/end, correction apply/reject, and policy updates (while keeping date-dependent `estimate` calculations live across timezones/midnights).
+- `[x]` **Cache aggregated progress summaries**
+  - **Done:** Added `App\Services\ProgressCacheService` (6 h TTL with graceful fallback to SQL if cache reads/writes fail) wired into `OjtProgressService::summary()`, caching per-user/term `attendance_records` completed aggregates and `calendar_overrides` maps while computing `required/remaining/excess`, timezone filtering, and `estimate()` live across midnights. Invalidated strictly post-commit in `AttendanceService` (Time In/Out, break start/end), `AttendanceCorrectionService` (apply/reject), `OjtPolicyService` (save/initial), `OjtTermService` (create/activate/archive/reopen), `CalendarOverrideController` (upsert/destroy), and `AccountDataService` (account deletion). Covered by `ProgressCachingTest`.
 
 ---
 
@@ -88,8 +88,8 @@ Status legend:
 
 ## 5. UI/UX Enhancements
 
-- `[ ]` **PWA (Installable Mobile App)**
-  - Add a web app manifest, icons, and service worker shell caching so students can install OJT Tracker to mobile home screens while keeping authoritative server timestamps.
+- `[x]` **PWA (Installable Mobile App)**
+  - **Done:** Added `frontend/public/manifest.webmanifest` (standalone `/dashboard` start URL, warm paper/ink theme colors, `192×192`, `512×512`, and maskable SVG/PNG icons plus `apple-touch-icon.png`), build-stamped `frontend/public/sw.js` via `pwaServiceWorkerPlugin()` in `frontend/vite.config.js` (strictly bypassing `/api/*` and cross-origin requests so timestamps and Google OAuth redirects stay server-authoritative while providing offline SPA shell navigation fallback), `frontend/src/services/pwa.js` (`Install app` CTA on `LandingPage.vue` and `AppLayout.vue`, plus a live offline notice in `AppLayout.vue`), and `manifest-src 'self'; worker-src 'self';` + `no-cache` headers on `/sw.js` and `/manifest.webmanifest` in `frontend/nginx.conf*`.
 - `[x]` **Interactive Analytics Charts**
   - **Done:** Added server-authoritative `OjtAnalyticsService` (integer-minute weekly rendered-vs-target automatically skipping calendar overrides, regular/overtime stacked breakdown, and punctuality on-time percentage, streak, average late delay, and recent session timeline) exposed on `GET /api/dashboard` and `GET /api/reports/summary`, rendered via `AnalyticsCharts.vue` on `DashboardPage.vue` and `ReportsPage.vue` with accessible keyboard/hover/tap SVG inspections and strict CSP compliance. Covered by `OjtAnalyticsServiceTest` and `AnalyticsFiltersAndAccountDataTest`.
 - `[x]` **Bulk / Quick Filtering, Skeleton States & Self-Service Data Export / Account Deletion**

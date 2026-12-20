@@ -9,6 +9,7 @@ use App\Models\CalendarOverride;
 use App\Models\User;
 use App\Services\AuditLogService;
 use App\Services\OjtTermService;
+use App\Services\ProgressCacheService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -18,6 +19,7 @@ class CalendarOverrideController extends Controller
     public function __construct(
         private readonly OjtTermService $terms,
         private readonly AuditLogService $audit,
+        private readonly ProgressCacheService $progressCache,
     ) {}
 
     public function upsert(SaveCalendarOverrideRequest $request): JsonResponse
@@ -53,6 +55,7 @@ class CalendarOverrideController extends Controller
                 : null,
         ]);
         $override->save();
+        $this->progressCache->forget($user->id, $term->id);
 
         $this->audit->log($user, 'calendar.override_saved', $override, $before, [
             'override_date' => $override->override_date?->format('Y-m-d'),
@@ -75,8 +78,12 @@ class CalendarOverrideController extends Controller
             'label' => $override->label,
         ];
 
+        $userId = (int) $override->user_id;
+        $termId = $override->ojt_term_id;
+
         $this->audit->log($request->user(), 'calendar.override_deleted', $override, $before);
         $override->delete();
+        $this->progressCache->forget($userId, $termId);
 
         return response()->noContent();
     }

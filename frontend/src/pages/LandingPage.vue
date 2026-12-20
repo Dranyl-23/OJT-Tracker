@@ -16,12 +16,14 @@ import {
     Moon,
     ScrollText,
     ShieldCheck,
+    Smartphone,
     Sun,
     Timer,
 } from '@lucide/vue';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import BrandMark from '@/components/BrandMark.vue';
+import { usePwa } from '@/services/pwa';
 import { useAuthStore } from '@/stores/auth';
 import { useUiStore } from '@/stores/ui';
 
@@ -29,6 +31,7 @@ gsap.registerPlugin(ScrollTrigger);
 
 const auth = useAuthStore();
 const ui = useUiStore();
+const pwa = usePwa();
 
 const root = ref(null);
 const durCount = ref(null);
@@ -761,6 +764,16 @@ onBeforeUnmount(() => {
                 </div>
 
                 <div class="flex items-center gap-1.5">
+                    <button
+                        v-if="pwa.canInstall"
+                        type="button"
+                        class="btn btn-secondary btn-sm hidden !min-h-[40px] sm:inline-flex"
+                        :disabled="pwa.installing"
+                        @click="pwa.promptInstall()"
+                    >
+                        <Smartphone class="size-3.5" aria-hidden="true" />
+                        Install app
+                    </button>
                     <button
                         type="button"
                         class="icon-btn size-10"

@@ -136,6 +136,8 @@ Open **Audit** to see your account's history: registrations/logins/logouts, prof
 - Use the theme control in the header/sidebar to switch **light/dark**. The choice is stored in your browser and applied before the page paints.
 - The layout is responsive: on desktop you can collapse or expand the sidebar between full labels and an icon-only rail using the sidebar toggle button (and your preference is remembered in the browser), while on mobile screens the sidebar collapses into a slide-over drawer, tables become scrollable, and forms stack cleanly.
 - Keyboard focus is visible; use Tab/Enter to operate controls. Charts and progress rings are decorative summaries — the numeric values are always shown.
+- **Install as an app (PWA):** on supported mobile or desktop browsers, use **Install app** in the landing header or sidebar (or your browser's **Add to Home Screen** menu) to open OJT Duty Hours Tracker in standalone app mode.
+- **Offline safety:** static screens remain viewable while offline with an offline notice banner, while attendance punches (Time In, Break, Time Out) require an internet connection so timestamps stay server-authoritative.
 
 ## 13. Common messages and what to do
 

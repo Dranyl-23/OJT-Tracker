@@ -22,6 +22,10 @@ use ZipArchive;
  */
 class AccountDataService
 {
+    public function __construct(
+        private readonly ProgressCacheService $progressCache = new ProgressCacheService,
+    ) {}
+
     /**
      * Build a temporary ZIP archive of all records belonging to the given user.
      *
@@ -261,6 +265,7 @@ class AccountDataService
     {
         $userId = $user->id;
         $userEmail = $user->email;
+        $termIds = DB::table('ojt_terms')->where('user_id', $userId)->pluck('id')->all();
 
         DB::transaction(function () use ($userId, $userEmail): void {
             $recordIds = DB::table('attendance_records')
@@ -302,6 +307,8 @@ class AccountDataService
         } catch (Throwable) {
             // Non-fatal cleanup after DB commit.
         }
+
+        $this->progressCache->forgetAllForUser($userId, $termIds);
     }
 
     private function encodeJson(mixed $value): string

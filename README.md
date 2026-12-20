@@ -39,12 +39,7 @@ Authentication uses Laravel's session guard (cookies + CSRF). The SPA primes `XS
 - **Open-session reminders** — optional email reminders (via Laravel `scheduler` + `queue` workers)
   and live browser/dashboard overdue notices if an intern stays clocked in past `shift_end`.
 - **Public-ready hardening & auth** — optional Google Sign-In (`laravel/socialite` OAuth2 onboarding & account linking), optional TOTP two-factor authentication with offline SVG QR codes and 8 single-use recovery codes, optional Cloudflare Turnstile bot protection on registration and password-reset routes, DB + private storage checks on `/api/health`, deduplicated Sentry/GlitchTip, webhook, and email error alerting (`/api/client-errors`), and a strict Content Security Policy without `'unsafe-inline'`.
-- **UX & Analytics** — responsive warm-editorial light/dark SPA (self-hosted Geist, true-black dark
-  theme) with interactive weekly rendered-vs-target, regular/overtime split, and punctuality charts
-  (`Dashboard` & `Reports`), skeleton loaders, saved filter presets/search (`History` & `Activities`),
-  full self-service ZIP archive downloads and permanent account deletion (`Profile`), and
-  loading, empty, error, success and conflict states on every data page. No demo or mock data is
-  seeded in production (`DatabaseSeeder` is empty).
+- **UX & Analytics** — responsive warm-editorial light/dark installable PWA shell (`manifest.webmanifest` + `/sw.js` excluding `/api/*` so attendance timestamps remain server-authoritative; self-hosted Geist, true-black dark theme) with interactive weekly rendered-vs-target, regular/overtime split, and punctuality charts (`Dashboard` & `Reports`), skeleton loaders, saved filter presets/search (`History` & `Activities`), full self-service ZIP archive downloads and permanent account deletion (`Profile`), and loading, empty, error, success and conflict states on every data page. No demo or mock data is seeded in production (`DatabaseSeeder` is empty).
 
 ## Prerequisites
 
@@ -100,7 +95,7 @@ Run each from the stated directory.
 | Frontend production build | `cd frontend && npm run build` (output in `frontend/dist`) |
 | Frontend preview with `/api` proxy | `cd frontend && npm run preview` → `http://localhost:4173` |
 
-Last verified state (2026-12-20): **199 backend tests / 2291 assertions passing**, Pint clean,
+Last verified state (2026-12-20): **203 backend tests / 2357 assertions passing**, Pint clean,
 `php artisan optimize` succeeds, `docker compose config -q` and POSIX shell syntax checks pass,
 headless Chrome strict-CSP E2E passes (`0` CSP violations, `0` runtime errors, `0` HTTP 500s),
 plus **112/112 HTTP smoke checks** from the earlier split/Compose verification runs.
