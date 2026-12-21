@@ -65,6 +65,17 @@ export async function ensureCsrfCookie() {
     await csrfCookieRequest;
 }
 
+let isPageUnloading = false;
+
+if (typeof window !== 'undefined') {
+    window.addEventListener('beforeunload', () => {
+        isPageUnloading = true;
+    });
+    window.addEventListener('pageshow', () => {
+        isPageUnloading = false;
+    });
+}
+
 api.interceptors.request.use((config) => {
     if (selectedTermId && !config.headers['X-OJT-Term']) {
         config.headers['X-OJT-Term'] = String(selectedTermId);
@@ -73,8 +84,21 @@ api.interceptors.request.use((config) => {
 });
 
 api.interceptors.response.use(
-    (response) => response,
+    (response) => {
+        if (typeof window !== 'undefined') {
+            window.dispatchEvent(new CustomEvent('ojt:network-online'));
+        }
+        return response;
+    },
     (error) => {
+        if (typeof window !== 'undefined') {
+            if (error?.response) {
+                window.dispatchEvent(new CustomEvent('ojt:network-online'));
+            } else if (!axios.isCancel(error) && error?.code !== 'ERR_CANCELED' && !isPageUnloading) {
+                window.dispatchEvent(new CustomEvent('ojt:network-offline'));
+            }
+        }
+
         if (error?.response?.status === 401) {
             window.dispatchEvent(new CustomEvent('ojt:unauthenticated'));
         } else if (

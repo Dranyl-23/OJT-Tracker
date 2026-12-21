@@ -1,11 +1,49 @@
 import { computed, reactive, ref } from 'vue';
 
 const onlineRef = ref(typeof navigator !== 'undefined' ? navigator.onLine : true);
+const checkingConnectionRef = ref(false);
 const deferredPrompt = ref(null);
 const installingRef = ref(false);
 const installedStandalone = ref(false);
 let listenersInstalled = false;
 let swRegistered = false;
+
+function healthProbeUrl() {
+    const apiBase = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/+$/, '');
+    return `${apiBase}/health`;
+}
+
+async function checkConnection() {
+    if (checkingConnectionRef.value) return onlineRef.value;
+
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        onlineRef.value = false;
+        return false;
+    }
+
+    checkingConnectionRef.value = true;
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timeoutId = controller ? window.setTimeout(() => controller.abort(), 5000) : null;
+
+    try {
+        await fetch(healthProbeUrl(), {
+            method: 'GET',
+            cache: 'no-store',
+            credentials: 'same-origin',
+            signal: controller?.signal,
+        });
+        onlineRef.value = true;
+        return true;
+    } catch {
+        onlineRef.value = false;
+        return false;
+    } finally {
+        if (timeoutId !== null) {
+            window.clearTimeout(timeoutId);
+        }
+        checkingConnectionRef.value = false;
+    }
+}
 
 function refreshStandalone() {
     if (typeof window === 'undefined') return;
@@ -20,9 +58,18 @@ function ensureListeners() {
 
     window.addEventListener('online', () => {
         onlineRef.value = true;
+        checkConnection();
     });
 
     window.addEventListener('offline', () => {
+        onlineRef.value = false;
+    });
+
+    window.addEventListener('ojt:network-online', () => {
+        onlineRef.value = true;
+    });
+
+    window.addEventListener('ojt:network-offline', () => {
         onlineRef.value = false;
     });
 
@@ -60,10 +107,12 @@ export function registerServiceWorker() {
 
 const pwaState = reactive({
     isOnline: onlineRef,
+    checkingConnection: checkingConnectionRef,
     isStandalone: installedStandalone,
     canInstall: computed(() => Boolean(deferredPrompt.value) && !installedStandalone.value),
     installing: installingRef,
     promptInstall: null,
+    checkConnection,
 });
 
 async function promptInstall() {

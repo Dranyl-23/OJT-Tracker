@@ -23,6 +23,7 @@ import {
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import BrandMark from '@/components/BrandMark.vue';
+import OfflineBanner from '@/components/OfflineBanner.vue';
 import { usePwa } from '@/services/pwa';
 import { useAuthStore } from '@/stores/auth';
 import { useUiStore } from '@/stores/ui';
@@ -814,6 +815,7 @@ onBeforeUnmount(() => {
                 </div>
 
                 <div class="hero-copy mx-auto max-w-[1440px] text-center">
+                    <OfflineBanner variant="public" class="mx-auto mb-6 max-w-2xl text-left" />
                     <a
                         href="#features"
                         class="hero-pill inline-flex items-center gap-2 rounded-full border border-line bg-card/70 py-1.5 pr-3.5 pl-3 text-xs font-medium text-sub backdrop-blur transition-colors hover:border-line-strong hover:text-fg"

@@ -3,6 +3,7 @@ import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
 import { ArrowLeft, ArrowRight, Moon, Sun } from '@lucide/vue';
 import BrandMark from '@/components/BrandMark.vue';
+import OfflineBanner from '@/components/OfflineBanner.vue';
 import { useAuthStore } from '@/stores/auth';
 import { useUiStore } from '@/stores/ui';
 
@@ -95,6 +96,7 @@ const primaryCta = computed(() =>
         </header>
 
         <main class="mx-auto max-w-[960px] px-5 pt-10 pb-20 sm:px-8 sm:pt-14 sm:pb-24">
+            <OfflineBanner variant="public" class="mb-6" />
             <div class="border-b border-line pb-8">
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <p class="eyebrow">{{ eyebrow }}</p>

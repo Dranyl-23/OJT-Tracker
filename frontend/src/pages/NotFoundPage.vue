@@ -1,6 +1,7 @@
 <script setup>
 import { RouterLink } from 'vue-router';
 import { Compass } from '@lucide/vue';
+import OfflineBanner from '@/components/OfflineBanner.vue';
 import { useAuthStore } from '@/stores/auth';
 
 const auth = useAuthStore();
@@ -18,6 +19,7 @@ const auth = useAuthStore();
         </div>
 
         <div class="relative w-full max-w-lg text-center">
+            <OfflineBanner variant="public" class="mb-6 text-left" />
             <div
                 class="mx-auto flex size-14 items-center justify-center rounded-full border border-line bg-card text-accent shadow-[var(--card-shadow)]"
             >

@@ -1,10 +1,41 @@
 <script setup>
-import { RouterView } from 'vue-router';
+import { watch } from 'vue';
+import { RouterView, useRoute, useRouter } from 'vue-router';
 import { ArrowLeft, ArrowUpRight, Clock, Moon, ShieldCheck, Sun, Timer } from '@lucide/vue';
 import BrandMark from '@/components/BrandMark.vue';
+import OfflineBanner from '@/components/OfflineBanner.vue';
+import { usePwa } from '@/services/pwa';
+import { useAuthStore } from '@/stores/auth';
 import { useUiStore } from '@/stores/ui';
 
+const route = useRoute();
+const router = useRouter();
+const auth = useAuthStore();
 const ui = useUiStore();
+const pwa = usePwa();
+
+async function restoreSessionOnReconnect() {
+    await auth.fetchUser();
+    if (
+        auth.isAuthenticated &&
+        typeof route.query.redirect === 'string' &&
+        route.query.redirect.startsWith('/') &&
+        !route.query.redirect.startsWith('//')
+    ) {
+        router.replace(route.query.redirect);
+    } else if (auth.isAuthenticated) {
+        router.replace({ name: 'dashboard' });
+    }
+}
+
+watch(
+    () => pwa.isOnline,
+    (online, wasOnline) => {
+        if (online && !wasOnline && !auth.isAuthenticated) {
+            restoreSessionOnReconnect();
+        }
+    },
+);
 </script>
 
 <template>
@@ -111,6 +142,8 @@ const ui = useUiStore();
                             <span class="mt-0.5 block text-xs text-sub">Internship attendance log</span>
                         </span>
                     </RouterLink>
+
+                    <OfflineBanner variant="auth" class="mb-5" />
 
                     <RouterView />
 
