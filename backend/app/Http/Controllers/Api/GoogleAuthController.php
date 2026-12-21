@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\GoogleProvider;
+use Laravel\Socialite\Two\InvalidStateException;
 use Throwable;
 
 class GoogleAuthController extends Controller
@@ -26,7 +27,7 @@ class GoogleAuthController extends Controller
     public function redirect(Request $request): RedirectResponse
     {
         if (! $this->isConfigured()) {
-            return $this->redirectToLoginWithError('Google sign-in is not configured on this server.');
+            return $this->redirectWithError($request, 'Google sign-in is not configured on this server.');
         }
 
         $redirectTarget = $this->safeRedirect($request->query('redirect'));
@@ -53,22 +54,47 @@ class GoogleAuthController extends Controller
     public function callback(Request $request): RedirectResponse
     {
         if (! $this->isConfigured()) {
-            return $this->redirectToLoginWithError('Google sign-in is not configured on this server.');
+            return $this->redirectWithError($request, 'Google sign-in is not configured on this server.');
         }
 
         if ($request->filled('error')) {
-            return $this->redirectToLoginWithError('Google sign-in was canceled.');
+            $oauthError = Str::lower(trim((string) $request->query('error', '')));
+            $message = match (true) {
+                in_array($oauthError, ['admin_policy_enforced', 'org_internal'], true) => 'Your school or Google Workspace organization restricts third-party app sign-in. Sign up or sign in with your email and password below instead.',
+                $oauthError === 'disallowed_useragent' => 'Google blocked sign-in inside this in-app browser. Open this page in Chrome or Safari and try again.',
+                $oauthError === 'access_denied' => 'Google sign-in was canceled. If a school or workspace policy blocked access, register with your email and password below.',
+                default => 'Google sign-in was canceled.',
+            };
+
+            return $this->redirectWithError($request, $message);
         }
 
         try {
             $googleUser = Socialite::driver('google')->user();
+        } catch (InvalidStateException) {
+            $inAppBrowser = $this->isInAppBrowser($request->userAgent());
+            $sessionCookieName = (string) config('session.cookie');
+
+            Log::warning('Google OAuth state verification failed.', [
+                'in_app_browser' => $inAppBrowser,
+                'has_session_cookie' => $sessionCookieName !== '' && $request->cookies->has($sessionCookieName),
+                'has_request_state' => $request->filled('state'),
+                'has_request_code' => $request->filled('code'),
+            ]);
+
+            $message = $inAppBrowser
+                ? 'Google sign-in cannot be completed inside an in-app browser like Messenger. Tap the menu (•••) to open this page in Chrome or Safari, then try again.'
+                : 'Your Google sign-in session expired or browser cookies were blocked. Open this page directly in Chrome or Safari, refresh, and try again.';
+
+            return $this->redirectWithError($request, $message);
         } catch (Throwable $exception) {
             Log::warning('Google OAuth callback failed.', [
                 'exception' => $exception::class,
                 'message' => $exception->getMessage(),
+                'in_app_browser' => $this->isInAppBrowser($request->userAgent()),
             ]);
 
-            return $this->redirectToLoginWithError('Google sign-in could not be completed. Please try again.');
+            return $this->redirectWithError($request, 'Google sign-in could not be completed. Please try again in Chrome or Safari, or sign in with email below.');
         }
 
         $googleId = trim((string) $googleUser->getId());
@@ -78,11 +104,11 @@ class GoogleAuthController extends Controller
             || (bool) data_get($googleUser->user ?? [], 'verified_email', false);
 
         if ($googleId === '' || $email === '' || ! filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            return $this->redirectToLoginWithError('Google did not return a valid email address for this account.');
+            return $this->redirectWithError($request, 'Google did not return a valid email address for this account.');
         }
 
         if (! $emailVerified) {
-            return $this->redirectToLoginWithError('Your Google account email must be verified before signing in.');
+            return $this->redirectWithError($request, 'Your Google account email must be verified before signing in.');
         }
 
         $linkUserId = $request->session()->pull('oauth.link_user_id');
@@ -195,9 +221,27 @@ class GoogleAuthController extends Controller
         return $base.$pathAndQuery;
     }
 
-    private function redirectToLoginWithError(string $message): RedirectResponse
+    private function redirectWithError(Request $request, string $message): RedirectResponse
     {
-        return redirect()->away($this->frontendUrl('/login?oauth_error='.urlencode($message)));
+        $isLinking = Auth::check()
+            && ($request->query('mode') === 'link'
+                || (int) $request->session()->pull('oauth.link_user_id') === (int) Auth::id());
+
+        $path = $isLinking ? '/profile' : '/login';
+
+        return redirect()->away($this->frontendUrl($path.'?oauth_error='.urlencode($message)));
+    }
+
+    private function isInAppBrowser(?string $userAgent): bool
+    {
+        if (! is_string($userAgent) || trim($userAgent) === '') {
+            return false;
+        }
+
+        return (bool) preg_match(
+            '/(?:FBAN|FBAV|FB_IAB|FBIOS|FB4A|Messenger|Orca(?:-Android)?|Instagram|Line\/|MicroMessenger|Musical_ly|BytedanceWebview|TikTok|Snapchat|GSA\/|;\s*wv\))/i',
+            $userAgent,
+        );
     }
 
     private function safeRedirect(mixed $candidate): ?string

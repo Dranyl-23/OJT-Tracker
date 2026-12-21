@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Hash;
 use Laravel\Socialite\Contracts\Provider;
 use Laravel\Socialite\Contracts\User as SocialiteUserContract;
 use Laravel\Socialite\Facades\Socialite;
+use Laravel\Socialite\Two\InvalidStateException;
 use Mockery;
 use PragmaRX\Google2FA\Google2FA;
 use Tests\TestCase;
@@ -223,6 +224,42 @@ class GoogleOAuthAndTwoFactorTest extends TestCase
             ->assertJsonPath('redirect', '/dashboard');
 
         $this->assertAuthenticatedAs($user->fresh());
+    }
+
+    public function test_google_oauth_handles_invalid_state_and_workspace_policy_errors_clearly(): void
+    {
+        config([
+            'app.frontend_url' => 'http://localhost:8080',
+            'services.google.client_id' => 'client-id',
+            'services.google.client_secret' => 'client-secret',
+        ]);
+
+        // 1. Facebook Messenger in-app browser losing session state gets external-browser guidance.
+        $provider = Mockery::mock(Provider::class);
+        $provider->shouldReceive('user')->once()->andThrow(new InvalidStateException);
+        Socialite::shouldReceive('driver')->with('google')->once()->andReturn($provider);
+
+        $inAppResponse = $this->withHeaders([
+            'User-Agent' => 'Mozilla/5.0 (Linux; Android 14; wv) AppleWebKit/537.36 [FB_IAB/ORC;FBAV/450.0.0.0]',
+        ])->get('/api/auth/google/callback?state=abc&code=123');
+
+        $inAppResponse->assertRedirect();
+        $inAppLocation = urldecode((string) $inAppResponse->headers->get('Location'));
+        $this->assertStringContainsString('/login?oauth_error=', $inAppLocation);
+        $this->assertStringContainsString('Messenger', $inAppLocation);
+
+        // 2. Google Workspace / G Suite admin policy restriction returns actionable message.
+        $workspaceResponse = $this->get('/api/auth/google/callback?error=admin_policy_enforced');
+        $workspaceResponse->assertRedirect();
+        $workspaceLocation = urldecode((string) $workspaceResponse->headers->get('Location'));
+        $this->assertStringContainsString('Google Workspace', $workspaceLocation);
+
+        // 3. Linking failure while already signed in redirects back to /profile instead of /login.
+        $user = $this->actingAsStudent();
+        $linkCancelResponse = $this->withSession(['oauth.link_user_id' => $user->id])
+            ->get('/api/auth/google/callback?error=access_denied');
+        $linkCancelResponse->assertRedirect();
+        $this->assertStringContainsString('/profile?oauth_error=', (string) $linkCancelResponse->headers->get('Location'));
     }
 
     public function test_google_only_user_can_delete_account_without_local_password(): void

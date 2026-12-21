@@ -41,6 +41,7 @@ import {
 import { useAuthStore } from '@/stores/auth';
 import { useOjtStore } from '@/stores/ojt';
 import { useUiStore } from '@/stores/ui';
+import { detectInAppBrowser } from '@/utils/browser';
 import { formatDate } from '@/utils/format';
 
 const route = useRoute();
@@ -403,6 +404,7 @@ async function saveStudent() {
 /* ------------------------------ Google OAuth & 2FA ------------------------------ */
 const googleOAuthEnabled = ref(false);
 const googleLinkHref = computed(() => googleAuthUrl({ mode: 'link' }));
+const inAppBrowser = ref({ isInApp: false, name: '' });
 const twoFactorSetup = ref(null);
 const startingTwoFactor = ref(false);
 const confirmingTwoFactor = ref(false);
@@ -597,6 +599,7 @@ async function submitDeleteAccount() {
 }
 
 onMounted(async () => {
+    inAppBrowser.value = detectInAppBrowser();
     await load();
     const cfg = await getRuntimeConfig();
     googleOAuthEnabled.value = Boolean(cfg?.oauth?.google);
@@ -1093,6 +1096,15 @@ onMounted(async () => {
                                           : 'Google OAuth is available once GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are set on the server.'
                                 }}
                             </p>
+                        </div>
+
+                        <div
+                            v-if="inAppBrowser.isInApp && !auth.user?.google_connected && googleOAuthEnabled"
+                            class="rounded-[14px] border border-warning/35 bg-warning-soft/75 px-3 py-2.5 text-xs leading-relaxed text-fg"
+                            role="status"
+                        >
+                            Opened inside <strong class="font-medium">{{ inAppBrowser.name }}</strong>. Open this page in
+                            Chrome or Safari to link your Google account cleanly.
                         </div>
 
                         <div class="flex items-center justify-end border-t border-line pt-4">
