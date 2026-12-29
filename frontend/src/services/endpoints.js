@@ -134,9 +134,32 @@ export const reviewsApi = {
     remove: () => api.delete('/profile/review'),
 };
 
+export const announcementsApi = {
+    active: (scope = 'public') => api.get('/announcements/active', { params: { scope } }),
+};
+
 export const adminApi = {
     overview: () => api.get('/admin/overview'),
     reviews: (params) => api.get('/admin/reviews', { params }),
     moderateReview: (id, decision) => api.post(`/admin/reviews/${id}/moderate`, { decision }),
+    updateReviewMeta: (id, payload) => api.patch(`/admin/reviews/${id}/meta`, payload),
     deleteReview: (id) => api.delete(`/admin/reviews/${id}`),
+    users: (params) => api.get('/admin/users', { params }),
+    verifyUserEmail: (id) => api.post(`/admin/users/${id}/verify-email`),
+    resendUserVerification: (id) => api.post(`/admin/users/${id}/resend-verification`),
+    resetUserTwoFactor: (id) => api.post(`/admin/users/${id}/reset-two-factor`),
+    suspendUser: (id, reason = null) => api.post(`/admin/users/${id}/suspend`, { reason }),
+    reactivateUser: (id) => api.post(`/admin/users/${id}/reactivate`),
+    updateUserRole: (id, role) => api.post(`/admin/users/${id}/role`, { role }),
+    deleteUser: (id) => api.delete(`/admin/users/${id}`),
+    system: (params) => api.get('/admin/system', { params }),
+    retryFailedJob: (uuid) => api.post(`/admin/failed-jobs/${encodeURIComponent(uuid)}/retry`),
+    retryAllFailedJobs: () => api.post('/admin/failed-jobs/retry-all'),
+    deleteFailedJob: (uuid) => api.delete(`/admin/failed-jobs/${encodeURIComponent(uuid)}`),
+    flushFailedJobs: () => api.delete('/admin/failed-jobs'),
+    announcements: () => api.get('/admin/announcements'),
+    createAnnouncement: (payload) => api.post('/admin/announcements', payload),
+    updateAnnouncement: (id, payload) => api.put(`/admin/announcements/${id}`, payload),
+    deleteAnnouncement: (id) => api.delete(`/admin/announcements/${id}`),
+    auditLogs: (params) => api.get('/admin/audit-logs', { params }),
 };

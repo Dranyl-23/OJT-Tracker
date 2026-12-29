@@ -3,67 +3,21 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Services\SystemHealthService;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Redis;
-use Illuminate\Support\Facades\Storage;
-use Throwable;
 
 class HealthController extends Controller
 {
-    public function __invoke(): JsonResponse
+    public function __invoke(SystemHealthService $health): JsonResponse
     {
-        $dbStatus = 'ok';
-        $storageStatus = 'ok';
-        $redisStatus = 'skipped';
-
-        try {
-            DB::select('select 1');
-        } catch (Throwable) {
-            $dbStatus = 'unavailable';
-        }
-
-        try {
-            Storage::disk((string) config('filesystems.avatar_disk', 'local'))->exists('.health-probe');
-        } catch (Throwable) {
-            $storageStatus = 'unavailable';
-        }
-
-        $redisConnections = [];
-        if ((string) config('session.driver') === 'redis') {
-            $redisConnections[] = (string) (config('session.connection') ?: 'default');
-        }
-        if ((string) config('cache.default') === 'redis') {
-            $redisConnections[] = (string) config('cache.stores.redis.connection', 'cache');
-        }
-        if ((string) config('queue.default') === 'redis') {
-            $redisConnections[] = (string) config('queue.connections.redis.connection', 'default');
-        }
-
-        $redisConnections = array_values(array_unique(array_filter($redisConnections, fn (string $c): bool => $c !== '')));
-
-        if ($redisConnections !== []) {
-            $redisStatus = 'ok';
-
-            try {
-                foreach ($redisConnections as $connection) {
-                    Redis::connection($connection)->ping();
-                }
-            } catch (Throwable) {
-                $redisStatus = 'unavailable';
-            }
-        }
-
-        $healthy = $dbStatus === 'ok'
-            && $storageStatus === 'ok'
-            && $redisStatus !== 'unavailable';
+        $probe = $health->probe();
 
         return response()->json([
-            'status' => $healthy ? 'ok' : 'error',
-            'database' => $dbStatus,
-            'storage' => $storageStatus,
-            'redis' => $redisStatus,
-            'timestamp' => now('UTC')->toIso8601ZuluString(),
-        ], $healthy ? 200 : 503);
+            'status' => $probe['status'],
+            'database' => $probe['database'],
+            'storage' => $probe['storage'],
+            'redis' => $probe['redis'],
+            'timestamp' => $probe['timestamp'],
+        ], $probe['healthy'] ? 200 : 503);
     }
 }

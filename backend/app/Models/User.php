@@ -54,7 +54,25 @@ class User extends Authenticatable implements MustVerifyEmail
             'open_session_reminder_enabled' => 'boolean',
             'open_session_reminder_minutes' => 'integer',
             'onboarding_completed_at' => 'datetime',
+            'suspended_at' => 'datetime',
         ];
+    }
+
+    public function isSuspended(): bool
+    {
+        return $this->suspended_at !== null;
+    }
+
+    public function isEnvAdmin(): bool
+    {
+        $allowlist = config('auth.admin_emails', []);
+        if (! is_array($allowlist) || $allowlist === []) {
+            return false;
+        }
+
+        $email = strtolower(trim((string) $this->email));
+
+        return $email !== '' && in_array($email, $allowlist, true);
     }
 
     public function isAdmin(): bool
@@ -63,13 +81,7 @@ class User extends Authenticatable implements MustVerifyEmail
             return true;
         }
 
-        $allowlist = config('auth.admin_emails', []);
-        if (! is_array($allowlist) || $allowlist === []) {
-            return false;
-        }
-
-        $email = strtolower(trim((string) $this->email));
-        if ($email === '' || ! in_array($email, $allowlist, true)) {
+        if (! $this->isEnvAdmin()) {
             return false;
         }
 

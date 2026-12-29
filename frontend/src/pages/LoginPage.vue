@@ -55,7 +55,7 @@ async function submit() {
             return;
         }
         ui.success('Welcome back!');
-        router.replace(redirectTarget.value || { name: 'dashboard' });
+        router.replace(redirectTarget.value || { name: auth.isAdmin ? 'admin' : 'dashboard' });
     } catch (error) {
         errors.value = fieldErrors(error);
         if (Object.keys(errors.value).length === 0) {

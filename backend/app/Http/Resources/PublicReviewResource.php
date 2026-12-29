@@ -22,6 +22,7 @@ class PublicReviewResource extends JsonResource
             'body' => $this->body,
             'display_name' => $this->display_name,
             'display_context' => $this->display_context,
+            'is_featured' => (bool) $this->is_featured,
             'published_at' => ($this->moderated_at ?? $this->updated_at ?? $this->created_at)?->toIso8601ZuluString(),
         ];
     }

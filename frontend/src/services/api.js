@@ -103,6 +103,19 @@ api.interceptors.response.use(
             window.dispatchEvent(new CustomEvent('ojt:unauthenticated'));
         } else if (
             error?.response?.status === 403 &&
+            error?.response?.data?.code === 'account_suspended'
+        ) {
+            window.dispatchEvent(
+                new CustomEvent('ojt:suspended', {
+                    detail: {
+                        message:
+                            error?.response?.data?.message ||
+                            'This account has been suspended. Please contact the administrator.',
+                    },
+                }),
+            );
+        } else if (
+            error?.response?.status === 403 &&
             error?.response?.data?.code === 'email_not_verified'
         ) {
             window.dispatchEvent(new CustomEvent('ojt:unverified'));

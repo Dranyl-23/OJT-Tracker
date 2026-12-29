@@ -1,7 +1,12 @@
 <?php
 
 use App\Http\Controllers\Api\ActivityLogController;
+use App\Http\Controllers\Api\AdminAnnouncementController;
+use App\Http\Controllers\Api\AdminAuditController;
 use App\Http\Controllers\Api\AdminDashboardController;
+use App\Http\Controllers\Api\AdminSystemController;
+use App\Http\Controllers\Api\AdminUserController;
+use App\Http\Controllers\Api\AnnouncementController;
 use App\Http\Controllers\Api\AttendanceController;
 use App\Http\Controllers\Api\AuditLogController;
 use App\Http\Controllers\Api\AuthController;
@@ -22,6 +27,7 @@ use App\Http\Controllers\Api\TermController;
 use App\Http\Controllers\Api\TwoFactorController;
 use App\Http\Middleware\EnsureEmailIsVerifiedWhenRequired;
 use App\Http\Middleware\EnsureUserIsAdmin;
+use App\Http\Middleware\EnsureUserIsNotSuspended;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
@@ -52,6 +58,13 @@ Route::prefix('api')->group(function () {
         ShareErrorsFromSession::class,
         PreventRequestForgery::class,
     ]);
+    Route::get('/announcements/active', [AnnouncementController::class, 'active'])->withoutMiddleware([
+        EncryptCookies::class,
+        AddQueuedCookiesToResponse::class,
+        StartSession::class,
+        ShareErrorsFromSession::class,
+        PreventRequestForgery::class,
+    ]);
     Route::get('/reviews/moderate/{review}/{decision}', [ReviewController::class, 'moderate'])
         ->middleware(['signed:relative', 'throttle:20,1'])
         ->name('reviews.moderate');
@@ -72,7 +85,7 @@ Route::prefix('api')->group(function () {
         ->middleware(['signed:relative', 'throttle:10,1'])
         ->name('verification.verify');
 
-    Route::middleware('auth')->group(function () {
+    Route::middleware(['auth', EnsureUserIsNotSuspended::class])->group(function () {
         Route::post('/logout', [AuthController::class, 'logout']);
         Route::get('/me', [AuthController::class, 'me']);
         Route::put('/profile', [ProfileController::class, 'update']);
@@ -141,8 +154,46 @@ Route::prefix('api')->group(function () {
                 Route::get('/reviews', [AdminDashboardController::class, 'reviews']);
                 Route::post('/reviews/{review}/moderate', [AdminDashboardController::class, 'moderate'])
                     ->middleware('throttle:60,1');
+                Route::patch('/reviews/{review}/meta', [AdminDashboardController::class, 'updateMeta'])
+                    ->middleware('throttle:60,1');
                 Route::delete('/reviews/{review}', [AdminDashboardController::class, 'destroy'])
                     ->middleware('throttle:30,1');
+
+                Route::get('/users', [AdminUserController::class, 'index']);
+                Route::post('/users/{user}/verify-email', [AdminUserController::class, 'verifyEmail'])
+                    ->middleware('throttle:30,1');
+                Route::post('/users/{user}/resend-verification', [AdminUserController::class, 'resendVerification'])
+                    ->middleware('throttle:20,1');
+                Route::post('/users/{user}/reset-two-factor', [AdminUserController::class, 'resetTwoFactor'])
+                    ->middleware('throttle:20,1');
+                Route::post('/users/{user}/suspend', [AdminUserController::class, 'suspend'])
+                    ->middleware('throttle:30,1');
+                Route::post('/users/{user}/reactivate', [AdminUserController::class, 'reactivate'])
+                    ->middleware('throttle:30,1');
+                Route::post('/users/{user}/role', [AdminUserController::class, 'updateRole'])
+                    ->middleware('throttle:20,1');
+                Route::delete('/users/{user}', [AdminUserController::class, 'destroy'])
+                    ->middleware('throttle:15,1');
+
+                Route::get('/system', [AdminSystemController::class, 'show']);
+                Route::post('/failed-jobs/retry-all', [AdminSystemController::class, 'retryAll'])
+                    ->middleware('throttle:10,1');
+                Route::post('/failed-jobs/{uuid}/retry', [AdminSystemController::class, 'retryJob'])
+                    ->middleware('throttle:30,1');
+                Route::delete('/failed-jobs', [AdminSystemController::class, 'flushJobs'])
+                    ->middleware('throttle:10,1');
+                Route::delete('/failed-jobs/{uuid}', [AdminSystemController::class, 'deleteJob'])
+                    ->middleware('throttle:30,1');
+
+                Route::get('/announcements', [AdminAnnouncementController::class, 'index']);
+                Route::post('/announcements', [AdminAnnouncementController::class, 'store'])
+                    ->middleware('throttle:30,1');
+                Route::put('/announcements/{announcement}', [AdminAnnouncementController::class, 'update'])
+                    ->middleware('throttle:30,1');
+                Route::delete('/announcements/{announcement}', [AdminAnnouncementController::class, 'destroy'])
+                    ->middleware('throttle:30,1');
+
+                Route::get('/audit-logs', [AdminAuditController::class, 'index']);
             });
         });
     });

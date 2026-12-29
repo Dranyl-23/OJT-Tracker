@@ -59,6 +59,12 @@ class AuthController extends Controller
     {
         $user = $request->validateCredentials();
 
+        if ($user->isSuspended()) {
+            throw ValidationException::withMessages([
+                'email' => ['This account has been suspended. Please contact the administrator.'],
+            ]);
+        }
+
         if ($user->hasTwoFactorEnabled()) {
             $request->session()->regenerate();
             $request->session()->put('two_factor', [
@@ -101,6 +107,14 @@ class AuthController extends Controller
 
             throw ValidationException::withMessages([
                 'code' => ['Your verification session is no longer valid. Please sign in again.'],
+            ]);
+        }
+
+        if ($user->isSuspended()) {
+            $request->session()->forget('two_factor');
+
+            throw ValidationException::withMessages([
+                'code' => ['This account has been suspended. Please contact the administrator.'],
             ]);
         }
 

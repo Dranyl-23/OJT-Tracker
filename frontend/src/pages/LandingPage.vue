@@ -14,6 +14,7 @@ import {
     GitBranch,
     Lock,
     Moon,
+    Pin,
     ScrollText,
     ShieldCheck,
     Smartphone,
@@ -24,6 +25,7 @@ import {
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import BrandMark from '@/components/BrandMark.vue';
+import GlobalAnnouncementBanner from '@/components/GlobalAnnouncementBanner.vue';
 import OfflineBanner from '@/components/OfflineBanner.vue';
 import { reviewsApi } from '@/services/endpoints';
 import { usePwa } from '@/services/pwa';
@@ -57,8 +59,10 @@ function formatReviewDate(iso) {
 
 const primaryCta = computed(() =>
     auth.isAuthenticated
-        ? { to: { name: 'dashboard' }, label: 'Open your dashboard' }
-        : { to: { name: 'register' }, label: 'Create your account' },
+        ? auth.isAdmin
+            ? { to: { name: 'admin' }, label: 'Open Admin Console', shortLabel: 'Admin Console' }
+            : { to: { name: 'dashboard' }, label: 'Open your dashboard', shortLabel: 'Dashboard' }
+        : { to: { name: 'register' }, label: 'Create your account', shortLabel: 'Get started' },
 );
 const year = new Date().getFullYear();
 
@@ -835,7 +839,7 @@ onBeforeUnmount(() => {
                         Sign in
                     </RouterLink>
                     <RouterLink :to="primaryCta.to" class="btn btn-primary btn-sm !min-h-[40px]">
-                        {{ auth.isAuthenticated ? 'Dashboard' : 'Get started' }}
+                        {{ primaryCta.shortLabel }}
                         <ArrowRight class="size-3.5" :stroke-width="2" aria-hidden="true" />
                     </RouterLink>
                 </div>
@@ -863,6 +867,7 @@ onBeforeUnmount(() => {
 
                 <div class="hero-copy mx-auto max-w-[1440px] text-center">
                     <OfflineBanner variant="public" class="mx-auto mb-6 max-w-2xl text-left" />
+                    <GlobalAnnouncementBanner scope="public" class="mx-auto mb-6 max-w-2xl text-left" />
                     <a
                         href="#features"
                         class="hero-pill inline-flex items-center gap-2 rounded-full border border-line bg-card/70 py-1.5 pr-3.5 pl-3 text-xs font-medium text-sub backdrop-blur transition-colors hover:border-line-strong hover:text-fg"
@@ -1440,15 +1445,24 @@ onBeforeUnmount(() => {
                         class="card card-pad flex flex-col justify-between gap-5 transition hover:border-line-strong"
                     >
                         <div>
-                            <div class="flex items-center gap-1 text-accent" :aria-label="`${review.rating} out of 5 stars`">
-                                <Star
-                                    v-for="n in 5"
-                                    :key="n"
-                                    class="size-4"
-                                    :class="n <= review.rating ? 'fill-current text-accent' : 'text-line-strong'"
-                                    :stroke-width="1.75"
-                                    aria-hidden="true"
-                                />
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <div class="flex items-center gap-1 text-accent" :aria-label="`${review.rating} out of 5 stars`">
+                                    <Star
+                                        v-for="n in 5"
+                                        :key="n"
+                                        class="size-4"
+                                        :class="n <= review.rating ? 'fill-current text-accent' : 'text-line-strong'"
+                                        :stroke-width="1.75"
+                                        aria-hidden="true"
+                                    />
+                                </div>
+                                <span
+                                    v-if="review.is_featured"
+                                    class="badge badge-indigo inline-flex items-center gap-1"
+                                >
+                                    <Pin class="size-3" aria-hidden="true" />
+                                    Featured
+                                </span>
                             </div>
                             <h3 v-if="review.headline" class="mt-4 text-base font-medium tracking-[-0.02em] text-fg">
                                 {{ review.headline }}

@@ -52,7 +52,7 @@ async function submit() {
                 ? route.query.redirect
                 : null;
 
-        router.replace(result.redirect || queryRedirect || { name: 'dashboard' });
+        router.replace(result.redirect || queryRedirect || { name: auth.isAdmin ? 'admin' : 'dashboard' });
     } catch (error) {
         errors.value = fieldErrors(error);
         if (Object.keys(errors.value).length === 0) {

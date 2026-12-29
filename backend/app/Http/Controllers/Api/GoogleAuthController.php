@@ -112,7 +112,7 @@ class GoogleAuthController extends Controller
         }
 
         $linkUserId = $request->session()->pull('oauth.link_user_id');
-        $intended = $this->safeRedirect($request->session()->pull('oauth.intended_redirect')) ?? '/dashboard';
+        $intended = $this->safeRedirect($request->session()->pull('oauth.intended_redirect'));
 
         if ($linkUserId !== null && Auth::id() === (int) $linkUserId) {
             /** @var User|null $current */
@@ -183,13 +183,19 @@ class GoogleAuthController extends Controller
             return [$created, 'auth.google_registered'];
         });
 
+        if ($user->isSuspended()) {
+            return $this->redirectWithError($request, 'This account has been suspended. Please contact the administrator.');
+        }
+
+        $destination = $intended ?? ($user->isAdmin() ? '/admin' : '/dashboard');
+
         if ($user->hasTwoFactorEnabled()) {
             $request->session()->regenerate();
             $request->session()->put('two_factor', [
                 'user_id' => $user->id,
                 'remember' => true,
                 'expires_at' => now()->addMinutes(10)->getTimestamp(),
-                'redirect' => $intended,
+                'redirect' => $destination,
             ]);
 
             return redirect()->away($this->frontendUrl('/two-factor'));
@@ -202,7 +208,7 @@ class GoogleAuthController extends Controller
             $this->audit->log($user, 'auth.google_login', $user);
         }
 
-        return redirect()->away($this->frontendUrl($intended));
+        return redirect()->away($this->frontendUrl($destination));
     }
 
     private function isConfigured(): bool

@@ -23,6 +23,7 @@ class UserReview extends Model
 
     protected $attributes = [
         'status' => self::STATUS_PENDING,
+        'is_featured' => false,
     ];
 
     /**
@@ -32,6 +33,7 @@ class UserReview extends Model
     {
         return [
             'rating' => 'integer',
+            'is_featured' => 'boolean',
             'moderated_at' => 'datetime',
         ];
     }

@@ -27,6 +27,7 @@ import NavMenu from '@/components/NavMenu.vue';
 import AvatarPreviewModal from '@/components/AvatarPreviewModal.vue';
 import BrandMark from '@/components/BrandMark.vue';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
+import GlobalAnnouncementBanner from '@/components/GlobalAnnouncementBanner.vue';
 import OfflineBanner from '@/components/OfflineBanner.vue';
 import UiSelect from '@/components/UiSelect.vue';
 import UserAvatar from '@/components/UserAvatar.vue';
@@ -88,7 +89,7 @@ const navGroups = computed(() => {
             items: [
                 {
                     name: 'admin',
-                    label: 'Admin',
+                    label: 'Admin console',
                     icon: Shield,
                     badge: pendingReviewsCount.value,
                 },
@@ -127,6 +128,13 @@ function handleUnauthenticated() {
     if (route.meta.requiresAuth) {
         router.replace({ name: 'login', query: { redirect: route.fullPath } });
     }
+}
+
+function handleSuspended(event) {
+    auth.clear();
+    ojt.clear();
+    ui.error(event?.detail?.message || 'This account has been suspended. Please contact the administrator.');
+    router.replace({ name: 'login' });
 }
 
 async function handleUnverified() {
@@ -243,12 +251,14 @@ onMounted(() => {
     }
     window.addEventListener('ojt:unauthenticated', handleUnauthenticated);
     window.addEventListener('ojt:unverified', handleUnverified);
+    window.addEventListener('ojt:suspended', handleSuspended);
     window.addEventListener('ojt:admin-reviews-changed', handleAdminReviewsChanged);
 });
 
 onBeforeUnmount(() => {
     window.removeEventListener('ojt:unauthenticated', handleUnauthenticated);
     window.removeEventListener('ojt:unverified', handleUnverified);
+    window.removeEventListener('ojt:suspended', handleSuspended);
     window.removeEventListener('ojt:admin-reviews-changed', handleAdminReviewsChanged);
 });
 </script>
@@ -605,6 +615,7 @@ onBeforeUnmount(() => {
 
             <main class="mx-auto w-full max-w-[1680px] px-4 py-5 sm:px-6 lg:px-7 lg:py-6 2xl:px-8">
                 <OfflineBanner variant="app" class="mb-4" />
+                <GlobalAnnouncementBanner scope="app" class="mb-4" />
                 <div
                     v-if="ojt.isViewingArchived"
                     class="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-[18px] border border-warning/30 bg-warning-soft/75 px-4 py-3 text-sm text-fg"

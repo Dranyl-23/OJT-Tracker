@@ -26,6 +26,8 @@ class AdminReviewResource extends JsonResource
             'display_name' => $this->display_name,
             'display_context' => $this->display_context,
             'status' => $this->status,
+            'is_featured' => (bool) $this->is_featured,
+            'admin_notes' => $this->admin_notes,
             'moderated_at' => $this->moderated_at?->toIso8601ZuluString(),
             'created_at' => $this->created_at?->toIso8601ZuluString(),
             'updated_at' => $this->updated_at?->toIso8601ZuluString(),

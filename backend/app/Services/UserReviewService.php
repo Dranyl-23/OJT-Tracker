@@ -139,6 +139,48 @@ class UserReviewService
     }
 
     /**
+     * Update operator-only metadata (featured/pinned status and internal moderation notes).
+     *
+     * @param  array{is_featured?: bool, admin_notes?: string|null}  $attributes
+     */
+    public function updateModerationMeta(UserReview $review, array $attributes, User $actor): UserReview
+    {
+        $before = [
+            'is_featured' => (bool) $review->is_featured,
+            'admin_notes' => $review->admin_notes,
+        ];
+
+        $featuredChanged = false;
+        if (array_key_exists('is_featured', $attributes)) {
+            $nextFeatured = (bool) $attributes['is_featured'];
+            $featuredChanged = $nextFeatured !== (bool) $review->is_featured;
+            $review->is_featured = $nextFeatured;
+        }
+
+        if (array_key_exists('admin_notes', $attributes)) {
+            $note = $attributes['admin_notes'];
+            $review->admin_notes = $note !== null && trim((string) $note) !== '' ? trim((string) $note) : null;
+        }
+
+        $review->save();
+
+        $after = [
+            'is_featured' => (bool) $review->is_featured,
+            'admin_notes' => $review->admin_notes,
+        ];
+
+        if ($before !== $after) {
+            $this->audit->log($actor, 'admin.review_updated', $review, $before, $after, $actor->id);
+        }
+
+        if ($featuredChanged && $review->status === UserReview::STATUS_APPROVED) {
+            $this->forgetPublicCache();
+        }
+
+        return $review;
+    }
+
+    /**
      * @return array{pending: int, approved: int, rejected: int, total: int}
      */
     public function statusCounts(): array
@@ -240,6 +282,7 @@ class UserReviewService
 
         $rows = UserReview::query()
             ->where('status', UserReview::STATUS_APPROVED)
+            ->orderByDesc('is_featured')
             ->orderByDesc('moderated_at')
             ->orderByDesc('updated_at')
             ->limit(self::PUBLIC_LIMIT)

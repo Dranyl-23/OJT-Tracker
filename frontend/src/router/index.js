@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router';
 import { useAuthStore } from '@/stores/auth';
+import AdminLayout from '@/layouts/AdminLayout.vue';
 import AppLayout from '@/layouts/AppLayout.vue';
 import AuthLayout from '@/layouts/AuthLayout.vue';
 
@@ -145,11 +146,42 @@ const routes = [
                 component: () => import('@/pages/ProfilePage.vue'),
                 meta: { title: 'Profile' },
             },
+        ],
+    },
+    {
+        path: '/admin',
+        component: AdminLayout,
+        meta: { requiresAuth: true, requiresAdmin: true },
+        children: [
             {
-                path: '/admin',
+                path: '',
                 name: 'admin',
-                component: () => import('@/pages/AdminPage.vue'),
-                meta: { title: 'Admin', requiresAdmin: true },
+                component: () => import('@/pages/admin/AdminOverviewPage.vue'),
+                meta: { title: 'Admin overview' },
+            },
+            {
+                path: 'reviews',
+                name: 'admin-reviews',
+                component: () => import('@/pages/admin/AdminReviewsPage.vue'),
+                meta: { title: 'Review moderation · Admin' },
+            },
+            {
+                path: 'users',
+                name: 'admin-users',
+                component: () => import('@/pages/admin/AdminUsersPage.vue'),
+                meta: { title: 'Users directory · Admin' },
+            },
+            {
+                path: 'system',
+                name: 'admin-system',
+                component: () => import('@/pages/admin/AdminSystemPage.vue'),
+                meta: { title: 'System & announcements · Admin' },
+            },
+            {
+                path: 'audit',
+                name: 'admin-audit',
+                component: () => import('@/pages/admin/AdminAuditPage.vue'),
+                meta: { title: 'Global audit log · Admin' },
             },
         ],
     },
@@ -206,7 +238,10 @@ router.beforeEach(async (to) => {
     }
 
     if (to.meta.guestOnly && auth.isAuthenticated) {
-        return auth.mustVerifyEmail ? { name: 'verify-email' } : { name: 'dashboard' };
+        if (auth.mustVerifyEmail) {
+            return { name: 'verify-email' };
+        }
+        return auth.isAdmin ? { name: 'admin' } : { name: 'dashboard' };
     }
 
     return true;

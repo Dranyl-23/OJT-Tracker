@@ -20,6 +20,8 @@ All timestamps are stored in UTC. Business dates and display times are derived i
 | open_session_reminder_enabled | boolean default true | email reminder toggle when still clocked in past shift_end |
 | open_session_reminder_minutes | unsigned smallint default 30 | delay minutes after shift_end before sending reminder |
 | onboarding_completed_at | timestamp null | set when the first-time onboarding wizard is completed/skipped or auto-stamped on first Time In / policy update |
+| suspended_at | timestamp null | non-null = account suspended by admin (blocks login/OAuth and terminates active sessions); indexed, non-fillable |
+| suspended_reason | varchar(255) null | optional internal operator note recorded when suspending an account |
 | remember_token | varchar(100) null | |
 | created_at / updated_at | timestamp | |
 
@@ -176,10 +178,28 @@ Index `(attendance_record_id, status)`.
 | display_name | varchar(80) | public attribution chosen by user (e.g. `Alfie P.` or `OJT Intern`) |
 | display_context | varchar(120) null | optional public course/school label |
 | status | varchar(16) default `pending` | `pending` \| `approved` \| `rejected` (not mass-assignable; edits reset to `pending`) |
+| is_featured | boolean default `false` | operator-only pin flag; featured reviews display first on `/` (not mass-assignable) |
+| admin_notes | varchar(500) null | operator-only internal moderation notes; never returned on public `/api/reviews` |
 | moderated_at | timestamp null | timestamp of latest approval/rejection |
 | created_at / updated_at | timestamp | |
 
-Index: `(status, moderated_at)`. Public landing-page queries read only `status = approved` rows and never expose `user_id` or `email`.
+Indexes: `(status, moderated_at)`, `(status, is_featured, moderated_at)`. Public landing-page queries read only `status = approved` rows and never expose `user_id`, `email`, or `admin_notes`.
+
+## announcements
+| Column | Type | Notes |
+|---|---|---|
+| id | bigint PK | |
+| created_by | FK users null, nullOnDelete | operator who created the announcement |
+| title | varchar(120) | short banner headline |
+| body | varchar(600) | plain-text banner body |
+| tone | varchar(16) default `info` | `info` \| `warning` \| `success` |
+| audience | varchar(16) default `authenticated` | `authenticated` (signed-in app) \| `all` (app + public landing page) |
+| is_active | boolean default `true` | pause/activate toggle |
+| starts_at | timestamp null | optional start of display window |
+| ends_at | timestamp null | optional end of display window |
+| created_at / updated_at | timestamp | |
+
+Index: `(is_active, starts_at, ends_at)`. Active banners are served statelessly and briefly cached via `GET /api/announcements/active`.
 
 ## audit_logs
 | Column | Type | Notes |
@@ -206,6 +226,7 @@ The default Laravel migrations also create `sessions` (database session driver),
 ```
 users 1─1 student_profiles
 users 1─1 user_reviews
+users 1─N announcements (created_by, nullOnDelete)
 users 1─N ojt_terms ─┬─ 1─N ojt_policies
                      ├─ 1─N attendance_records 1─N attendance_breaks
                      ├─ 1─N activity_logs N─1 attendance_records (nullable)
