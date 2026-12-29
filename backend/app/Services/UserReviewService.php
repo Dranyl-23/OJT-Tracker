@@ -103,8 +103,9 @@ class UserReviewService
         return true;
     }
 
-    public function moderate(UserReview $review, string $decision): UserReview
+    public function moderate(UserReview $review, string $decision, ?User $actor = null): UserReview
     {
+        $before = $this->auditSnapshot($review);
         $status = $decision === 'approve'
             ? UserReview::STATUS_APPROVED
             : UserReview::STATUS_REJECTED;
@@ -113,9 +114,50 @@ class UserReviewService
         $review->moderated_at = now();
         $review->save();
 
+        if ($actor !== null) {
+            $action = $decision === 'approve' ? 'admin.review_approved' : 'admin.review_rejected';
+            $this->audit->log($actor, $action, $review, $before, $this->auditSnapshot($review), $actor->id);
+        }
+
         $this->forgetPublicCache();
 
         return $review;
+    }
+
+    public function deleteByAdmin(UserReview $review, User $actor): void
+    {
+        $before = $this->auditSnapshot($review);
+        $wasApproved = $review->status === UserReview::STATUS_APPROVED;
+
+        $review->delete();
+
+        $this->audit->log($actor, 'admin.review_deleted', $review, $before, null, $actor->id);
+
+        if ($wasApproved) {
+            $this->forgetPublicCache();
+        }
+    }
+
+    /**
+     * @return array{pending: int, approved: int, rejected: int, total: int}
+     */
+    public function statusCounts(): array
+    {
+        $rows = UserReview::query()
+            ->selectRaw('status, COUNT(*) as aggregate')
+            ->groupBy('status')
+            ->pluck('aggregate', 'status');
+
+        $pending = (int) ($rows[UserReview::STATUS_PENDING] ?? 0);
+        $approved = (int) ($rows[UserReview::STATUS_APPROVED] ?? 0);
+        $rejected = (int) ($rows[UserReview::STATUS_REJECTED] ?? 0);
+
+        return [
+            'pending' => $pending,
+            'approved' => $approved,
+            'rejected' => $rejected,
+            'total' => $pending + $approved + $rejected,
+        ];
     }
 
     public function forgetPublicCache(): void

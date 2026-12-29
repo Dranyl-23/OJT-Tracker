@@ -16,6 +16,7 @@ import {
     PanelLeftClose,
     PanelLeftOpen,
     Settings,
+    Shield,
     ShieldCheck,
     Smartphone,
     Sun,
@@ -29,6 +30,7 @@ import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import OfflineBanner from '@/components/OfflineBanner.vue';
 import UiSelect from '@/components/UiSelect.vue';
 import UserAvatar from '@/components/UserAvatar.vue';
+import { adminApi } from '@/services/endpoints';
 import { useAuthStore } from '@/stores/auth';
 import { useOjtStore } from '@/stores/ojt';
 import { useUiStore } from '@/stores/ui';
@@ -47,36 +49,77 @@ const signingOut = ref(false);
 const confirmLogoutOpen = ref(false);
 const avatarPreviewOpen = ref(false);
 const railTooltip = ref(null);
+const pendingReviewsCount = ref(0);
 
-const navGroups = [
-    {
-        label: 'Overview',
-        items: [{ name: 'dashboard', label: 'Dashboard', icon: LayoutDashboard }],
-    },
-    {
-        label: 'Duty',
-        items: [
-            { name: 'attendance', label: 'Attendance', icon: Clock },
-            { name: 'history', label: 'History', icon: History },
-            { name: 'calendar', label: 'Calendar', icon: CalendarDays },
-            { name: 'activities', label: 'Activities', icon: NotebookPen },
-        ],
-    },
-    {
-        label: 'Records',
-        items: [
-            { name: 'reports', label: 'Reports', icon: FileText },
-            { name: 'audit', label: 'Audit trail', icon: ShieldCheck },
-        ],
-    },
-    {
-        label: 'Account',
-        items: [
-            { name: 'settings', label: 'OJT settings', icon: Settings },
-            { name: 'profile', label: 'Profile', icon: UserRound },
-        ],
-    },
-];
+const navGroups = computed(() => {
+    const groups = [
+        {
+            label: 'Overview',
+            items: [{ name: 'dashboard', label: 'Dashboard', icon: LayoutDashboard }],
+        },
+        {
+            label: 'Duty',
+            items: [
+                { name: 'attendance', label: 'Attendance', icon: Clock },
+                { name: 'history', label: 'History', icon: History },
+                { name: 'calendar', label: 'Calendar', icon: CalendarDays },
+                { name: 'activities', label: 'Activities', icon: NotebookPen },
+            ],
+        },
+        {
+            label: 'Records',
+            items: [
+                { name: 'reports', label: 'Reports', icon: FileText },
+                { name: 'audit', label: 'Audit trail', icon: ShieldCheck },
+            ],
+        },
+        {
+            label: 'Account',
+            items: [
+                { name: 'settings', label: 'OJT settings', icon: Settings },
+                { name: 'profile', label: 'Profile', icon: UserRound },
+            ],
+        },
+    ];
+
+    if (auth.isAdmin) {
+        groups.push({
+            label: 'Operator',
+            items: [
+                {
+                    name: 'admin',
+                    label: 'Admin',
+                    icon: Shield,
+                    badge: pendingReviewsCount.value,
+                },
+            ],
+        });
+    }
+
+    return groups;
+});
+
+async function refreshAdminPendingCount() {
+    if (!auth.isAdmin) {
+        pendingReviewsCount.value = 0;
+        return;
+    }
+    try {
+        const response = await adminApi.overview();
+        pendingReviewsCount.value = Number(response.data?.data?.reviews?.pending ?? 0);
+    } catch {
+        // Non-fatal: AdminPage fetches fresh counts directly.
+    }
+}
+
+function handleAdminReviewsChanged(event) {
+    const next = event?.detail?.pending;
+    if (typeof next === 'number' && Number.isFinite(next)) {
+        pendingReviewsCount.value = Math.max(0, next);
+    } else {
+        refreshAdminPendingCount();
+    }
+}
 
 function handleUnauthenticated() {
     auth.clear();
@@ -181,19 +224,32 @@ watch(
     },
 );
 
+watch(
+    () => auth.isAdmin,
+    (isAdmin) => {
+        if (isAdmin) refreshAdminPendingCount();
+        else pendingReviewsCount.value = 0;
+    },
+);
+
 onMounted(() => {
     if (!auth.initialized) auth.fetchUser();
     if (auth.isAuthenticated) {
         ojt.fetchTerms();
         ojt.fetchPolicy();
     }
+    if (auth.isAdmin) {
+        refreshAdminPendingCount();
+    }
     window.addEventListener('ojt:unauthenticated', handleUnauthenticated);
     window.addEventListener('ojt:unverified', handleUnverified);
+    window.addEventListener('ojt:admin-reviews-changed', handleAdminReviewsChanged);
 });
 
 onBeforeUnmount(() => {
     window.removeEventListener('ojt:unauthenticated', handleUnauthenticated);
     window.removeEventListener('ojt:unverified', handleUnverified);
+    window.removeEventListener('ojt:admin-reviews-changed', handleAdminReviewsChanged);
 });
 </script>
 

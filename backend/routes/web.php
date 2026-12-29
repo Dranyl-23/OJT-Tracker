@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\ActivityLogController;
+use App\Http\Controllers\Api\AdminDashboardController;
 use App\Http\Controllers\Api\AttendanceController;
 use App\Http\Controllers\Api\AuditLogController;
 use App\Http\Controllers\Api\AuthController;
@@ -20,6 +21,7 @@ use App\Http\Controllers\Api\SettingsController;
 use App\Http\Controllers\Api\TermController;
 use App\Http\Controllers\Api\TwoFactorController;
 use App\Http\Middleware\EnsureEmailIsVerifiedWhenRequired;
+use App\Http\Middleware\EnsureUserIsAdmin;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
@@ -133,6 +135,15 @@ Route::prefix('api')->group(function () {
             Route::get('/reports/summary', [ReportController::class, 'summary']);
             Route::get('/reports/export', [ReportController::class, 'export']);
             Route::get('/audit-logs', [AuditLogController::class, 'index']);
+
+            Route::prefix('admin')->middleware(EnsureUserIsAdmin::class)->group(function () {
+                Route::get('/overview', [AdminDashboardController::class, 'overview']);
+                Route::get('/reviews', [AdminDashboardController::class, 'reviews']);
+                Route::post('/reviews/{review}/moderate', [AdminDashboardController::class, 'moderate'])
+                    ->middleware('throttle:60,1');
+                Route::delete('/reviews/{review}', [AdminDashboardController::class, 'destroy'])
+                    ->middleware('throttle:30,1');
+            });
         });
     });
 });

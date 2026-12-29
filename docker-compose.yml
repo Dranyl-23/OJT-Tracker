@@ -84,6 +84,7 @@ x-backend-env: &backend-env
   ERROR_ALERT_WEBHOOK_URL: ${ERROR_ALERT_WEBHOOK_URL:-}
   CLIENT_ERROR_REPORTING_ENABLED: ${CLIENT_ERROR_REPORTING_ENABLED:-true}
   REVIEW_MODERATION_EMAIL: ${REVIEW_MODERATION_EMAIL:-}
+  ADMIN_EMAILS: ${ADMIN_EMAILS:-}
   # The backend port is not published; only the nginx frontend can reach it.
   TRUSTED_PROXIES: ${TRUSTED_PROXIES:-*}
 

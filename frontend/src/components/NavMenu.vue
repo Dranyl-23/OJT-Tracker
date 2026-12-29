@@ -33,20 +33,31 @@ const route = useRoute();
                 <li v-for="item in group.items" :key="item.name">
                     <RouterLink
                         :to="{ name: item.name }"
-                        class="nav-link"
+                        class="nav-link relative"
                         :class="[
                             route.name === item.name ? 'nav-link-active' : '',
                             collapsed ? 'mx-auto size-10 justify-center !px-0 !py-0' : '',
                         ]"
-                        :aria-label="collapsed ? item.label : undefined"
+                        :aria-label="collapsed ? (item.badge ? `${item.label} (${item.badge} pending)` : item.label) : undefined"
                         :aria-current="route.name === item.name ? 'page' : undefined"
-                        @pointerenter="collapsed && emit('tooltip-show', item.label, $event)"
+                        @pointerenter="collapsed && emit('tooltip-show', item.badge ? `${item.label} (${item.badge})` : item.label, $event)"
                         @pointerleave="emit('tooltip-hide')"
-                        @focus="collapsed && emit('tooltip-show', item.label, $event)"
+                        @focus="collapsed && emit('tooltip-show', item.badge ? `${item.label} (${item.badge})` : item.label, $event)"
                         @blur="emit('tooltip-hide')"
                     >
                         <component :is="item.icon" class="size-[18px] shrink-0" :stroke-width="1.75" aria-hidden="true" />
-                        <span :class="collapsed ? 'sr-only' : 'truncate'">{{ item.label }}</span>
+                        <span :class="collapsed ? 'sr-only' : 'flex-1 truncate'">{{ item.label }}</span>
+                        <span
+                            v-if="item.badge > 0 && !collapsed"
+                            class="ml-auto inline-flex min-w-5 items-center justify-center rounded-full bg-warning-soft px-1.5 py-0.5 text-[11px] leading-none font-semibold text-warning tabular-nums"
+                        >
+                            {{ item.badge > 99 ? '99+' : item.badge }}
+                        </span>
+                        <span
+                            v-else-if="item.badge > 0 && collapsed"
+                            class="absolute top-1.5 right-1.5 size-2 rounded-full bg-warning ring-2 ring-bg"
+                            aria-hidden="true"
+                        ></span>
                     </RouterLink>
                 </li>
             </ul>

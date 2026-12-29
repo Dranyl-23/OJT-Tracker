@@ -48,6 +48,10 @@ const ACTION_META = {
     'review.submitted': { label: 'Review submitted', tone: 'badge-indigo' },
     'review.updated': { label: 'Review updated', tone: 'badge-indigo' },
     'review.deleted': { label: 'Review deleted', tone: 'badge-rose' },
+    'admin.role_updated': { label: 'Admin role updated', tone: 'badge-amber' },
+    'admin.review_approved': { label: 'Review approved (Admin)', tone: 'badge-emerald' },
+    'admin.review_rejected': { label: 'Review hidden (Admin)', tone: 'badge-amber' },
+    'admin.review_deleted': { label: 'Review deleted (Admin)', tone: 'badge-rose' },
     'term.created': { label: 'OJT term created', tone: 'badge-indigo' },
     'term.updated': { label: 'OJT term updated', tone: 'badge-indigo' },
     'term.activated': { label: 'OJT term activated', tone: 'badge-emerald' },
@@ -81,6 +85,7 @@ const TONES_BY_PREFIX = {
     correction: 'badge-sky',
     activity: 'badge-violet',
     review: 'badge-indigo',
+    admin: 'badge-amber',
     reports: 'badge-slate',
 };
 

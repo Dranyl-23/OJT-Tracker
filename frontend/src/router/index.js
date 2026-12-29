@@ -145,6 +145,12 @@ const routes = [
                 component: () => import('@/pages/ProfilePage.vue'),
                 meta: { title: 'Profile' },
             },
+            {
+                path: '/admin',
+                name: 'admin',
+                component: () => import('@/pages/AdminPage.vue'),
+                meta: { title: 'Admin', requiresAdmin: true },
+            },
         ],
     },
     {
@@ -193,6 +199,10 @@ router.beforeEach(async (to) => {
 
     if (to.meta.requiresAuth && auth.mustVerifyEmail) {
         return { name: 'verify-email' };
+    }
+
+    if (to.meta.requiresAdmin && !auth.isAdmin) {
+        return { name: 'dashboard' };
     }
 
     if (to.meta.guestOnly && auth.isAuthenticated) {

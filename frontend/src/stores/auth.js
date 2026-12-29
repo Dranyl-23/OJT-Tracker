@@ -11,6 +11,7 @@ export const useAuthStore = defineStore('auth', {
     }),
     getters: {
         isAuthenticated: (state) => state.user !== null,
+        isAdmin: (state) => Boolean(state.user?.is_admin || state.user?.role === 'admin'),
         mustVerifyEmail: (state) => Boolean(state.user && state.user.verification_required && !state.user.email_verified),
         firstName: (state) => (state.user?.name ? state.user.name.split(' ')[0] : ''),
     },

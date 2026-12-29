@@ -67,6 +67,8 @@ Timestamps are ISO-8601 UTC (e.g. `2026-12-19T03:51:11Z`); business dates are `Y
 | `POST /api/profile/avatar`, `DELETE /api/profile/avatar` | `throttle:20,1` |
 | `PUT /api/profile/review`, `DELETE /api/profile/review` | `throttle:10,1` |
 | `GET /api/reviews/moderate/{review}/{decision}` | `throttle:20,1` + `signed:relative` |
+| `POST /api/admin/reviews/{review}/moderate` | `throttle:60,1` (`admin` role / `ADMIN_EMAILS`) |
+| `DELETE /api/admin/reviews/{review}` | `throttle:30,1` (`admin` role / `ADMIN_EMAILS`) |
 | `POST /api/client-errors` | `throttle:15,1` |
 
 Authenticated throttles are keyed per user.
@@ -100,7 +102,7 @@ Authenticated throttles are keyed per user.
 
 When `AUTH_REQUIRE_EMAIL_VERIFICATION=true`, unverified authenticated users still access `GET /api/me`, `POST /api/logout`, `PUT /api/profile`, and `POST /api/email/verification-notification`, while domain routes return `403` (`{ "code": "email_not_verified" }`).
 
-`User` resource: `id`, `name`, `email`, `role` (`student`), `email_verified` (`bool`), `email_verified_at`, `verification_required` (`bool`), `has_password` (`bool`), `google_connected` (`bool`), `two_factor_enabled` (`bool`), `two_factor_confirmed_at`, `onboarding_completed` (`bool`), `avatar_url` (`null` or `/api/profile/avatar?v=<hash>`), `open_session_reminder_enabled` (`bool`), `open_session_reminder_minutes` (`int`), `student_profile` (`null` or `{ student_no, school, course, company, supervisor_name, contact_number, id }`), `created_at`.
+`User` resource: `id`, `name`, `email`, `role` (`student` \| `admin`), `is_admin` (`bool`), `email_verified` (`bool`), `email_verified_at`, `verification_required` (`bool`), `has_password` (`bool`), `google_connected` (`bool`), `two_factor_enabled` (`bool`), `two_factor_confirmed_at`, `onboarding_completed` (`bool`), `avatar_url` (`null` or `/api/profile/avatar?v=<hash>`), `open_session_reminder_enabled` (`bool`), `open_session_reminder_minutes` (`int`), `student_profile` (`null` or `{ student_no, school, course, company, supervisor_name, contact_number, id }`), `created_at`.
 
 Public signup/recovery endpoints (`POST /api/register`, `POST /api/forgot-password`, `POST /api/reset-password`) also validate optional `turnstile_token` server-side via Cloudflare `siteverify` (enforcing action + allowed hostname) whenever `TURNSTILE_ENABLED=true`.
 
@@ -274,6 +276,17 @@ Totals,,,<gross>,<break>,<rendered>,<regular>,<overtime>,"<n> late","<n> self-co
 
 PDF format: A4 landscape rendered from `backend/resources/views/reports/attendance_pdf.blade.php`, including the student profile header and the same rows/totals.
 
+## Admin moderation & overview (`EnsureUserIsAdmin`)
+
+Requires an authenticated user whose `role === 'admin'` (via `php artisan ojt:make-admin <email>`) or whose verified email matches `ADMIN_EMAILS`. Returns `403` for non-admin accounts. Strictly exposes aggregate platform counts and submitted reviews only — never private student attendance punches or activity diaries.
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/api/admin/overview` | **`200`** `{ "data": { "users": { total, verified, active_last_7_days, active_last_30_days }, "sessions": { total_completed, open_now }, "reviews": { pending, approved, rejected, total, average_approved_rating } } }` |
+| GET | `/api/admin/reviews` | Paginated review queue (`status`: `pending` \| `approved` \| `rejected` \| `all`; optional `q` search ≤100; `per_page` 5–50). Includes `author` (`id`, `name`, `email`, `email_verified`, `completed_sessions`, `joined_at`) and `meta.counts`. **`200`** |
+| POST | `/api/admin/reviews/{review}/moderate` | Body: `decision` required (`approve` \| `reject`). Updates review status, flushes public review cache, logs `admin.review_approved` / `admin.review_rejected`. **`200`** `{ "data": AdminReview, "meta": { "counts": ... }, "message": "..." }` |
+| DELETE | `/api/admin/reviews/{review}` | Permanently deletes a review, flushes public cache if published, logs `admin.review_deleted`. **`200`** `{ "message": "...", "meta": { "counts": ... } }` |
+
 ## Audit trail
 
 `GET /api/audit-logs` — newest first, paginated. Query: `per_page` (5–50, default 15). **`200`** paginated `AuditLog`:
@@ -292,4 +305,4 @@ PDF format: A4 landscape rendered from `backend/resources/views/reports/attendan
 }
 ```
 
-`auditable_type` is stored as the full class name and returned as the short class name. Logged actions: `auth.registered`, `auth.login`, `auth.logout`, `auth.password_changed`, `auth.password_reset_requested`, `auth.password_reset`, `auth.verification_sent`, `auth.email_verified`, `profile.updated`, `profile.avatar_updated`, `profile.avatar_removed`, `profile.student_updated`, `profile.onboarding_completed`, `review.submitted`, `review.updated`, `review.deleted`, `settings.policy_version_created`, `attendance.time_in`, `attendance.time_out`, `attendance.break_started`, `attendance.break_ended`, `attendance.remarks_updated`, `correction.requested`, `correction.applied`, `correction.rejected`, `activity.created`, `activity.updated`, `activity.deleted`, `reports.exported`. Only the authenticated owner's entries are returned.
+`auditable_type` is stored as the full class name and returned as the short class name. Logged actions: `auth.registered`, `auth.login`, `auth.logout`, `auth.password_changed`, `auth.password_reset_requested`, `auth.password_reset`, `auth.verification_sent`, `auth.email_verified`, `profile.updated`, `profile.avatar_updated`, `profile.avatar_removed`, `profile.student_updated`, `profile.onboarding_completed`, `review.submitted`, `review.updated`, `review.deleted`, `admin.role_updated`, `admin.review_approved`, `admin.review_rejected`, `admin.review_deleted`, `settings.policy_version_created`, `attendance.time_in`, `attendance.time_out`, `attendance.break_started`, `attendance.break_ended`, `attendance.remarks_updated`, `correction.requested`, `correction.applied`, `correction.rejected`, `activity.created`, `activity.updated`, `activity.deleted`, `reports.exported`. Only the authenticated owner's entries are returned.

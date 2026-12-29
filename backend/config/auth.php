@@ -131,4 +131,19 @@ return [
         'expire' => (int) env('AUTH_VERIFICATION_EXPIRE', 60),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Operator Admin Allowlist (optional)
+    |--------------------------------------------------------------------------
+    |
+    | Comma-separated emails granted admin dashboard access alongside accounts
+    | promoted via `php artisan ojt:make-admin <email>`.
+    |
+    */
+
+    'admin_emails' => array_values(array_filter(array_map(
+        static fn (string $email): string => strtolower(trim($email)),
+        explode(',', (string) env('ADMIN_EMAILS', '')),
+    ))),
+
 ];

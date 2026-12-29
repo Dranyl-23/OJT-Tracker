@@ -133,3 +133,10 @@ export const reviewsApi = {
     save: (payload) => api.put('/profile/review', payload),
     remove: () => api.delete('/profile/review'),
 };
+
+export const adminApi = {
+    overview: () => api.get('/admin/overview'),
+    reviews: (params) => api.get('/admin/reviews', { params }),
+    moderateReview: (id, decision) => api.post(`/admin/reviews/${id}/moderate`, { decision }),
+    deleteReview: (id) => api.delete(`/admin/reviews/${id}`),
+};

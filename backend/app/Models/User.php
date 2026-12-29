@@ -22,6 +22,10 @@ class User extends Authenticatable implements MustVerifyEmail
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 
+    public const ROLE_STUDENT = 'student';
+
+    public const ROLE_ADMIN = 'admin';
+
     /**
      * Match the database default so freshly created models expose the role
      * before a refresh (e.g. the registration response).
@@ -51,6 +55,25 @@ class User extends Authenticatable implements MustVerifyEmail
             'open_session_reminder_minutes' => 'integer',
             'onboarding_completed_at' => 'datetime',
         ];
+    }
+
+    public function isAdmin(): bool
+    {
+        if ($this->role === self::ROLE_ADMIN) {
+            return true;
+        }
+
+        $allowlist = config('auth.admin_emails', []);
+        if (! is_array($allowlist) || $allowlist === []) {
+            return false;
+        }
+
+        $email = strtolower(trim((string) $this->email));
+        if ($email === '' || ! in_array($email, $allowlist, true)) {
+            return false;
+        }
+
+        return ! config('auth.require_email_verification', false) || $this->hasVerifiedEmail();
     }
 
     public function hasCompletedOnboarding(): bool
