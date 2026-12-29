@@ -19,6 +19,7 @@ All timestamps are stored in UTC. Business dates and display times are derived i
 | avatar_updated_at | timestamp null | timestamp of latest avatar upload |
 | open_session_reminder_enabled | boolean default true | email reminder toggle when still clocked in past shift_end |
 | open_session_reminder_minutes | unsigned smallint default 30 | delay minutes after shift_end before sending reminder |
+| onboarding_completed_at | timestamp null | set when the first-time onboarding wizard is completed/skipped or auto-stamped on first Time In / policy update |
 | remember_token | varchar(100) null | |
 | created_at / updated_at | timestamp | |
 
@@ -164,6 +165,22 @@ Index `(user_id, ojt_term_id, override_date)`. Skipped by `OjtProgressService` w
 
 Index `(attendance_record_id, status)`.
 
+## user_reviews
+| Column | Type | Notes |
+|---|---|---|
+| id | bigint PK | |
+| user_id | FK users, unique, cascade | 1:1 — one review per account |
+| rating | unsigned tinyint | 1–5 stars |
+| headline | varchar(120) null | optional short summary |
+| body | text | plain-text review body (12–600 chars) |
+| display_name | varchar(80) | public attribution chosen by user (e.g. `Alfie P.` or `OJT Intern`) |
+| display_context | varchar(120) null | optional public course/school label |
+| status | varchar(16) default `pending` | `pending` \| `approved` \| `rejected` (not mass-assignable; edits reset to `pending`) |
+| moderated_at | timestamp null | timestamp of latest approval/rejection |
+| created_at / updated_at | timestamp | |
+
+Index: `(status, moderated_at)`. Public landing-page queries read only `status = approved` rows and never expose `user_id` or `email`.
+
 ## audit_logs
 | Column | Type | Notes |
 |---|---|---|
@@ -188,6 +205,7 @@ The default Laravel migrations also create `sessions` (database session driver),
 
 ```
 users 1─1 student_profiles
+users 1─1 user_reviews
 users 1─N ojt_terms ─┬─ 1─N ojt_policies
                      ├─ 1─N attendance_records 1─N attendance_breaks
                      ├─ 1─N activity_logs N─1 attendance_records (nullable)

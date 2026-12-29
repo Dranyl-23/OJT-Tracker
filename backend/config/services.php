@@ -61,4 +61,8 @@ return [
         'environment' => env('APP_ENV', 'production'),
     ],
 
+    'reviews' => [
+        'moderation_email' => env('REVIEW_MODERATION_EMAIL') ?: env('ERROR_ALERT_EMAIL', ''),
+    ],
+
 ];

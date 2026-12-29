@@ -9,6 +9,7 @@ export const useOjtStore = defineStore('ojt', {
         terms: [],
         activeTermId: null,
         selectedTermId: getSelectedTermId(),
+        termSwitchCount: 0,
         loading: false,
         loaded: false,
         termsLoaded: false,
@@ -90,9 +91,13 @@ export const useOjtStore = defineStore('ojt', {
             }
         },
         async selectTerm(termId) {
+            const previous = this.selectedTermId;
             const parsed = termId ? Number(termId) : null;
             this.selectedTermId = parsed;
             setSelectedTermId(parsed);
+            if (previous !== parsed) {
+                this.termSwitchCount += 1;
+            }
             this.loaded = false;
             await this.fetchPolicy(true);
         },
@@ -138,6 +143,7 @@ export const useOjtStore = defineStore('ojt', {
             this.terms = [];
             this.activeTermId = null;
             this.selectedTermId = null;
+            this.termSwitchCount = 0;
             setSelectedTermId(null);
             this.loading = false;
             this.loaded = false;

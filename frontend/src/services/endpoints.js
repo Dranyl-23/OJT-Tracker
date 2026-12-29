@@ -50,6 +50,7 @@ export const authApi = {
     updatePassword: (payload) => api.put('/profile/password', payload),
     updateStudentProfile: (payload) => api.put('/profile/student', payload),
     updateReminders: (payload) => api.put('/profile/reminders', payload),
+    completeOnboarding: () => api.post('/profile/onboarding/complete'),
     uploadAvatar: (file) => {
         const formData = new FormData();
         formData.append('avatar', file);
@@ -89,7 +90,7 @@ export const settingsApi = {
 export const attendanceApi = {
     active: () => api.get('/attendance/active'),
     timeIn: () => api.post('/attendance/time-in'),
-    timeOut: () => api.post('/attendance/time-out'),
+    timeOut: (payload = {}) => api.post('/attendance/time-out', payload),
     list: (params) => api.get('/attendance', { params }),
     get: (id) => api.get(`/attendance/${id}`),
     updateRemarks: (id, remarks) => api.patch(`/attendance/${id}/remarks`, { remarks }),
@@ -124,4 +125,11 @@ export const reportsApi = {
 
 export const auditApi = {
     list: (params) => api.get('/audit-logs', { params }),
+};
+
+export const reviewsApi = {
+    listPublic: () => api.get('/reviews'),
+    mine: () => api.get('/profile/review'),
+    save: (payload) => api.put('/profile/review', payload),
+    remove: () => api.delete('/profile/review'),
 };

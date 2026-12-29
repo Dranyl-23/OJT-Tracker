@@ -65,6 +65,8 @@ Timestamps are ISO-8601 UTC (e.g. `2026-12-19T03:51:11Z`); business dates are `Y
 | `POST /api/attendance/{attendance}/breaks`, `PATCH /api/attendance/breaks/{break}/end` | `throttle:60,1` |
 | `POST /api/attendance/{attendance}/corrections` | `throttle:20,1` |
 | `POST /api/profile/avatar`, `DELETE /api/profile/avatar` | `throttle:20,1` |
+| `PUT /api/profile/review`, `DELETE /api/profile/review` | `throttle:10,1` |
+| `GET /api/reviews/moderate/{review}/{decision}` | `throttle:20,1` + `signed:relative` |
 | `POST /api/client-errors` | `throttle:15,1` |
 
 Authenticated throttles are keyed per user.
@@ -75,6 +77,8 @@ Authenticated throttles are keyed per user.
 |---|---|---|---|
 | GET | `/api/health` | Public | Checks database (`select 1`), private avatar storage disk, and Redis (when `session.driver`, `cache.default`, or `queue.default` is `redis`, else `"skipped"`). `200` → `{ "status": "ok", "database": "ok", "storage": "ok", "redis": "ok"|"skipped", "timestamp": "..." }`; `503` → `{ "status": "error", "database": "...", "storage": "...", "redis": "..." }`. |
 | GET | `/api/config` | Public | Exposes non-secret SPA runtime configuration: `{ "data": { "turnstile": { "enabled": bool, "site_key": string\|null }, "oauth": { "google": bool }, "client_error_reporting": bool } }`. |
+| GET | `/api/reviews` | Public (stateless) | Cached (10 min) list of `approved` user reviews for the landing page without setting session cookies or exposing emails/`user_id`: `{ "data": [PublicReview], "meta": { "count": int, "average_rating": float\|null } }`. |
+| GET | `/api/reviews/moderate/{review}/{decision}` | Signed URL (`signed:relative`) | One-click operator link emailed on review submit/update (`decision`: `approve` \| `reject`). Updates status, flushes public review cache, and returns JSON (`Accept: application/json`) or redirects browser to `{FRONTEND_URL}/?review_moderated={status}`. |
 | POST | `/api/client-errors` | Public (`throttle:15,1`) | Accepts validated frontend runtime errors (`message` ≤1000, optional `source`, `stack`, `route`, `component`, `level`), logs warning, and forwards deduplicated alerts when `SENTRY_DSN` / `ERROR_ALERT_EMAIL` / `ERROR_ALERT_WEBHOOK_URL` is configured (`202`). |
 | GET | `/api/csrf-cookie` | Public (`web` middleware) | `204 No Content`. Starts the session and queues the readable `XSRF-TOKEN` cookie. Call before the first guest mutation (login/register). |
 
@@ -96,7 +100,7 @@ Authenticated throttles are keyed per user.
 
 When `AUTH_REQUIRE_EMAIL_VERIFICATION=true`, unverified authenticated users still access `GET /api/me`, `POST /api/logout`, `PUT /api/profile`, and `POST /api/email/verification-notification`, while domain routes return `403` (`{ "code": "email_not_verified" }`).
 
-`User` resource: `id`, `name`, `email`, `role` (`student`), `email_verified` (`bool`), `email_verified_at`, `verification_required` (`bool`), `has_password` (`bool`), `google_connected` (`bool`), `two_factor_enabled` (`bool`), `two_factor_confirmed_at`, `avatar_url` (`null` or `/api/profile/avatar?v=<hash>`), `open_session_reminder_enabled` (`bool`), `open_session_reminder_minutes` (`int`), `student_profile` (`null` or `{ student_no, school, course, company, supervisor_name, contact_number, id }`), `created_at`.
+`User` resource: `id`, `name`, `email`, `role` (`student`), `email_verified` (`bool`), `email_verified_at`, `verification_required` (`bool`), `has_password` (`bool`), `google_connected` (`bool`), `two_factor_enabled` (`bool`), `two_factor_confirmed_at`, `onboarding_completed` (`bool`), `avatar_url` (`null` or `/api/profile/avatar?v=<hash>`), `open_session_reminder_enabled` (`bool`), `open_session_reminder_minutes` (`int`), `student_profile` (`null` or `{ student_no, school, course, company, supervisor_name, contact_number, id }`), `created_at`.
 
 Public signup/recovery endpoints (`POST /api/register`, `POST /api/forgot-password`, `POST /api/reset-password`) also validate optional `turnstile_token` server-side via Cloudflare `siteverify` (enforcing action + allowed hostname) whenever `TURNSTILE_ENABLED=true`.
 
@@ -113,7 +117,11 @@ Public signup/recovery endpoints (`POST /api/register`, `POST /api/forgot-passwo
 | DELETE | `/api/profile/two-factor` | Requires matching `current_password` (or TOTP/recovery `code` if passwordless). Clears secret + recovery codes, disables 2FA (`auth.two_factor_disabled`). | `200` `{ "data": User }` |
 | PUT | `/api/profile/student` | All optional/nullable strings: `student_no` ≤60, `school` ≤160, `course` ≤160, `company` ≤160, `supervisor_name` ≤160, `contact_number` ≤40. Creates or updates the 1:1 profile, logs `profile.student_updated`. | `200` `{ "data": StudentProfile }` |
 | PUT | `/api/profile/reminders` | `open_session_reminder_enabled` (bool), `open_session_reminder_minutes` (int 5–480). Controls automated email reminders when an open session runs past `shift_end`. Logs `profile.reminders_updated`. | `200` `{ "data": User }` |
-| GET | `/api/profile/export` | Throttled `6/min`. Builds a temporary ZIP archive containing `manifest.json`, `account.json`, `student_profile.json`, `terms.json`, `policies.json`, `calendar_overrides.json`, `attendance_records.json`/`.csv`, `activity_logs.json`/`.csv`, `corrections.json`, `audit_logs.json`, and `avatar.<ext>` (if uploaded), logs `profile.data_exported`, and streams the archive with `Cache-Control: private, no-store`. | `200` ZIP download |
+| POST | `/api/profile/onboarding/complete` | Empty body. Idempotently stamps `onboarding_completed_at` and logs `profile.onboarding_completed` (also auto-stamped on first Time In or policy update). | `200` `{ "data": User }` |
+| GET | `/api/profile/review` | — | `200` `{ "data": UserReview \| null, "meta": { "completed_sessions": int, "can_prompt": bool } }` |
+| PUT | `/api/profile/review` | `rating` required int 1–5; `headline` optional ≤120; `body` required 12–600; `display_name` required 2–80; `display_context` optional ≤120. Creates/updates the user's single review with `status = pending`, logs `review.submitted` / `review.updated`, invalidates public cache if previously approved, and queues a moderation email when `REVIEW_MODERATION_EMAIL` (or `ERROR_ALERT_EMAIL`) is set. | `201` / `200` `{ "data": UserReview, "message": "..." }` |
+| DELETE | `/api/profile/review` | Removes the user's review immediately, logs `review.deleted`, and invalidates the public review cache if previously approved. | `200` `{ "message": "..." }` |
+| GET | `/api/profile/export` | Throttled `6/min`. Builds a temporary ZIP archive containing `manifest.json`, `account.json`, `student_profile.json`, `review.json`, `terms.json`, `policies.json`, `calendar_overrides.json`, `attendance_records.json`/`.csv`, `activity_logs.json`/`.csv`, `corrections.json`, `audit_logs.json`, and `avatar.<ext>` (if uploaded), logs `profile.data_exported`, and streams the archive with `Cache-Control: private, no-store`. | `200` ZIP download |
 | GET | `/api/profile/avatar` | — | `200` private inline image stream (`image/jpeg`, `image/png`, or `image/webp`) with `X-Content-Type-Options: nosniff`, `Cache-Control: private, max-age=604800, immutable` when `?v=` is present (`private, no-cache` otherwise), and restrictive CSP; `404` when no photo is set. |
 | POST | `/api/profile/avatar` | `multipart/form-data` with `avatar` file (`jpeg`/`jpg`/`png`/`webp`, ≤ 5 MB, `32×32` to `4096×4096` px). Auto-orients JPEGs, downscales to ≤768×768 px & strips EXIF metadata when GD is active, replaces previous private file cleanly, and logs `profile.avatar_updated`. | `200` `{ "data": User }` |
 | DELETE | `/api/profile/avatar` | Removes the stored profile photo and clears `avatar_url` (idempotent; logs `profile.avatar_removed` when removed). | `200` `{ "data": User }` |
@@ -164,7 +172,7 @@ Public signup/recovery endpoints (`POST /api/register`, `POST /api/forgot-passwo
 |---|---|---|
 | GET | `/api/attendance/active` | **`200`** `{ "data": Attendance \| null }` — the currently open session, if any. |
 | POST | `/api/attendance/time-in` | No body. Creates an open session with server UTC `time_in_at`, `attendance_date` in the policy timezone, `ojt_policy_id` = active policy, late flag computed from shift start + grace. Logs `attendance.time_in`. **`201`** `{ "data": Attendance }`. `409 already_timed_in` if an open session exists. |
-| POST | `/api/attendance/time-out` | No body. Requires an open session with no open break (`409 no_open_session` / `open_break`). Computes minutes from the session's own policy and marks it `completed`. Logs `attendance.time_out`. **`200`** `{ "data": Attendance }`. |
+| POST | `/api/attendance/time-out` | Optional body: `activity_title` (≤160, required when `activity_description` is provided), `activity_description` (≤2000), `remarks` (≤500). Requires an open session with no open break (`409 no_open_session` / `open_break`). Computes minutes from the session's own policy, atomically saves optional shift remarks and a linked `ActivityLog` (`duration_minutes = null`, `activity.created`) in the same transaction without altering duty math, and marks the session `completed`. Logs `attendance.time_out`. **`200`** `{ "data": Attendance, "activity": ActivityLog \| null }`. |
 | GET | `/api/attendance` | Paginated history, newest first. Query: `from` (Y-m-d), `to` (Y-m-d, after_or_equal:from), `status` (`open` \| `completed`), `flag` (`late` \| `self_corrected` \| `verified` \| `unverified`), `q` (search remarks or date, ≤100), `per_page` (5–50, default 10). **`200`** paginated `Attendance`. |
 | GET | `/api/attendance/{attendance}` | Owner only. **`200`** `{ "data": Attendance, "meta": { "corrections": [Correction], "audit_logs": [AuditLog] } }` (up to 50 audit rows for this record). |
 | PATCH | `/api/attendance/{attendance}/remarks` | Owner only. Body: `remarks` nullable string ≤1000. Logs `attendance.remarks_updated`. **`200`** `{ "data": Attendance }`. |
@@ -235,7 +243,8 @@ Calculation rules are in [02-architecture.md](02-architecture.md#5-attendance-do
     "today": { "date": "2026-12-19", "rendered_minutes": 0, "sessions": 0 },
     "analytics": { "scheduled_daily_minutes": 0, "has_target_schedule": false, "weeks": [], "split": { "...": "regular/overtime totals" }, "punctuality": { "...": "on-time rate, streak, recent sessions" } },
     "recent_records": [],
-    "recent_activities": []
+    "recent_activities": [],
+    "has_review": false
   }
 }
 ```
@@ -283,4 +292,4 @@ PDF format: A4 landscape rendered from `backend/resources/views/reports/attendan
 }
 ```
 
-`auditable_type` is stored as the full class name and returned as the short class name. Logged actions: `auth.registered`, `auth.login`, `auth.logout`, `auth.password_changed`, `auth.password_reset_requested`, `auth.password_reset`, `auth.verification_sent`, `auth.email_verified`, `profile.updated`, `profile.avatar_updated`, `profile.avatar_removed`, `profile.student_updated`, `settings.policy_version_created`, `attendance.time_in`, `attendance.time_out`, `attendance.break_started`, `attendance.break_ended`, `attendance.remarks_updated`, `correction.requested`, `correction.applied`, `correction.rejected`, `activity.created`, `activity.updated`, `activity.deleted`, `reports.exported`. Only the authenticated owner's entries are returned.
+`auditable_type` is stored as the full class name and returned as the short class name. Logged actions: `auth.registered`, `auth.login`, `auth.logout`, `auth.password_changed`, `auth.password_reset_requested`, `auth.password_reset`, `auth.verification_sent`, `auth.email_verified`, `profile.updated`, `profile.avatar_updated`, `profile.avatar_removed`, `profile.student_updated`, `profile.onboarding_completed`, `review.submitted`, `review.updated`, `review.deleted`, `settings.policy_version_created`, `attendance.time_in`, `attendance.time_out`, `attendance.break_started`, `attendance.break_ended`, `attendance.remarks_updated`, `correction.requested`, `correction.applied`, `correction.rejected`, `activity.created`, `activity.updated`, `activity.deleted`, `reports.exported`. Only the authenticated owner's entries are returned.

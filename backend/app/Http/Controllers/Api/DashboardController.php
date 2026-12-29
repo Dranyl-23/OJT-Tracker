@@ -99,6 +99,7 @@ class DashboardController extends Controller
                 ],
                 'recent_records' => AttendanceResource::collection($recentRecords)->resolve(),
                 'recent_activities' => ActivityLogResource::collection($recentActivities)->resolve(),
+                'has_review' => $user->review()->exists(),
             ],
         ]);
     }

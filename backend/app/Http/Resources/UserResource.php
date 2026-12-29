@@ -27,6 +27,7 @@ class UserResource extends JsonResource
             'avatar_url' => $this->avatarUrl(),
             'open_session_reminder_enabled' => (bool) ($this->open_session_reminder_enabled ?? true),
             'open_session_reminder_minutes' => (int) ($this->open_session_reminder_minutes ?? 30),
+            'onboarding_completed' => $this->hasCompletedOnboarding(),
             'student_profile' => $this->whenLoaded(
                 'studentProfile',
                 fn () => new StudentProfileResource($this->studentProfile),

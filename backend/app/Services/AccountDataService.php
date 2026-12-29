@@ -10,6 +10,7 @@ use App\Models\CalendarOverride;
 use App\Models\OjtPolicy;
 use App\Models\OjtTerm;
 use App\Models\User;
+use App\Models\UserReview;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
@@ -51,6 +52,7 @@ class AccountDataService
         $activities = ActivityLog::query()->where('user_id', $user->id)->orderBy('log_date')->orderBy('id')->get();
         $corrections = AttendanceCorrection::query()->where('user_id', $user->id)->orderBy('id')->get();
         $auditLogs = AuditLog::query()->where('user_id', $user->id)->orderBy('id')->get();
+        $review = UserReview::query()->where('user_id', $user->id)->first();
 
         $policyVersions = $policies->pluck('version', 'id');
 
@@ -128,6 +130,7 @@ class AccountDataService
             'corrections' => $corrections->count(),
             'activity_logs' => $activities->count(),
             'audit_logs' => $auditLogs->count(),
+            'reviews' => $review ? 1 : 0,
             'has_avatar' => $hasAvatar ? 1 : 0,
         ];
 
@@ -249,6 +252,21 @@ class AccountDataService
             'created_at' => $log->created_at?->toIso8601ZuluString(),
         ])->all()));
 
+        $zip->addFromString('review.json', $this->encodeJson(
+            $review ? [
+                'id' => $review->id,
+                'rating' => (int) $review->rating,
+                'headline' => $review->headline,
+                'body' => $review->body,
+                'display_name' => $review->display_name,
+                'display_context' => $review->display_context,
+                'status' => $review->status,
+                'moderated_at' => $review->moderated_at?->toIso8601ZuluString(),
+                'created_at' => $review->created_at?->toIso8601ZuluString(),
+                'updated_at' => $review->updated_at?->toIso8601ZuluString(),
+            ] : null,
+        ));
+
         $zip->close();
 
         return [
@@ -266,6 +284,10 @@ class AccountDataService
         $userId = $user->id;
         $userEmail = $user->email;
         $termIds = DB::table('ojt_terms')->where('user_id', $userId)->pluck('id')->all();
+        $hadApprovedReview = DB::table('user_reviews')
+            ->where('user_id', $userId)
+            ->where('status', UserReview::STATUS_APPROVED)
+            ->exists();
 
         DB::transaction(function () use ($userId, $userEmail): void {
             $recordIds = DB::table('attendance_records')
@@ -286,6 +308,7 @@ class AccountDataService
             DB::table('ojt_policies')->where('user_id', $userId)->delete();
             DB::table('ojt_terms')->where('user_id', $userId)->delete();
             DB::table('student_profiles')->where('user_id', $userId)->delete();
+            DB::table('user_reviews')->where('user_id', $userId)->delete();
             DB::table('audit_logs')
                 ->where('user_id', $userId)
                 ->orWhere('actor_id', $userId)
@@ -309,6 +332,10 @@ class AccountDataService
         }
 
         $this->progressCache->forgetAllForUser($userId, $termIds);
+
+        if ($hadApprovedReview) {
+            app(UserReviewService::class)->forgetPublicCache();
+        }
     }
 
     private function encodeJson(mixed $value): string

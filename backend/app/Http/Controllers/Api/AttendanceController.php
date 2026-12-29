@@ -3,7 +3,9 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Attendance\TimeOutRequest;
 use App\Http\Requests\Attendance\UpdateRemarksRequest;
+use App\Http\Resources\ActivityLogResource;
 use App\Http\Resources\AttendanceResource;
 use App\Http\Resources\AuditLogResource;
 use App\Http\Resources\CorrectionResource;
@@ -49,16 +51,19 @@ class AttendanceController extends Controller
         return response()->json(['data' => new AttendanceResource($record)], 201);
     }
 
-    public function timeOut(Request $request): JsonResponse
+    public function timeOut(TimeOutRequest $request): JsonResponse
     {
         /** @var User $user */
         $user = $request->user();
         $term = $request->filled('term_id') || $request->headers->has('X-OJT-Term')
             ? $this->terms->resolveForWrite($user, $request)
             : null;
-        $record = $this->attendance->timeOut($user, $term);
+        $result = $this->attendance->timeOutWithActivity($user, $term, $request->validated());
 
-        return response()->json(['data' => new AttendanceResource($record)]);
+        return response()->json([
+            'data' => new AttendanceResource($result['record']),
+            'activity' => $result['activity'] ? (new ActivityLogResource($result['activity']))->resolve() : null,
+        ]);
     }
 
     public function index(Request $request): AnonymousResourceCollection

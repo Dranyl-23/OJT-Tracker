@@ -1,6 +1,6 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
-import { RouterLink } from 'vue-router';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
+import { RouterLink, useRoute, useRouter } from 'vue-router';
 import {
     ArrowRight,
     ArrowUpRight,
@@ -17,6 +17,7 @@ import {
     ScrollText,
     ShieldCheck,
     Smartphone,
+    Star,
     Sun,
     Timer,
 } from '@lucide/vue';
@@ -24,12 +25,15 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import BrandMark from '@/components/BrandMark.vue';
 import OfflineBanner from '@/components/OfflineBanner.vue';
+import { reviewsApi } from '@/services/endpoints';
 import { usePwa } from '@/services/pwa';
 import { useAuthStore } from '@/stores/auth';
 import { useUiStore } from '@/stores/ui';
 
 gsap.registerPlugin(ScrollTrigger);
 
+const route = useRoute();
+const router = useRouter();
 const auth = useAuthStore();
 const ui = useUiStore();
 const pwa = usePwa();
@@ -39,6 +43,17 @@ const durCount = ref(null);
 const scrolled = ref(false);
 const activeSection = ref('');
 const activeStep = ref(0);
+const publicReviews = ref([]);
+const reviewsMeta = ref({ count: 0, average_rating: null });
+
+function formatReviewDate(iso) {
+    if (!iso) return '';
+    try {
+        return new Intl.DateTimeFormat('en-US', { month: 'short', year: 'numeric' }).format(new Date(iso));
+    } catch {
+        return '';
+    }
+}
 
 const primaryCta = computed(() =>
     auth.isAuthenticated
@@ -186,6 +201,31 @@ function countUp(el, { delay = 0, useScrollTrigger = true } = {}) {
 }
 
 onMounted(() => {
+    const moderationResult = typeof route.query.review_moderated === 'string' ? route.query.review_moderated : '';
+    if (moderationResult === 'approved') {
+        ui.success('Review approved and published on the homepage.');
+        router.replace({ name: 'landing' });
+    } else if (moderationResult === 'rejected') {
+        ui.info('Review hidden from the homepage.');
+        router.replace({ name: 'landing' });
+    }
+
+    reviewsApi
+        .listPublic()
+        .then((response) => {
+            if (disposed) return;
+            publicReviews.value = Array.isArray(response.data?.data) ? response.data.data : [];
+            reviewsMeta.value = response.data?.meta || { count: publicReviews.value.length, average_rating: null };
+            if (publicReviews.value.length > 0) {
+                nextTick(() => {
+                    if (!disposed) ScrollTrigger.refresh();
+                });
+            }
+        })
+        .catch(() => {
+            // Silently keep reviews hidden if offline or unavailable.
+        });
+
     tick = window.setInterval(() => {
         elapsed.value += 1;
     }, 1000);
@@ -761,6 +801,13 @@ onBeforeUnmount(() => {
                         :class="activeSection === 'privacy' ? 'bg-surface !text-fg' : ''"
                     >
                         Privacy
+                    </a>
+                    <a
+                        v-if="publicReviews.length > 0"
+                        href="#reviews"
+                        class="nav-link !py-2"
+                    >
+                        Reviews
                     </a>
                 </div>
 
@@ -1346,6 +1393,83 @@ onBeforeUnmount(() => {
                             </li>
                         </ul>
                     </div>
+                </div>
+            </section>
+
+            <!-- ========== Verified intern reviews (hidden when 0 approved reviews exist) ========== -->
+            <section
+                v-if="publicReviews.length > 0"
+                id="reviews"
+                class="mx-auto max-w-[1440px] scroll-mt-24 px-5 pb-20 sm:px-8 sm:pb-24"
+                aria-labelledby="intern-reviews-heading"
+            >
+                <div class="mx-auto max-w-2xl text-center">
+                    <p class="eyebrow">Verified interns</p>
+                    <h2
+                        id="intern-reviews-heading"
+                        class="mt-4 text-[clamp(2rem,4.2vw,3.2rem)] leading-[1.05] font-medium tracking-[-0.05em] text-balance"
+                    >
+                        What students say.
+                    </h2>
+                    <div
+                        v-if="reviewsMeta.average_rating"
+                        class="mt-4 inline-flex items-center gap-2 rounded-full border border-line bg-card px-4 py-1.5 text-xs font-medium text-fg"
+                    >
+                        <Star class="size-3.5 fill-current text-accent" aria-hidden="true" />
+                        <span class="tabular-nums">{{ Number(reviewsMeta.average_rating).toFixed(1) }} / 5</span>
+                        <span class="text-mute">·</span>
+                        <span class="text-sub">
+                            {{ reviewsMeta.count }} verified {{ reviewsMeta.count === 1 ? 'review' : 'reviews' }}
+                        </span>
+                    </div>
+                </div>
+
+                <div
+                    class="mt-12 grid gap-4"
+                    :class="
+                        publicReviews.length === 1
+                            ? 'mx-auto max-w-xl grid-cols-1'
+                            : publicReviews.length === 2
+                              ? 'mx-auto max-w-4xl sm:grid-cols-2'
+                              : 'sm:grid-cols-2 lg:grid-cols-3'
+                    "
+                >
+                    <article
+                        v-for="review in publicReviews"
+                        :key="review.id"
+                        class="card card-pad flex flex-col justify-between gap-5 transition hover:border-line-strong"
+                    >
+                        <div>
+                            <div class="flex items-center gap-1 text-accent" :aria-label="`${review.rating} out of 5 stars`">
+                                <Star
+                                    v-for="n in 5"
+                                    :key="n"
+                                    class="size-4"
+                                    :class="n <= review.rating ? 'fill-current text-accent' : 'text-line-strong'"
+                                    :stroke-width="1.75"
+                                    aria-hidden="true"
+                                />
+                            </div>
+                            <h3 v-if="review.headline" class="mt-4 text-base font-medium tracking-[-0.02em] text-fg">
+                                {{ review.headline }}
+                            </h3>
+                            <p class="mt-2.5 text-sm leading-relaxed whitespace-pre-line text-sub">
+                                “{{ review.body }}”
+                            </p>
+                        </div>
+
+                        <div class="flex items-end justify-between gap-3 border-t border-line pt-4">
+                            <div class="min-w-0">
+                                <p class="truncate text-sm font-medium text-fg">{{ review.display_name }}</p>
+                                <p v-if="review.display_context" class="mt-0.5 truncate text-xs text-sub">
+                                    {{ review.display_context }}
+                                </p>
+                            </div>
+                            <span v-if="review.published_at" class="shrink-0 text-[11px] text-mute tabular-nums">
+                                {{ formatReviewDate(review.published_at) }}
+                            </span>
+                        </div>
+                    </article>
                 </div>
             </section>
 

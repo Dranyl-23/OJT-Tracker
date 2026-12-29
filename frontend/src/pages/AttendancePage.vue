@@ -1,11 +1,11 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { BellRing, Coffee, Info, Play, Square, Timer } from '@lucide/vue';
-import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import ErrorState from '@/components/ErrorState.vue';
 import LoadingState from '@/components/LoadingState.vue';
 import PageHeader from '@/components/PageHeader.vue';
+import TimeOutModal from '@/components/TimeOutModal.vue';
 import { attendanceApi } from '@/services/endpoints';
 import { errorMessage } from '@/services/api';
 import { isSessionOverdue, maybeNotifyOverdueSession } from '@/services/reminders';
@@ -104,15 +104,19 @@ function timeIn() {
     );
 }
 
-function timeOut() {
+function timeOut(payload = {}) {
     runAction(
-        () => attendanceApi.timeOut(),
+        () => attendanceApi.timeOut(payload),
         (response) => {
             const record = response.data.data;
+            const loggedActivity = response.data.activity;
+            const activityNote = loggedActivity?.title
+                ? ` Activity “${loggedActivity.title}” was also linked to this shift.`
+                : '';
             ui.notifyDialog({
                 tone: 'success',
                 title: 'Session completed',
-                message: `You timed out at ${formatTime(record.time_out_at, tz.value)}. The server recorded ${minutesToHM(record.rendered_minutes)} of rendered duty time.`,
+                message: `You timed out at ${formatTime(record.time_out_at, tz.value)}. The server recorded ${minutesToHM(record.rendered_minutes)} of rendered duty time.${activityNote}`,
                 confirmLabel: 'Done',
             });
             return null;
@@ -369,12 +373,9 @@ onBeforeUnmount(() => {
             </section>
         </div>
 
-        <ConfirmDialog
+        <TimeOutModal
             v-model="confirmingTimeOut"
-            title="Time out now?"
-            :message="active ? `Your session started at ${formatTime(active.time_in_at, tz)}. Timing out ends this session and the server will calculate your rendered minutes using policy v${active.policy_version ?? policy?.version ?? ''}.` : ''"
-            confirm-label="Time out"
-            tone="danger"
+            :session-summary="active ? `Your session started at ${formatTime(active.time_in_at, tz)}. Timing out ends this session and the server will calculate your rendered minutes using policy v${active.policy_version ?? policy?.version ?? ''}.` : ''"
             :loading="acting"
             @confirm="timeOut"
         />

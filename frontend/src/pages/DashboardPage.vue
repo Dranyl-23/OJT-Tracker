@@ -8,16 +8,19 @@ import {
     Clock,
     Coffee,
     Info,
+    MessageSquareHeart,
     NotebookPen,
     Play,
     Square,
+    X,
 } from '@lucide/vue';
 import AnalyticsCharts from '@/components/AnalyticsCharts.vue';
-import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import ErrorState from '@/components/ErrorState.vue';
+import OnboardingWizard from '@/components/OnboardingWizard.vue';
 import ProgressRing from '@/components/ProgressRing.vue';
 import SkeletonLoader from '@/components/SkeletonLoader.vue';
+import TimeOutModal from '@/components/TimeOutModal.vue';
 import { attendanceApi, dashboardApi } from '@/services/endpoints';
 import { errorMessage } from '@/services/api';
 import { isSessionOverdue, maybeNotifyOverdueSession } from '@/services/reminders';
@@ -43,13 +46,58 @@ const loading = ref(true);
 const error = ref('');
 const acting = ref(false);
 const confirmTimeOut = ref(false);
+const reviewPromptDismissed = ref(false);
 const now = ref(Date.now());
 let timer = null;
+
+function reviewPromptKey() {
+    return `ojt-review-prompt-dismissed:${auth.user?.id || 'guest'}`;
+}
+
+function syncReviewPromptState() {
+    try {
+        reviewPromptDismissed.value = window.localStorage.getItem(reviewPromptKey()) === '1';
+    } catch {
+        reviewPromptDismissed.value = false;
+    }
+}
+
+function dismissReviewPrompt() {
+    reviewPromptDismissed.value = true;
+    try {
+        window.localStorage.setItem(reviewPromptKey(), '1');
+    } catch {
+        // Storage unavailable.
+    }
+}
 
 const active = computed(() => data.value?.active_session || null);
 const progress = computed(() => data.value?.progress || null);
 const estimate = computed(() => data.value?.estimate || null);
 const tz = computed(() => data.value?.policy?.timezone || ojt.timezone);
+
+const showOnboarding = computed(() =>
+    Boolean(
+        auth.user &&
+            !auth.user.onboarding_completed &&
+            data.value &&
+            (data.value.progress?.sessions ?? 0) === 0 &&
+            !active.value &&
+            (data.value.policy?.version ?? 1) === 1 &&
+            !ojt.isViewingArchived,
+    ),
+);
+
+const showReviewPrompt = computed(() =>
+    Boolean(
+        data.value &&
+            (data.value.progress?.sessions ?? 0) >= 1 &&
+            !data.value.has_review &&
+            !reviewPromptDismissed.value &&
+            !showOnboarding.value &&
+            !ojt.isViewingArchived,
+    ),
+);
 
 const greeting = computed(() => {
     const hour = Number(
@@ -100,6 +148,9 @@ async function timeIn() {
     acting.value = true;
     try {
         const response = await attendanceApi.timeIn();
+        if (auth.user && !auth.user.onboarding_completed) {
+            auth.setUser({ ...auth.user, onboarding_completed: true });
+        }
         ui.success(`Timed in at ${formatTime(response.data.data.time_in_at, tz.value)}.`);
         await load();
     } catch (requestError) {
@@ -110,17 +161,21 @@ async function timeIn() {
     }
 }
 
-async function timeOut() {
+async function timeOut(payload = {}) {
     if (acting.value) return;
     acting.value = true;
     try {
-        const response = await attendanceApi.timeOut();
+        const response = await attendanceApi.timeOut(payload);
         const record = response.data.data;
+        const loggedActivity = response.data.activity;
+        const activityNote = loggedActivity?.title
+            ? ` Activity “${loggedActivity.title}” was also linked to this shift.`
+            : '';
         confirmTimeOut.value = false;
         ui.notifyDialog({
             tone: 'success',
             title: 'Session completed',
-            message: `You timed out at ${formatTime(record.time_out_at, tz.value)}. The server recorded ${minutesToHM(record.rendered_minutes)} of rendered duty time.`,
+            message: `You timed out at ${formatTime(record.time_out_at, tz.value)}. The server recorded ${minutesToHM(record.rendered_minutes)} of rendered duty time.${activityNote}`,
             confirmLabel: 'Done',
         });
         await load();
@@ -134,6 +189,7 @@ async function timeOut() {
 }
 
 onMounted(() => {
+    syncReviewPromptState();
     load();
     timer = window.setInterval(() => {
         now.value = Date.now();
@@ -176,6 +232,9 @@ onBeforeUnmount(() => {
         </div>
 
         <div v-else-if="data" class="space-y-4 sm:space-y-5">
+            <!-- Guided first-time onboarding wizard -->
+            <OnboardingWizard v-if="showOnboarding" @completed="load" />
+
             <!-- Primary status & action -->
             <section class="card relative overflow-hidden" aria-labelledby="duty-status-heading">
                 <div
@@ -455,6 +514,39 @@ onBeforeUnmount(() => {
             <!-- Interactive analytics charts -->
             <AnalyticsCharts v-if="data.analytics" :analytics="data.analytics" context="dashboard" />
 
+            <!-- Dismissible review nudge (shown after >= 1 completed session if user hasn't reviewed yet) -->
+            <section
+                v-if="showReviewPrompt"
+                class="card flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5"
+                aria-label="Share a review"
+            >
+                <div class="flex items-start gap-3 min-w-0">
+                    <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent">
+                        <MessageSquareHeart class="size-4" :stroke-width="1.75" aria-hidden="true" />
+                    </span>
+                    <div class="min-w-0">
+                        <p class="text-sm font-medium text-fg">Enjoying OJT Duty Hours Tracker?</p>
+                        <p class="mt-0.5 text-xs leading-relaxed text-sub">
+                            Share a short review to help incoming interns decide — your email and private records stay hidden.
+                        </p>
+                    </div>
+                </div>
+                <div class="flex shrink-0 items-center gap-2 self-end sm:self-center">
+                    <RouterLink :to="{ name: 'profile', hash: '#review' }" class="btn btn-secondary btn-sm">
+                        Leave a review
+                        <ArrowRight class="size-3.5" aria-hidden="true" />
+                    </RouterLink>
+                    <button
+                        type="button"
+                        class="icon-btn size-8"
+                        aria-label="Dismiss review reminder"
+                        @click="dismissReviewPrompt"
+                    >
+                        <X class="size-4" aria-hidden="true" />
+                    </button>
+                </div>
+            </section>
+
             <!-- Recent records & activities -->
             <section class="grid gap-4 sm:gap-5 xl:grid-cols-[1.15fr_0.85fr]">
                 <div class="card overflow-hidden">
@@ -545,12 +637,9 @@ onBeforeUnmount(() => {
             </section>
         </div>
 
-        <ConfirmDialog
+        <TimeOutModal
             v-model="confirmTimeOut"
-            title="Time out now?"
-            :message="active ? `Your session started at ${formatTime(active.time_in_at, tz)}. The server will record the time out and calculate your rendered minutes.` : ''"
-            confirm-label="Time out"
-            tone="danger"
+            :session-summary="active ? `Your session started at ${formatTime(active.time_in_at, tz)}. The server will record the time out and calculate your rendered minutes.` : ''"
             :loading="acting"
             @confirm="timeOut"
         />

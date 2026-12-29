@@ -43,7 +43,11 @@ const ACTION_META = {
     'profile.avatar_removed': { label: 'Profile photo removed', tone: 'badge-amber' },
     'profile.student_updated': { label: 'Student profile updated', tone: 'badge-amber' },
     'profile.reminders_updated': { label: 'Reminder preferences updated', tone: 'badge-amber' },
+    'profile.onboarding_completed': { label: 'Onboarding completed', tone: 'badge-emerald' },
     'profile.data_exported': { label: 'Personal archive downloaded', tone: 'badge-sky' },
+    'review.submitted': { label: 'Review submitted', tone: 'badge-indigo' },
+    'review.updated': { label: 'Review updated', tone: 'badge-indigo' },
+    'review.deleted': { label: 'Review deleted', tone: 'badge-rose' },
     'term.created': { label: 'OJT term created', tone: 'badge-indigo' },
     'term.updated': { label: 'OJT term updated', tone: 'badge-indigo' },
     'term.activated': { label: 'OJT term activated', tone: 'badge-emerald' },
@@ -76,6 +80,7 @@ const TONES_BY_PREFIX = {
     attendance: 'badge-emerald',
     correction: 'badge-sky',
     activity: 'badge-violet',
+    review: 'badge-indigo',
     reports: 'badge-slate',
 };
 

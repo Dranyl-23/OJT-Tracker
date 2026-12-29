@@ -142,6 +142,10 @@ class OjtPolicyService
                 'version' => $nextVersion,
             ]));
 
+            if (! $user->hasCompletedOnboarding()) {
+                $user->forceFill(['onboarding_completed_at' => now()])->save();
+            }
+
             return ['policy' => $policy->refresh(), 'created' => true];
         });
 

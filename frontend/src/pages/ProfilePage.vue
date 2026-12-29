@@ -24,6 +24,7 @@ import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import ErrorState from '@/components/ErrorState.vue';
 import GoogleMark from '@/components/GoogleMark.vue';
 import PageHeader from '@/components/PageHeader.vue';
+import ReviewSectionCard from '@/components/ReviewSectionCard.vue';
 import SkeletonLoader from '@/components/SkeletonLoader.vue';
 import Spinner from '@/components/Spinner.vue';
 import UiModal from '@/components/UiModal.vue';
@@ -610,6 +611,10 @@ onMounted(async () => {
     } else if (typeof route.query.oauth_error === 'string' && route.query.oauth_error.trim() !== '') {
         ui.error(route.query.oauth_error.trim());
         router.replace({ name: 'profile' });
+    }
+    if (route.hash === '#review') {
+        await nextTick();
+        document.getElementById('review')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 });
 </script>
@@ -1267,6 +1272,9 @@ onMounted(async () => {
                     </div>
                 </form>
             </section>
+
+            <!-- User review -->
+            <ReviewSectionCard />
 
             <!-- Data export & account deletion -->
             <section class="card card-pad xl:col-span-2" aria-labelledby="account-data-heading">

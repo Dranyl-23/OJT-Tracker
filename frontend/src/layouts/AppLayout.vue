@@ -574,7 +574,7 @@ onBeforeUnmount(() => {
                         </RouterLink>
                     </div>
                 </div>
-                <RouterView :key="`${String(route.name || route.path)}:${ojt.selectedTermId ?? 'active'}`" />
+                <RouterView :key="`${String(route.name || route.path)}:${ojt.termSwitchCount}`" />
             </main>
         </div>
 

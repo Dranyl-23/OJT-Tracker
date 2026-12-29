@@ -144,6 +144,23 @@
                                             {{ $actionText }} &rarr;
                                         </a>
                                     </td>
+                                    @if (! empty($secondaryActionText) && ! empty($secondaryActionUrl))
+                                        <td style="width:10px;"></td>
+                                        <td
+                                            align="center"
+                                            bgcolor="#f7f4ee"
+                                            style="border-radius:9999px;background-color:#f7f4ee;border:1px solid #d5cec2;"
+                                        >
+                                            <a
+                                                href="{{ $secondaryActionUrl }}"
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                style="display:inline-block;padding:12px 22px;font-size:14px;line-height:1.2;font-weight:600;color:#161513;text-decoration:none;border-radius:9999px;"
+                                            >
+                                                {{ $secondaryActionText }}
+                                            </a>
+                                        </td>
+                                    @endif
                                 </tr>
                             </table>
 

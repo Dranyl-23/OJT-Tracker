@@ -15,6 +15,7 @@ use App\Http\Controllers\Api\GoogleAuthController;
 use App\Http\Controllers\Api\HealthController;
 use App\Http\Controllers\Api\ProfileController;
 use App\Http\Controllers\Api\ReportController;
+use App\Http\Controllers\Api\ReviewController;
 use App\Http\Controllers\Api\SettingsController;
 use App\Http\Controllers\Api\TermController;
 use App\Http\Controllers\Api\TwoFactorController;
@@ -42,6 +43,16 @@ Route::prefix('api')->group(function () {
         ShareErrorsFromSession::class,
         PreventRequestForgery::class,
     ]);
+    Route::get('/reviews', [ReviewController::class, 'publicIndex'])->withoutMiddleware([
+        EncryptCookies::class,
+        AddQueuedCookiesToResponse::class,
+        StartSession::class,
+        ShareErrorsFromSession::class,
+        PreventRequestForgery::class,
+    ]);
+    Route::get('/reviews/moderate/{review}/{decision}', [ReviewController::class, 'moderate'])
+        ->middleware(['signed:relative', 'throttle:20,1'])
+        ->name('reviews.moderate');
     Route::get('/config', ConfigController::class);
     Route::post('/client-errors', ClientErrorController::class)->middleware('throttle:15,1');
 
@@ -75,6 +86,10 @@ Route::prefix('api')->group(function () {
             Route::delete('/profile/two-factor', [TwoFactorController::class, 'destroy'])->middleware('throttle:10,1');
             Route::put('/profile/student', [ProfileController::class, 'updateStudentProfile']);
             Route::put('/profile/reminders', [ProfileController::class, 'updateReminders']);
+            Route::post('/profile/onboarding/complete', [ProfileController::class, 'completeOnboarding']);
+            Route::get('/profile/review', [ReviewController::class, 'showMine']);
+            Route::put('/profile/review', [ReviewController::class, 'upsert'])->middleware('throttle:10,1');
+            Route::delete('/profile/review', [ReviewController::class, 'destroy']);
             Route::get('/profile/export', [ProfileController::class, 'export'])->middleware('throttle:6,1');
             Route::get('/profile/avatar', [ProfileController::class, 'showAvatar']);
             Route::post('/profile/avatar', [ProfileController::class, 'updateAvatar'])->middleware('throttle:20,1');

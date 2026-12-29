@@ -6,7 +6,7 @@ This guide is for the student using the OJT Duty Hours Tracker. The app is a web
 
 1. Open the app (`/` displays the landing page) and choose **Get started** or **Create your account** (or **Sign in** if you already have an account; sign-in/registration pages also include a **Back to home** link to return to `/`, and footer links open the public **Privacy Policy** at `/privacy-policy` and **Terms of Service** at `/terms`). You can register with email/password or click **Continue with Google** when Google OAuth is enabled by the host.
 2. Enter your name, email, and a password of at least 8 characters containing letters and numbers. Confirm the password (Google Sign-In accounts start passwordless and can optionally set a local password later in **Profile**).
-3. After registering you are signed in automatically. New accounts start with the default policy: **486 required hours**, timezone **Asia/Manila**, **Monday–Friday** workdays, a **fixed 60-minute deductible break**, no overtime, no rounding.
+3. After registering you are signed in automatically. New accounts start with the default policy: **486 required hours**, timezone **Asia/Manila**, **Monday–Friday** workdays, a **fixed 60-minute deductible break**, no overtime, no rounding, and a skippable **3-step Quick Start wizard** on the Dashboard to set up your school details, required hours/schedule, and Time Out reminders in under a minute.
 4. Use **Sign in** with your email/password (or Google) on later visits. If two-factor authentication (2FA) is enabled on your account, you will complete the 6-digit authenticator or single-use recovery code step at `/two-factor`. If you forget your password, click **Forgot password?** on Sign in (`/forgot-password`) to receive a password reset link pointing to `/reset-password`. If your deployment requires email verification (`AUTH_REQUIRE_EMAIL_VERIFICATION=true`), confirm the link sent to your inbox at `/verify-email` before using the dashboard. **Log out** is in the sidebar/profile menu; it ends the server session.
 
 If you see “Your session expired” (HTTP 419), refresh the page and try again. Sessions last 120 minutes by default.
@@ -19,7 +19,8 @@ Open **Profile**:
 - **Account & password**: update your name and email; change your password (or set an optional initial local password if you registered via Google Sign-In).
 - **Two-factor authentication (2FA) & Google Sign-In**: scan the setup QR code in an authenticator app (Google Authenticator, Authy, 1Password, Apple Passwords), confirm a 6-digit TOTP code, save or regenerate your 8 single-use recovery codes, disable 2FA anytime, and connect a Google account for one-click sign-in.
 - **Open-session Time Out reminders**: enable/disable automated email reminders and choose how many minutes after your scheduled `shift_end` they trigger, or toggle on-device browser alerts when your shift ends while the app is open.
-- **Personal archive download & account deletion**: download a `.zip` bundle containing JSON + UTF-8 CSV exports of every term, policy, calendar override, attendance session, activity diary entry, correction, audit log, and your profile photo; or permanently delete your account (requires confirming your current password and typing `DELETE`).
+- **Share your review (`#review`)**: leave, update, or delete one verified experience review (1–5 stars, optional headline, up to 600 characters) and choose your public attribution (e.g. `First L.` or `OJT Intern`, plus optional course/school). Approved reviews appear on the public homepage without ever showing your email or private logs; edits return to pending until re-approved.
+- **Personal archive download & account deletion**: download a `.zip` bundle containing JSON + UTF-8 CSV exports of every term, policy, calendar override, attendance session, activity diary entry, correction, review, audit log, and your profile photo; or permanently delete your account (requires confirming your current password and typing `DELETE`).
 - **Student profile**: student number, school, course, company, supervisor name, contact number. These are display/report details only — the supervisor name does **not** grant approval rights in this version.
 
 Changes are saved to the server and confirmed with a toast. Empty optional fields are allowed.
@@ -72,7 +73,7 @@ Open **Attendance**:
 
 1. **Time In** creates a session with the server's current UTC time. You can only have one open session at a time; a second attempt returns a conflict message.
 2. If your policy uses **manual** breaks, use **Start break** / **End break** while the session is open. Time Out is blocked while a break is open. Breaks must be inside the session interval.
-3. **Time Out** closes the session. The server calculates gross, break, net, rendered, regular, and overtime minutes using the session's policy, then marks it completed.
+3. **Time Out** opens a quick modal where you can optionally log today's activity title/notes (with saved quick-fill template chips stored locally in your browser) and an optional shift remark before closing the session. The server calculates gross, break, net, rendered, regular, and overtime minutes using the session's policy, saves the optional linked activity atomically (without affecting duty hours), and marks the session completed.
 4. You may add **remarks** to a session.
 5. If you forgot to time in/out or the times are wrong, use **Request correction** on a completed session (see below).
 

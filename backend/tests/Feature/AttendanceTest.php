@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\ActivityLog;
 use App\Models\AttendanceBreak;
 use App\Models\AttendanceRecord;
 use App\Models\AuditLog;
@@ -589,6 +590,47 @@ class AttendanceTest extends TestCase
             ->assertJsonPath('data.break_minutes', 30)
             ->assertJsonPath('data.net_minutes', 0)
             ->assertJsonPath('data.rendered_minutes', 0)
-            ->assertJsonPath('data.regular_minutes', 0);
+            ->assertJsonPath('data.regular_minutes', 0)
+            ->assertJsonPath('activity', null);
+    }
+
+    public function test_time_out_can_atomically_log_linked_activity_and_remarks_without_altering_minutes(): void
+    {
+        $user = $this->actingAsStudent();
+
+        // 09:00 Asia/Manila -> 17:30 Asia/Manila (510 gross - 60 fixed break = 450 rendered).
+        $this->setNow('2026-01-05 01:00:00');
+        $recordId = $this->postJson('/api/attendance/time-in')->assertCreated()->json('data.id');
+
+        // Description without title is rejected with 422 and keeps session open.
+        $this->setNow('2026-01-05 09:30:00');
+        $this->postJson('/api/attendance/time-out', [
+            'activity_description' => 'Notes without a title',
+        ])->assertUnprocessable()->assertJsonValidationErrors('activity_title');
+
+        $this->assertSame('open', AttendanceRecord::findOrFail($recordId)->status);
+        $this->assertDatabaseCount('activity_logs', 0);
+
+        // Valid quick activity + shift remarks saves atomically and leaves rendered minutes unchanged.
+        $out = $this->postJson('/api/attendance/time-out', [
+            'activity_title' => 'Built REST API feature tests',
+            'activity_description' => 'Added review moderation and Time Out quick activity test cases.',
+            'remarks' => 'WFH setup approved by supervisor.',
+        ])->assertOk();
+
+        $out->assertJsonPath('data.id', $recordId)
+            ->assertJsonPath('data.status', 'completed')
+            ->assertJsonPath('data.rendered_minutes', 450)
+            ->assertJsonPath('data.remarks', 'WFH setup approved by supervisor.')
+            ->assertJsonPath('activity.title', 'Built REST API feature tests')
+            ->assertJsonPath('activity.description', 'Added review moderation and Time Out quick activity test cases.')
+            ->assertJsonPath('activity.attendance_record_id', $recordId)
+            ->assertJsonPath('activity.log_date', '2026-01-05')
+            ->assertJsonPath('activity.duration_minutes', null);
+
+        $activity = ActivityLog::where('user_id', $user->id)->sole();
+        $this->assertSame($recordId, $activity->attendance_record_id);
+        $this->assertNull($activity->duration_minutes);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'activity.created', 'user_id' => $user->id]);
     }
 }

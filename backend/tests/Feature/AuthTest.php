@@ -817,4 +817,42 @@ class AuthTest extends TestCase
         $this->assertSame(0, DB::table('jobs')->count());
         $this->assertCount(2, $transport->messages());
     }
+
+    public function test_onboarding_completion_endpoint_and_auto_completion_on_time_in_or_policy_update(): void
+    {
+        // 1. Fresh user starts with onboarding_completed = false and completes explicitly via endpoint.
+        $userA = $this->actingAsStudent(['onboarding_completed_at' => null]);
+
+        $this->getJson('/api/me')
+            ->assertOk()
+            ->assertJsonPath('data.onboarding_completed', false);
+
+        $this->postJson('/api/profile/onboarding/complete')
+            ->assertOk()
+            ->assertJsonPath('data.onboarding_completed', true);
+
+        $this->assertNotNull($userA->fresh()->onboarding_completed_at);
+        $this->assertSame(1, AuditLog::where('user_id', $userA->id)->where('action', 'profile.onboarding_completed')->count());
+
+        // Calling a second time is idempotent and does not duplicate audit rows.
+        $this->postJson('/api/profile/onboarding/complete')
+            ->assertOk()
+            ->assertJsonPath('data.onboarding_completed', true);
+        $this->assertSame(1, AuditLog::where('user_id', $userA->id)->where('action', 'profile.onboarding_completed')->count());
+
+        // 2. First Time In auto-completes onboarding.
+        $userB = $this->actingAsStudent(['onboarding_completed_at' => null]);
+        $this->setNow('2026-01-05 01:00:00');
+        $this->postJson('/api/attendance/time-in')->assertCreated();
+        $this->assertNotNull($userB->fresh()->onboarding_completed_at);
+        $this->getJson('/api/me')->assertOk()->assertJsonPath('data.onboarding_completed', true);
+
+        // 3. Updating OJT policy to v2 auto-completes onboarding.
+        $userC = $this->actingAsStudent(['onboarding_completed_at' => null]);
+        $this->putJson('/api/settings', $this->payloadFromActive(['required_minutes' => 500 * 60]))
+            ->assertOk()
+            ->assertJsonPath('data.active.version', 2);
+        $this->assertNotNull($userC->fresh()->onboarding_completed_at);
+        $this->getJson('/api/me')->assertOk()->assertJsonPath('data.onboarding_completed', true);
+    }
 }

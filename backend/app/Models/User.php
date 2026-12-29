@@ -49,7 +49,13 @@ class User extends Authenticatable implements MustVerifyEmail
             'two_factor_confirmed_at' => 'datetime',
             'open_session_reminder_enabled' => 'boolean',
             'open_session_reminder_minutes' => 'integer',
+            'onboarding_completed_at' => 'datetime',
         ];
+    }
+
+    public function hasCompletedOnboarding(): bool
+    {
+        return $this->onboarding_completed_at !== null;
     }
 
     public function hasPassword(): bool
@@ -116,5 +122,10 @@ class User extends Authenticatable implements MustVerifyEmail
     public function activityLogs(): HasMany
     {
         return $this->hasMany(ActivityLog::class);
+    }
+
+    public function review(): HasOne
+    {
+        return $this->hasOne(UserReview::class);
     }
 }

@@ -99,6 +99,7 @@ Health check: `curl http://localhost:8000/api/health` → `{"status":"ok","datab
 | `CACHE_STORE`, `QUEUE_CONNECTION`, `LOG_CHANNEL`, `LOG_LEVEL`, `MAIL_*` | Framework runtime and outbound email (`log` + `QUEUE_CONNECTION=sync` for local two-terminal dev; Docker Compose defaults `QUEUE_CONNECTION=database` with a dedicated `queue` worker and supports `MAIL_MAILER=smtp` with blank `MAIL_SCHEME`). |
 | `TURNSTILE_ENABLED`, `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`, `TURNSTILE_ALLOWED_HOSTNAMES` | Optional Cloudflare Turnstile bot protection on `/api/register`, `/api/forgot-password`, and `/api/reset-password` (server verifies `action` + allowed hostnames). |
 | `SENTRY_DSN`, `ERROR_ALERT_EMAIL`, `ERROR_ALERT_WEBHOOK_URL`, `CLIENT_ERROR_REPORTING_ENABLED` | Real-time PHP/Vue error forwarding (supports Sentry.io / GlitchTip DSN envelopes, webhook JSON, and alert email with 15-min deduplication). |
+| `REVIEW_MODERATION_EMAIL` | Optional operator email address notified via queue with 1-click signed **Approve & publish** / **Hide review** links whenever an intern submits or edits a review. Falls back to `ERROR_ALERT_EMAIL` if blank; reviews can also be moderated anytime via `php artisan ojt:reviews`. |
 | `BACKUP_DIR`, `BACKUP_RETENTION_DAYS`, `BACKUP_RCLONE_REMOTE` | Compose backup settings used by `scripts/backup.sh` (`./backups`, `14` days retention, and optional `rclone` off-site remote). |
 | `BOOST_ENABLED=false` | Optional extra guard in production (Boost is also absent after `composer install --no-dev`). |
 
@@ -144,6 +145,7 @@ Startup order and behaviour:
 ```powershell
 docker compose logs -f backend       # structured app logs go to stderr (LOG_CHANNEL=stderr)
 docker compose logs -f frontend
+docker compose exec backend php artisan ojt:reviews --status=pending   # review CLI moderation (--approve=ID, --reject=ID, --delete=ID)
 docker compose restart backend       # re-runs the entrypoint (migrations are idempotent)
 docker compose down                  # stop; keeps mysql_data
 docker compose down -v               # DESTRUCTIVE: also deletes the database volume

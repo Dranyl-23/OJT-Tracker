@@ -10,6 +10,11 @@ Hi {{ $recipientName }},
 @endforeach
 {{ $actionText }}:
 {{ $actionUrl }}
+@if (! empty($secondaryActionText) && ! empty($secondaryActionUrl))
+
+{{ $secondaryActionText }}:
+{{ $secondaryActionUrl }}
+@endif
 
 {{ $callout }}
 

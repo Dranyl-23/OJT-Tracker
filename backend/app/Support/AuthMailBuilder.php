@@ -84,6 +84,46 @@ class AuthMailBuilder
         );
     }
 
+    public static function reviewModerationAlert(
+        int $reviewId,
+        int $rating,
+        string $displayName,
+        ?string $displayContext,
+        ?string $headline,
+        string $body,
+        string $authorEmail,
+        bool $isEdit,
+        string $approveUrl,
+        string $rejectUrl,
+    ): MailMessage {
+        $stars = str_repeat('★', max(1, min(5, $rating))).str_repeat('☆', max(0, 5 - max(1, min(5, $rating))));
+        $verb = $isEdit ? 'Updated' : 'New';
+        $byline = $displayContext ? "{$displayName} ({$displayContext})" : $displayName;
+        $lines = [
+            "{$verb} user review #{$reviewId} submitted by {$byline} ({$authorEmail}) — {$stars} ({$rating}/5).",
+        ];
+
+        if (is_string($headline) && trim($headline) !== '') {
+            $lines[] = 'Headline: "'.trim($headline).'"';
+        }
+
+        $lines[] = '"'.$body.'"';
+
+        return self::build(
+            subject: "{$verb} review ({$rating}/5) · ".config('app.name', 'OJT Duty Hours Tracker'),
+            preheader: "{$byline} submitted a {$rating}/5 review waiting for your approval.",
+            eyebrow: 'Review moderation',
+            headline: "{$verb} intern review waiting.",
+            recipientName: 'Operator',
+            bodyLines: $lines,
+            actionText: 'Approve & publish',
+            actionUrl: $approveUrl,
+            callout: 'These signed moderation links expire in 7 days. You can also manage reviews anytime from the server with: php artisan ojt:reviews',
+            secondaryActionText: 'Hide review',
+            secondaryActionUrl: $rejectUrl,
+        );
+    }
+
     /**
      * @param  array<int, string>  $bodyLines
      */
@@ -97,6 +137,8 @@ class AuthMailBuilder
         string $actionText,
         string $actionUrl,
         string $callout,
+        ?string $secondaryActionText = null,
+        ?string $secondaryActionUrl = null,
     ): MailMessage {
         return (new MailMessage)
             ->subject($subject)
@@ -110,6 +152,8 @@ class AuthMailBuilder
                 'bodyLines' => $bodyLines,
                 'actionText' => $actionText,
                 'actionUrl' => $actionUrl,
+                'secondaryActionText' => $secondaryActionText,
+                'secondaryActionUrl' => $secondaryActionUrl,
                 'callout' => $callout,
             ]);
     }

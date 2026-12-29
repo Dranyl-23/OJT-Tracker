@@ -56,6 +56,7 @@ Controls verified by `backend/tests/Feature/CrossOriginAuthTest.php` and the 25-
 - `attendance_record_id` on activity creation is validated with an `exists` rule scoped to the caller's records.
 - Hidden UI buttons are never the security control; the API re-checks state and ownership on every call.
 - `GET /api/audit-logs` returns only the caller's logs; there is no API to update or delete audit rows.
+- `user_reviews`: each user can create/edit/delete only their own single review (`user_id` unique); `status` and `moderated_at` are non-fillable and cannot be self-approved; edits automatically reset `approved` reviews back to `pending` and flush the public cache. Public `GET /api/reviews` runs statelessly and exposes only `PublicReviewResource` fields (`id`, `rating`, `headline`, `body`, `display_name`, `display_context`, `published_at` — never `user_id`, email, or private profile fields). Moderation requires either a valid 7-day `APP_KEY`-signed `signed:relative` email URL (`GET /api/reviews/moderate/{review}/{decision}`) or direct CLI access (`php artisan ojt:reviews`), with no public admin panel.
 - `role` defaults to `student`; no supervisor/admin capabilities are active in this pass.
 
 ## 5. Input validation and output encoding
@@ -82,6 +83,8 @@ Controls verified by `backend/tests/Feature/CrossOriginAuthTest.php` and the 25-
 | Break start / end | `throttle:60,1` per user |
 | Correction requests | `throttle:20,1` per user |
 | Profile avatar upload / delete | `throttle:20,1` per user |
+| Profile review save / delete | `throttle:10,1` per user |
+| Signed review moderation click | `throttle:20,1` + `signed:relative` (`APP_KEY` HMAC, 7-day expiry) |
 | Duplicate Time In | Row lock + invariant (`409 already_timed_in`), also protects against concurrent double-submits |
 | Exports | Authenticated owner only; report queries scoped by `user_id` |
 

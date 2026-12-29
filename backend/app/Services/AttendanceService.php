@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Exceptions\ConflictException;
+use App\Models\ActivityLog;
 use App\Models\AttendanceBreak;
 use App\Models\AttendanceRecord;
 use App\Models\OjtPolicy;
@@ -68,6 +69,10 @@ class AttendanceService
             $record->load('breaks', 'policy');
             $this->audit->log($user, 'attendance.time_in', $record, null, $this->snapshot($record));
 
+            if (! $user->hasCompletedOnboarding()) {
+                $user->forceFill(['onboarding_completed_at' => $now])->save();
+            }
+
             return $record;
         });
 
@@ -81,7 +86,19 @@ class AttendanceService
      */
     public function timeOut(User $user, ?OjtTerm $term = null): AttendanceRecord
     {
-        $record = DB::transaction(function () use ($user, $term) {
+        return $this->timeOutWithActivity($user, $term)['record'];
+    }
+
+    /**
+     * Complete the open duty session and optionally create a linked informational ActivityLog
+     * inside the same transaction.
+     *
+     * @param  array{activity_title?: ?string, activity_description?: ?string, remarks?: ?string}  $options
+     * @return array{record: AttendanceRecord, activity: ?ActivityLog}
+     */
+    public function timeOutWithActivity(User $user, ?OjtTerm $term = null, array $options = []): array
+    {
+        $result = DB::transaction(function () use ($user, $term, $options): array {
             $this->lockUser($user);
 
             $record = AttendanceRecord::query()
@@ -118,21 +135,56 @@ class AttendanceService
 
             $before = $this->snapshot($record->load('breaks'));
 
-            $record->fill(array_merge($calculated, [
+            $updates = array_merge($calculated, [
                 'time_out_at' => $now,
                 'status' => AttendanceRecord::STATUS_COMPLETED,
-            ]));
+            ]);
+
+            if (array_key_exists('remarks', $options) && is_string($options['remarks']) && $options['remarks'] !== '') {
+                $updates['remarks'] = $options['remarks'];
+            }
+
+            $record->fill($updates);
             $record->save();
 
             $record->load('breaks', 'policy');
             $this->audit->log($user, 'attendance.time_out', $record, $before, $this->snapshot($record));
 
-            return $record;
+            $activity = null;
+            $activityTitle = isset($options['activity_title']) && is_string($options['activity_title'])
+                ? trim($options['activity_title'])
+                : '';
+
+            if ($activityTitle !== '') {
+                $activityDescription = isset($options['activity_description']) && is_string($options['activity_description'])
+                    ? trim($options['activity_description'])
+                    : null;
+
+                $activity = ActivityLog::create([
+                    'user_id' => $user->id,
+                    'ojt_term_id' => $record->ojt_term_id,
+                    'attendance_record_id' => $record->id,
+                    'log_date' => $record->attendance_date->format('Y-m-d'),
+                    'title' => $activityTitle,
+                    'description' => $activityDescription !== '' ? $activityDescription : null,
+                    'duration_minutes' => null,
+                ]);
+
+                $this->audit->log($user, 'activity.created', $activity, null, [
+                    'log_date' => $activity->log_date->toDateString(),
+                    'title' => $activity->title,
+                    'description' => $activity->description,
+                    'duration_minutes' => $activity->duration_minutes,
+                    'attendance_record_id' => $activity->attendance_record_id,
+                ]);
+            }
+
+            return ['record' => $record, 'activity' => $activity];
         });
 
-        $this->progressCache->forget($user->id, $record->ojt_term_id);
+        $this->progressCache->forget($user->id, $result['record']->ojt_term_id);
 
-        return $record;
+        return $result;
     }
 
     public function openSessionFor(User $user, ?OjtTerm $term = null): ?AttendanceRecord

@@ -138,6 +138,19 @@ class ProfileController extends Controller
         return new UserResource($user->load('studentProfile'));
     }
 
+    public function completeOnboarding(Request $request): UserResource
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        if (! $user->hasCompletedOnboarding()) {
+            $user->forceFill(['onboarding_completed_at' => now()])->save();
+            $this->audit->log($user, 'profile.onboarding_completed', $user);
+        }
+
+        return new UserResource($user->load('studentProfile'));
+    }
+
     public function showAvatar(Request $request): StreamedResponse
     {
         /** @var User $user */
