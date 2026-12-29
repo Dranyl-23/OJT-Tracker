@@ -1,19 +1,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
-import {
-    ArrowRight,
-    BellRing,
-    CalendarClock,
-    Clock,
-    Coffee,
-    Info,
-    MessageSquareHeart,
-    NotebookPen,
-    Play,
-    Square,
-    X,
-} from '@lucide/vue';
+import { BellRing, X } from '@lucide/vue';
 import AnalyticsCharts from '@/components/AnalyticsCharts.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import ErrorState from '@/components/ErrorState.vue';
@@ -247,12 +235,8 @@ onBeforeUnmount(() => {
 
                         <div v-if="active" class="mt-4">
                             <div class="flex flex-wrap items-center gap-2.5">
-                                <span class="badge badge-emerald">
-                                    <span class="size-1.5 animate-pulse rounded-full bg-success" aria-hidden="true"></span>
-                                    On duty
-                                </span>
+                                <span class="badge badge-emerald">On duty</span>
                                 <span v-if="openBreak" class="badge badge-amber">
-                                    <Coffee class="size-3.5" aria-hidden="true" />
                                     On break since {{ formatTime(openBreak.break_start_at, tz) }}
                                 </span>
                             </div>
@@ -286,20 +270,15 @@ onBeforeUnmount(() => {
                             <div class="mt-5 flex flex-wrap gap-2.5">
                                 <RouterLink :to="{ name: 'attendance' }" class="btn btn-primary">
                                     Open attendance
-                                    <ArrowRight class="size-4" aria-hidden="true" />
                                 </RouterLink>
                                 <button type="button" class="btn btn-secondary" :disabled="acting" @click="confirmTimeOut = true">
-                                    <Square class="size-3.5" aria-hidden="true" />
                                     Time out
                                 </button>
                             </div>
                         </div>
 
                         <div v-else class="mt-4">
-                            <span class="badge badge-slate">
-                                <span class="size-1.5 rounded-full bg-mute" aria-hidden="true"></span>
-                                Off duty
-                            </span>
+                            <span class="badge badge-slate">Off duty</span>
                             <h2
                                 class="mt-4 max-w-xl text-[clamp(1.65rem,2.6vw,2.25rem)] leading-[1.08] font-medium tracking-[-0.045em] text-fg"
                             >
@@ -315,7 +294,6 @@ onBeforeUnmount(() => {
                                     :disabled="acting || ojt.isViewingArchived"
                                     @click="timeIn"
                                 >
-                                    <Play class="size-4" aria-hidden="true" />
                                     {{ ojt.isViewingArchived ? 'Archived term' : acting ? 'Timing in…' : 'Time in now' }}
                                 </button>
                                 <RouterLink :to="{ name: 'attendance' }" class="btn btn-secondary">
@@ -454,24 +432,16 @@ onBeforeUnmount(() => {
                         </dl>
                     </div>
 
-                    <p class="mt-4 flex items-start gap-2 border-t border-line pt-3.5 text-xs leading-relaxed text-sub">
-                        <Info class="mt-0.5 size-3.5 shrink-0 text-mute" :stroke-width="1.75" aria-hidden="true" />
-                        <span>
-                            All totals are calculated by the server from completed sessions using each record's own
-                            policy version. Open sessions never count.
-                        </span>
+                    <p class="mt-4 border-t border-line pt-3.5 text-xs leading-relaxed text-sub">
+                        All totals are calculated by the server from completed sessions using each record's own
+                        policy version. Open sessions never count.
                     </p>
                 </div>
 
                 <div class="card card-pad">
-                    <div class="flex items-start justify-between gap-3">
-                        <div>
-                            <h2 class="card-title">Completion estimate</h2>
-                            <p class="mt-1 text-xs text-sub">A projection from your remaining hours and schedule.</p>
-                        </div>
-                        <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-surface/70 text-sub">
-                            <CalendarClock class="size-[17px]" :stroke-width="1.75" aria-hidden="true" />
-                        </span>
+                    <div>
+                        <h2 class="card-title">Completion estimate</h2>
+                        <p class="mt-1 text-xs text-sub">A projection from your remaining hours and schedule.</p>
                     </div>
 
                     <div v-if="estimate?.already_met" class="mt-5 rounded-[16px] border border-line bg-surface/50 p-4">
@@ -505,7 +475,6 @@ onBeforeUnmount(() => {
                         <p class="text-sm leading-relaxed text-sub">{{ estimate?.reason }}</p>
                         <RouterLink :to="{ name: 'settings' }" class="btn btn-secondary btn-sm mt-3.5">
                             Update schedule in Settings
-                            <ArrowRight class="size-3.5" aria-hidden="true" />
                         </RouterLink>
                     </div>
                 </div>
@@ -520,21 +489,15 @@ onBeforeUnmount(() => {
                 class="card flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5"
                 aria-label="Share a review"
             >
-                <div class="flex items-start gap-3 min-w-0">
-                    <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent">
-                        <MessageSquareHeart class="size-4" :stroke-width="1.75" aria-hidden="true" />
-                    </span>
-                    <div class="min-w-0">
-                        <p class="text-sm font-medium text-fg">Enjoying OJT Duty Hours Tracker?</p>
-                        <p class="mt-0.5 text-xs leading-relaxed text-sub">
-                            Share a short review to help incoming interns decide — your email and private records stay hidden.
-                        </p>
-                    </div>
+                <div class="min-w-0">
+                    <p class="text-sm font-medium text-fg">Enjoying OJT Duty Hours Tracker?</p>
+                    <p class="mt-0.5 text-xs leading-relaxed text-sub">
+                        Share a short review to help incoming interns decide — your email and private records stay hidden.
+                    </p>
                 </div>
                 <div class="flex shrink-0 items-center gap-2 self-end sm:self-center">
                     <RouterLink :to="{ name: 'profile', hash: '#review' }" class="btn btn-secondary btn-sm">
                         Leave a review
-                        <ArrowRight class="size-3.5" aria-hidden="true" />
                     </RouterLink>
                     <button
                         type="button"
@@ -564,9 +527,7 @@ onBeforeUnmount(() => {
                         v-if="data.recent_records.length === 0"
                         title="No duty sessions yet"
                         description="When you time in for your first duty day, it will appear here."
-                    >
-                        <template #icon><Clock class="size-6" aria-hidden="true" /></template>
-                    </EmptyState>
+                    />
 
                     <ul v-else class="divide-y divide-line border-t border-line">
                         <li
@@ -610,7 +571,6 @@ onBeforeUnmount(() => {
                         title="No activities logged"
                         description="Document what you worked on each day. Activity logs never add duty hours."
                     >
-                        <template #icon><NotebookPen class="size-6" aria-hidden="true" /></template>
                         <template #action>
                             <RouterLink :to="{ name: 'activities' }" class="btn btn-secondary btn-sm">
                                 Log an activity

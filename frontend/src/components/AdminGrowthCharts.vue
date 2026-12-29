@@ -1,6 +1,5 @@
 <script setup>
 import { computed, ref } from 'vue';
-import { TrendingUp, Users } from '@lucide/vue';
 
 const props = defineProps({
     growth: {
@@ -164,10 +163,7 @@ const activeDaySummary = computed(() => {
         <section class="card card-pad" aria-labelledby="weekly-growth-heading">
             <div class="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                    <div class="flex items-center gap-2">
-                        <Users class="size-4 text-accent" :stroke-width="1.75" aria-hidden="true" />
-                        <h2 id="weekly-growth-heading" class="card-title">Weekly growth (8 weeks)</h2>
-                    </div>
+                    <h2 id="weekly-growth-heading" class="card-title">Weekly growth (8 weeks)</h2>
                     <p class="mt-1 text-xs text-sub">
                         <template v-if="activeWeekSummary">
                             Week of <strong class="font-medium text-fg">{{ activeWeekSummary.label }}</strong> ·
@@ -184,11 +180,11 @@ const activeDaySummary = computed(() => {
                 </div>
                 <div class="flex items-center gap-3 text-[11px] text-sub">
                     <span class="inline-flex items-center gap-1.5">
-                        <span class="size-2.5 rounded-[3px] bg-accent" aria-hidden="true"></span>
+                        <span class="size-2.5 rounded-[3px] bg-fg" aria-hidden="true"></span>
                         New signups
                     </span>
                     <span class="inline-flex items-center gap-1.5">
-                        <span class="size-2.5 rounded-[3px] bg-success" aria-hidden="true"></span>
+                        <span class="size-2.5 rounded-[3px] bg-accent" aria-hidden="true"></span>
                         Active interns
                     </span>
                 </div>
@@ -253,8 +249,8 @@ const activeDaySummary = computed(() => {
                             :class="
                                 bar.signups > 0
                                     ? hoveredWeekIndex === null || hoveredWeekIndex === bar.index
-                                        ? 'fill-accent opacity-100'
-                                        : 'fill-accent opacity-45'
+                                        ? 'fill-fg opacity-100'
+                                        : 'fill-fg opacity-45'
                                     : 'fill-line opacity-60'
                             "
                         />
@@ -268,8 +264,8 @@ const activeDaySummary = computed(() => {
                             :class="
                                 bar.active > 0
                                     ? hoveredWeekIndex === null || hoveredWeekIndex === bar.index
-                                        ? 'fill-success opacity-100'
-                                        : 'fill-success opacity-45'
+                                        ? 'fill-accent opacity-100'
+                                        : 'fill-accent opacity-45'
                                     : 'fill-line opacity-60'
                             "
                         />
@@ -291,10 +287,7 @@ const activeDaySummary = computed(() => {
         <section class="card card-pad" aria-labelledby="daily-sessions-heading">
             <div class="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                    <div class="flex items-center gap-2">
-                        <TrendingUp class="size-4 text-accent" :stroke-width="1.75" aria-hidden="true" />
-                        <h2 id="daily-sessions-heading" class="card-title">Completed sessions (14 days)</h2>
-                    </div>
+                    <h2 id="daily-sessions-heading" class="card-title">Completed sessions (14 days)</h2>
                     <p class="mt-1 text-xs text-sub">
                         <template v-if="activeDaySummary">
                             <strong class="font-medium text-fg">{{ activeDaySummary.label }}</strong> ({{ activeDaySummary.date }}) ·

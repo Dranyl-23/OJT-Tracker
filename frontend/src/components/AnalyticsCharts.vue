@@ -1,6 +1,5 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
-import { BarChart3, Clock, TrendingUp } from '@lucide/vue';
 import { formatDate, minutesToHM, minutesToShort } from '@/utils/format';
 
 const props = defineProps({
@@ -225,19 +224,12 @@ const activeSession = computed(() => punctuality.value.recent_sessions?.[activeS
     <section class="grid gap-4 sm:gap-5 xl:grid-cols-12" aria-label="Analytics visualizations">
         <!-- Empty guidance when no completed sessions yet -->
         <div v-if="!showCharts" class="card card-pad xl:col-span-12">
-            <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <div class="flex items-start gap-3">
-                    <span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-surface/70 text-sub">
-                        <BarChart3 class="size-[18px]" :stroke-width="1.75" aria-hidden="true" />
-                    </span>
-                    <div>
-                        <h2 class="card-title">Weekly hours, splits &amp; punctuality charts</h2>
-                        <p class="mt-1 text-xs leading-relaxed text-sub">
-                            Complete at least one Time In / Time Out session{{ context === 'reports' ? ' inside this date range' : '' }} to
-                            visualize weekly rendered vs. target progress, regular/overtime breakdown, and on-time trends.
-                        </p>
-                    </div>
-                </div>
+            <div>
+                <h2 class="card-title">Weekly hours, splits &amp; punctuality charts</h2>
+                <p class="mt-1 text-xs leading-relaxed text-sub">
+                    Complete at least one Time In / Time Out session{{ context === 'reports' ? ' inside this date range' : '' }} to
+                    visualize weekly rendered vs. target progress, regular/overtime breakdown, and on-time trends.
+                </p>
             </div>
         </div>
 
@@ -493,10 +485,7 @@ const activeSession = computed(() => punctuality.value.recent_sessions?.[activeS
                 <div>
                     <div class="flex flex-wrap items-start justify-between gap-2.5">
                         <div>
-                            <div class="flex items-center gap-2">
-                                <h2 class="card-title">Punctuality trends</h2>
-                                <TrendingUp class="size-4 text-mute" :stroke-width="1.75" aria-hidden="true" />
-                            </div>
+                            <h2 class="card-title">Punctuality trends</h2>
                             <p class="mt-1 text-xs text-sub">
                                 {{
                                     punctualityMode === 'weekly'
@@ -731,8 +720,7 @@ const activeSession = computed(() => punctuality.value.recent_sessions?.[activeS
                             Late
                         </span>
                     </div>
-                    <span class="inline-flex items-center gap-1 text-[11px] text-mute">
-                        <Clock class="size-3" aria-hidden="true" />
+                    <span class="text-[11px] text-mute">
                         Hover or tap to inspect
                     </span>
                 </div>

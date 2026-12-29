@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
-import { ArrowLeft, ArrowRight, Moon, Sun } from '@lucide/vue';
+import { Moon, Sun } from '@lucide/vue';
 import BrandMark from '@/components/BrandMark.vue';
 import OfflineBanner from '@/components/OfflineBanner.vue';
 import { useAuthStore } from '@/stores/auth';
@@ -63,9 +63,8 @@ const primaryCta = computed(() =>
                     </RouterLink>
                     <RouterLink
                         :to="{ name: 'landing' }"
-                        class="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-medium text-sub transition hover:bg-card hover:text-fg"
+                        class="inline-flex items-center rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-medium text-sub transition hover:bg-card hover:text-fg"
                     >
-                        <ArrowLeft class="size-3.5" :stroke-width="1.8" aria-hidden="true" />
                         <span>Home</span>
                     </RouterLink>
                 </div>
@@ -89,7 +88,6 @@ const primaryCta = computed(() =>
                     </RouterLink>
                     <RouterLink :to="primaryCta.to" class="btn btn-primary btn-sm !min-h-[40px]">
                         {{ primaryCta.label }}
-                        <ArrowRight class="size-3.5" :stroke-width="2" aria-hidden="true" />
                     </RouterLink>
                 </div>
             </nav>

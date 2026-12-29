@@ -25,7 +25,7 @@
         font-size: 8px;
         text-transform: uppercase;
         letter-spacing: 0.08em;
-        color: #c24c1a;
+        color: #047857;
         font-weight: bold;
         margin: 0 0 2px;
     }

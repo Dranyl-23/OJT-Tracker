@@ -1,7 +1,7 @@
 <script setup>
 import { ref } from 'vue';
 import { RouterLink } from 'vue-router';
-import { AlertCircle, ArrowLeft, CheckCircle2, Mail } from '@lucide/vue';
+import { AlertCircle, CheckCircle2, Mail } from '@lucide/vue';
 import Spinner from '@/components/Spinner.vue';
 import TurnstileWidget from '@/components/TurnstileWidget.vue';
 import { errorMessage, fieldErrors } from '@/services/api';
@@ -110,8 +110,7 @@ async function submit() {
         </form>
 
         <p class="mt-7 border-t border-line pt-6 text-center text-sm text-sub">
-            <RouterLink :to="{ name: 'login' }" class="text-link inline-flex items-center gap-1.5">
-                <ArrowLeft class="size-3.5" :stroke-width="1.75" aria-hidden="true" />
+            <RouterLink :to="{ name: 'login' }" class="text-link">
                 Back to sign in
             </RouterLink>
         </p>

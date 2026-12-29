@@ -211,18 +211,12 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-    <div class="relative min-h-screen bg-bg text-fg">
-        <!-- Subtle ambient glow -->
-        <div class="pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
-            <div class="glow-cool absolute -top-48 right-[-8%] size-[540px] rounded-full opacity-65 blur-3xl"></div>
-            <div class="glow-warm absolute bottom-[-22%] left-[22%] size-[500px] rounded-full opacity-55 blur-3xl"></div>
-        </div>
-
-        <!-- Desktop Admin sidebar -->
+    <div class="app-mint-wash relative min-h-screen text-fg">
+        <!-- Desktop Admin sidebar (dark charcoal rail) -->
         <aside
             id="admin-desktop-sidebar"
-            class="fixed inset-y-0 left-0 z-30 hidden flex-col overflow-hidden border-r border-line bg-bg/85 backdrop-blur-xl transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] lg:flex"
-            :class="ui.sidebarCollapsed ? 'w-[80px]' : 'w-[268px]'"
+            class="sidebar-shell fixed inset-y-0 left-0 z-30 hidden flex-col overflow-hidden border-r border-white/11 transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] lg:flex"
+            :class="ui.sidebarCollapsed ? 'w-[80px]' : 'w-[264px]'"
         >
             <div
                 class="flex border-b border-line/60"
@@ -288,15 +282,15 @@ onBeforeUnmount(() => {
                 <RouterLink
                     :to="{ name: 'dashboard' }"
                     class="btn btn-secondary mb-3"
-                    :class="ui.sidebarCollapsed ? 'mx-auto flex size-9 !min-h-0 !p-0' : 'btn-sm w-full justify-between'"
+                    :class="ui.sidebarCollapsed ? 'mx-auto flex size-9 !min-h-0 !p-0' : 'btn-sm w-full justify-center'"
                     :aria-label="ui.sidebarCollapsed ? 'Switch to Student app' : undefined"
                     @pointerenter="showRailTooltip('Switch to Student app', $event)"
                     @pointerleave="hideRailTooltip"
                     @focus="showRailTooltip('Switch to Student app', $event)"
                     @blur="hideRailTooltip"
                 >
-                    <span v-if="!ui.sidebarCollapsed">Student app</span>
-                    <ArrowLeftRight class="size-3.5 shrink-0" aria-hidden="true" />
+                    <ArrowLeftRight v-if="ui.sidebarCollapsed" class="size-3.5 shrink-0" aria-hidden="true" />
+                    <span v-else>Student app</span>
                 </RouterLink>
 
                 <div
@@ -372,7 +366,7 @@ onBeforeUnmount(() => {
             <div
                 v-if="railTooltip && ui.sidebarCollapsed"
                 role="tooltip"
-                class="pointer-events-none fixed z-50 -translate-y-1/2 rounded-full border border-line bg-btn px-3 py-1.5 text-xs font-medium whitespace-nowrap text-btn-fg shadow-[var(--float-shadow)]"
+                class="pointer-events-none fixed z-50 -translate-y-1/2 rounded-[8px] border border-white/15 bg-[#171717] px-2.5 py-1.5 text-xs font-medium whitespace-nowrap text-white shadow-[var(--float-shadow)]"
                 :style="{ left: `${railTooltip.left}px`, top: `${railTooltip.top}px` }"
             >
                 {{ railTooltip.label }}
@@ -383,9 +377,9 @@ onBeforeUnmount(() => {
         <Teleport to="body">
             <Transition name="drawer">
                 <div v-if="mobileOpen" class="fixed inset-0 z-50 lg:hidden">
-                    <div class="absolute inset-0 bg-black/45 backdrop-blur-sm dark:bg-black/70" @click="mobileOpen = false"></div>
+                    <div class="absolute inset-0 bg-black/50 backdrop-blur-xs dark:bg-black/70" @click="mobileOpen = false"></div>
                     <div
-                        class="safe-bottom relative flex h-full w-[300px] max-w-[86vw] flex-col border-r border-line bg-bg text-fg shadow-[var(--float-shadow)]"
+                        class="sidebar-shell safe-bottom relative flex h-full w-[300px] max-w-[86vw] flex-col border-r border-white/11 shadow-[var(--float-shadow)]"
                     >
                         <div class="flex items-center justify-between border-b border-line/60 px-5 py-4">
                             <span class="flex items-center gap-3">
@@ -413,11 +407,10 @@ onBeforeUnmount(() => {
                         <div class="border-t border-line p-4">
                             <RouterLink
                                 :to="{ name: 'dashboard' }"
-                                class="btn btn-secondary btn-sm mb-3 w-full justify-between"
+                                class="btn btn-secondary btn-sm mb-3 w-full justify-center"
                                 @click="mobileOpen = false"
                             >
-                                <span>Student app</span>
-                                <ArrowLeftRight class="size-3.5" aria-hidden="true" />
+                                Student app
                             </RouterLink>
 
                             <div class="flex items-center gap-3 px-1">
@@ -456,11 +449,11 @@ onBeforeUnmount(() => {
 
         <div
             class="relative z-10 transition-[padding] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
-            :class="ui.sidebarCollapsed ? 'lg:pl-[80px]' : 'lg:pl-[268px]'"
+            :class="ui.sidebarCollapsed ? 'lg:pl-[80px]' : 'lg:pl-[264px]'"
         >
             <!-- Mobile header -->
             <header
-                class="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-line bg-bg/85 px-4 backdrop-blur-xl sm:px-6 lg:hidden"
+                class="sticky top-0 z-20 flex h-15 items-center justify-between gap-3 border-b border-line bg-bg/92 px-4 backdrop-blur-md sm:px-6 lg:hidden"
             >
                 <button type="button" class="icon-btn" aria-label="Open admin navigation" @click="mobileOpen = true">
                     <Menu class="size-[18px]" :stroke-width="1.75" aria-hidden="true" />

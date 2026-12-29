@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
-import { CalendarDays, CalendarOff, ChevronLeft, ChevronRight, Clock, Trash2 } from '@lucide/vue';
+import { ChevronLeft, ChevronRight, Trash2 } from '@lucide/vue';
 import ErrorState from '@/components/ErrorState.vue';
 import LoadingState from '@/components/LoadingState.vue';
 import PageHeader from '@/components/PageHeader.vue';
@@ -344,8 +344,7 @@ onMounted(load);
                     <ul class="divide-y divide-line border-t border-line">
                         <li v-for="record in selectedInfo.records" :key="record.id" class="px-5 py-4 sm:px-6">
                             <div class="flex items-center justify-between gap-3">
-                                <span class="flex items-center gap-2 text-sm font-medium text-fg tabular-nums">
-                                    <Clock class="size-3.5 text-mute" :stroke-width="1.75" aria-hidden="true" />
+                                <span class="text-sm font-medium text-fg tabular-nums">
                                     {{ formatTime(record.time_in_at, tz) }}
                                     <template v-if="record.time_out_at">– {{ formatTime(record.time_out_at, tz) }}</template>
                                     <template v-else>– in progress</template>
@@ -374,10 +373,7 @@ onMounted(load);
                 <!-- Holiday / non-working day override -->
                 <div v-if="selectedDate" class="border-t border-line px-5 py-5 sm:px-6">
                     <div class="flex items-center justify-between gap-2">
-                        <p class="eyebrow flex items-center gap-2">
-                            <CalendarOff class="size-3.5" :stroke-width="1.75" aria-hidden="true" />
-                            Holiday / non-duty override
-                        </p>
+                        <p class="eyebrow">Holiday / non-duty override</p>
                         <span v-if="selectedOverride" class="badge" :class="overrideBadgeClass(selectedOverride.type)">
                             {{ overrideLabel(selectedOverride.type) }}
                         </span>

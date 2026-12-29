@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue';
-import { ChevronLeft, ChevronRight, Info, NotebookPen, Pencil, Plus, Search, Trash2 } from '@lucide/vue';
+import { ChevronLeft, ChevronRight, Search } from '@lucide/vue';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import ErrorState from '@/components/ErrorState.vue';
@@ -204,13 +204,11 @@ onMounted(() => {
             subtitle="Document what you worked on each day. Logs never add or change duty hours."
         >
             <button type="button" class="btn btn-primary" :disabled="ojt.isViewingArchived" @click="openCreate">
-                <Plus class="size-4" aria-hidden="true" />
                 Log activity
             </button>
         </PageHeader>
 
         <div class="notice mb-5">
-            <Info class="mt-0.5 size-4 shrink-0 text-mute" :stroke-width="1.75" aria-hidden="true" />
             <span>
                 Activity logs are a diary of your tasks and are tracked separately from attendance. The duration
                 field is informational only — rendered hours come strictly from Time In / Time Out sessions.
@@ -243,7 +241,6 @@ onMounted(() => {
                 </div>
                 <div class="flex min-w-0 items-end gap-2">
                     <button type="submit" class="btn btn-primary flex-1 xl:flex-none">
-                        <Search class="size-4" :stroke-width="1.75" aria-hidden="true" />
                         Apply
                     </button>
                     <button type="button" class="btn btn-secondary" @click="clearFilters">Clear</button>
@@ -268,13 +265,11 @@ onMounted(() => {
                 :title="hasActiveFilters ? 'No matching activities' : 'No activities logged yet'"
                 :description="hasActiveFilters ? 'Try widening or clearing your search and date filters.' : 'Keep a short record of what you did each day — useful for weekly reports and your OJT journal.'"
             >
-                <template #icon><NotebookPen class="size-6" aria-hidden="true" /></template>
                 <template #action>
                     <button v-if="hasActiveFilters" type="button" class="btn btn-secondary" @click="clearFilters">
                         Clear filters
                     </button>
                     <button v-else type="button" class="btn btn-primary" :disabled="ojt.isViewingArchived" @click="openCreate">
-                        <Plus class="size-4" aria-hidden="true" />
                         Log your first activity
                     </button>
                 </template>
@@ -314,7 +309,6 @@ onMounted(() => {
                                 :aria-label="`Edit ${activity.title}`"
                                 @click="openEdit(activity)"
                             >
-                                <Pencil class="size-3.5" aria-hidden="true" />
                                 Edit
                             </button>
                             <button
@@ -323,7 +317,6 @@ onMounted(() => {
                                 :aria-label="`Delete ${activity.title}`"
                                 @click="deleteTarget = activity"
                             >
-                                <Trash2 class="size-3.5" aria-hidden="true" />
                                 Delete
                             </button>
                         </div>

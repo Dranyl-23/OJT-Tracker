@@ -9,88 +9,55 @@ const routes = [
         path: '/',
         name: 'landing',
         component: () => import('@/pages/LandingPage.vue'),
+        meta: { shell: 'landing' },
     },
     {
         path: '/login',
         component: AuthLayout,
-        meta: { guestOnly: true },
+        meta: { shell: 'auth' },
         children: [
             {
                 path: '',
                 name: 'login',
                 component: () => import('@/pages/LoginPage.vue'),
-                meta: { title: 'Sign in' },
+                meta: { title: 'Sign in', guestOnly: true, authOrder: 0 },
             },
-        ],
-    },
-    {
-        path: '/register',
-        component: AuthLayout,
-        meta: { guestOnly: true },
-        children: [
             {
-                path: '',
+                path: '/register',
                 name: 'register',
                 component: () => import('@/pages/RegisterPage.vue'),
-                meta: { title: 'Create account' },
+                meta: { title: 'Create account', guestOnly: true, authOrder: 1 },
             },
-        ],
-    },
-    {
-        path: '/forgot-password',
-        component: AuthLayout,
-        meta: { guestOnly: true },
-        children: [
             {
-                path: '',
+                path: '/forgot-password',
                 name: 'forgot-password',
                 component: () => import('@/pages/ForgotPasswordPage.vue'),
-                meta: { title: 'Reset password' },
+                meta: { title: 'Reset password', guestOnly: true, authOrder: 2 },
             },
-        ],
-    },
-    {
-        path: '/reset-password',
-        component: AuthLayout,
-        meta: { guestOnly: true },
-        children: [
             {
-                path: '',
+                path: '/reset-password',
                 name: 'reset-password',
                 component: () => import('@/pages/ResetPasswordPage.vue'),
-                meta: { title: 'Choose new password' },
+                meta: { title: 'Choose new password', guestOnly: true, authOrder: 3 },
             },
-        ],
-    },
-    {
-        path: '/verify-email',
-        component: AuthLayout,
-        children: [
             {
-                path: '',
+                path: '/verify-email',
                 name: 'verify-email',
                 component: () => import('@/pages/VerifyEmailPage.vue'),
-                meta: { title: 'Verify email' },
+                meta: { title: 'Verify email', authOrder: 4 },
             },
-        ],
-    },
-    {
-        path: '/two-factor',
-        component: AuthLayout,
-        meta: { guestOnly: true },
-        children: [
             {
-                path: '',
+                path: '/two-factor',
                 name: 'two-factor',
                 component: () => import('@/pages/TwoFactorChallengePage.vue'),
-                meta: { title: 'Two-factor authentication' },
+                meta: { title: 'Two-factor authentication', guestOnly: true, authOrder: 5 },
             },
         ],
     },
     {
         path: '/dashboard',
         component: AppLayout,
-        meta: { requiresAuth: true },
+        meta: { requiresAuth: true, shell: 'app' },
         children: [
             {
                 path: '',
@@ -151,7 +118,7 @@ const routes = [
     {
         path: '/admin',
         component: AdminLayout,
-        meta: { requiresAuth: true, requiresAdmin: true },
+        meta: { requiresAuth: true, requiresAdmin: true, shell: 'admin' },
         children: [
             {
                 path: '',
@@ -217,6 +184,13 @@ const router = createRouter({
     scrollBehavior(to, from, savedPosition) {
         if (savedPosition) return savedPosition;
         if (to.hash) return { el: to.hash, behavior: 'smooth' };
+        // Defer scroll reset during Landing <-> Auth GSAP transitions so leaving views don't snap to top mid-fade
+        if (
+            (from.meta?.shell === 'landing' && to.meta?.shell === 'auth') ||
+            (from.meta?.shell === 'auth' && to.meta?.shell === 'landing')
+        ) {
+            return false;
+        }
         return { top: 0 };
     },
 });

@@ -2,37 +2,23 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
 import {
-    ArrowRight,
-    ArrowUpRight,
-    CalendarDays,
-    Check,
-    ClipboardList,
     Clock,
-    Coffee,
-    FileDown,
     FileText,
-    GitBranch,
-    Lock,
     Moon,
-    Pin,
-    ScrollText,
-    ShieldCheck,
-    Smartphone,
+    NotebookPen,
+    Plus,
     Star,
     Sun,
     Timer,
 } from '@lucide/vue';
-import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import BrandMark from '@/components/BrandMark.vue';
 import GlobalAnnouncementBanner from '@/components/GlobalAnnouncementBanner.vue';
 import OfflineBanner from '@/components/OfflineBanner.vue';
+import { useLandingMotion } from '@/composables/useLandingMotion';
 import { reviewsApi } from '@/services/endpoints';
 import { usePwa } from '@/services/pwa';
 import { useAuthStore } from '@/stores/auth';
 import { useUiStore } from '@/stores/ui';
-
-gsap.registerPlugin(ScrollTrigger);
 
 const route = useRoute();
 const router = useRouter();
@@ -40,13 +26,169 @@ const auth = useAuthStore();
 const ui = useUiStore();
 const pwa = usePwa();
 
-const root = ref(null);
-const durCount = ref(null);
-const scrolled = ref(false);
-const activeSection = ref('');
-const activeStep = ref(0);
+const landingRootRef = ref(null);
+const heroFrameRef = ref(null);
+const showcaseFrameRef = ref(null);
+const progressBarRef = ref(null);
+const securityBandRef = ref(null);
+const footerBandRef = ref(null);
+
+const motion = useLandingMotion({
+    rootRef: landingRootRef,
+    heroFrameRef,
+    showcaseFrameRef,
+    progressRef: progressBarRef,
+    darkBandRefs: [securityBandRef, footerBandRef],
+});
+
 const publicReviews = ref([]);
 const reviewsMeta = ref({ count: 0, average_rating: null });
+const activeFeature = ref(0);
+const openFaq = ref(0);
+const year = new Date().getFullYear();
+
+const STAGGER_CLASSES = ['', 'st-d1', 'st-d2', 'st-d3', 'st-d4', 'st-d5'];
+function staggerClass(idx) {
+    return STAGGER_CLASSES[Math.min(idx, STAGGER_CLASSES.length - 1)];
+}
+
+function jumpTo(selector, event) {
+    event?.preventDefault();
+    motion.scrollToSelector(selector);
+}
+
+const primaryCta = computed(() =>
+    auth.isAuthenticated
+        ? auth.isAdmin
+            ? { to: { name: 'admin' }, label: 'Open Admin Console', shortLabel: 'Admin Console' }
+            : { to: { name: 'dashboard' }, label: 'Open dashboard', shortLabel: 'Dashboard' }
+        : { to: { name: 'register' }, label: 'Create account', shortLabel: 'Create account' },
+);
+
+// Illustrative live clock for the hero dashboard preview only (not real user data).
+const elapsed = ref(4 * 3600 + 12 * 60 + 36);
+const clock = computed(() => {
+    const h = String(Math.floor(elapsed.value / 3600)).padStart(2, '0');
+    const m = String(Math.floor((elapsed.value % 3600) / 60)).padStart(2, '0');
+    const s = String(elapsed.value % 60).padStart(2, '0');
+    return `${h}:${m}:${s}`;
+});
+let tickTimer = null;
+
+const previewSessions = [
+    { date: 'Dec 29', range: '08:02 AM – 05:04 PM', rendered: '8h 00m', status: 'Verified', tone: 'verified' },
+    { date: 'Dec 28', range: '08:00 AM – 05:00 PM', rendered: '8h 00m', status: 'Verified', tone: 'verified' },
+    { date: 'Dec 27', range: '08:30 AM – 05:00 PM', rendered: '7h 30m', status: 'Self-corrected', tone: 'corrected' },
+];
+
+const features = [
+    {
+        id: 'clock',
+        num: '01',
+        title: 'Server-timestamped Time In & breaks',
+        badge: null,
+        summary:
+            'Tap once to start duty, log breaks, and Time Out. Every duration is calculated in integer minutes on the backend — never by error-prone browser timers or manual spreadsheets.',
+    },
+    {
+        id: 'verify',
+        num: '02',
+        title: 'Zero-login Supervisor DTR verification',
+        badge: 'New',
+        summary:
+            'Share a revocable, expiring link for any 15-day cutoff. Your host supervisor or OJT adviser opens it on any phone or desktop, reviews your AM/PM DTR and activities, and signs off without creating an account.',
+    },
+    {
+        id: 'pdfs',
+        num: '03',
+        title: 'One-click PH DTR & Weekly Narrative PDFs',
+        badge: null,
+        summary:
+            'Export print-ready Philippine AM/PM Daily Time Records, Weekly Narrative Journals, combined packets, or UTF-8 CSV sheets — complete with digital supervisor verification stamps.',
+    },
+    {
+        id: 'policies',
+        num: '04',
+        title: 'Versioned OJT policies & multi-term archiving',
+        badge: null,
+        summary:
+            'Schedule or required hours changed mid-internship? Settings save as immutable versions so past attendance keeps its original rules, and finished practicums archive read-only.',
+    },
+    {
+        id: 'audit',
+        num: '05',
+        title: 'Daily activity logs & append-only audit trail',
+        badge: null,
+        summary:
+            'Jot down tasks right inside the Time Out modal, request self-review corrections with preserved snapshots, and review every login, punch, sign-off, and export chronologically.',
+    },
+];
+
+const privacyPillars = [
+    {
+        num: '01',
+        title: 'Private by default',
+        body: 'Every duty punch, break, activity entry, and avatar is strictly scoped to your account — no public profiles or shared spreadsheets.',
+    },
+    {
+        num: '02',
+        title: 'Tamper-evident sign-off',
+        body: 'Supervisor links hash the exact covered records. Editing any verified session afterward automatically resets it to unverified until re-approved.',
+    },
+    {
+        num: '03',
+        title: 'Immutable UTC records',
+        body: 'All timestamps are stamped and stored in UTC, rendered in your configured timezone, and logged in an append-only audit trail.',
+    },
+];
+
+const infraCards = [
+    {
+        title: 'PH DTR & Narrative PDFs',
+        desc: '15-day cutoff presets, honest AM/PM columns, trainee & supervisor sign-off blocks, and weekly grouped accomplishments.',
+    },
+    {
+        title: 'Multi-Term Archiving',
+        desc: 'Separate Practicum 1 and Practicum 2 cleanly — switching terms isolates totals, projections, calendars, and exports.',
+    },
+    {
+        title: 'Calendar Overrides',
+        desc: 'Mark holidays, suspended workdays, and leaves so projected completion dates automatically skip non-duty days.',
+    },
+    {
+        title: 'Installable Offline-Safe PWA',
+        desc: 'Install straight to your phone or desktop home screen with clear offline indicators while keeping punches server-authoritative.',
+    },
+];
+
+const metrics = [
+    { value: '100%', label: 'Authoritative duration math computed server-side in integer minutes' },
+    { value: '4', label: 'Ready-to-submit export formats: PH DTR, Narrative, Combined PDF, and CSV' },
+    { value: '0', label: 'Accounts required for host supervisors or advisers to review & sign off' },
+];
+
+const faqs = [
+    {
+        q: 'Does my host supervisor or OJT adviser need an account to verify my DTR?',
+        a: 'No. From Reports, generate a revocable, time-limited verification link for any cutoff range and share it via Messenger, Viber, or email. Your supervisor opens it in any browser, inspects your AM/PM rows and activities, and clicks Approve & Sign Off.',
+    },
+    {
+        q: 'What happens if I edit a session after my supervisor already verified it?',
+        a: 'Integrity is automatic. Applying a self-correction to a verified session immediately resets that record back to Unverified and clears its verification stamp so exported PDFs stay 100% honest.',
+    },
+    {
+        q: 'How are breaks, overtime, and late flags calculated?',
+        a: 'All math runs server-side using the exact OJT policy version active when you timed in (fixed, manual, or no breaks; optional rounding and daily regular thresholds). Updating settings later creates a new policy version without altering historical rows.',
+    },
+    {
+        q: 'Can I export my Philippine DTR and weekly narrative report together?',
+        a: 'Yes. Choose 1st–15th, 16th–End, or any custom range on Reports, then download the PH DTR (AM/PM), Weekly Narrative Journal, Combined DTR + Journal PDF, or spreadsheet CSV in one click.',
+    },
+    {
+        q: 'Can I take my data with me or delete my account when OJT is over?',
+        a: 'Yes. Profile includes a one-click full ZIP archive download (JSON, CSVs, and profile photo) as well as permanent self-service account deletion.',
+    },
+];
 
 function formatReviewDate(iso) {
     if (!iso) return '';
@@ -57,1492 +199,901 @@ function formatReviewDate(iso) {
     }
 }
 
-const primaryCta = computed(() =>
-    auth.isAuthenticated
-        ? auth.isAdmin
-            ? { to: { name: 'admin' }, label: 'Open Admin Console', shortLabel: 'Admin Console' }
-            : { to: { name: 'dashboard' }, label: 'Open your dashboard', shortLabel: 'Dashboard' }
-        : { to: { name: 'register' }, label: 'Create your account', shortLabel: 'Get started' },
-);
-const year = new Date().getFullYear();
-
-/* ---------- Illustrative preview data (marketing visuals only, not user data) ---------- */
-const RING_R = 68.5;
-const RING_C = 2 * Math.PI * RING_R;
-const RING_PCT = 68;
-const ringOffset = RING_C * (1 - RING_PCT / 100);
-
-const elapsed = ref(4 * 3600 + 12 * 60 + 36);
-const clock = computed(() => {
-    const h = String(Math.floor(elapsed.value / 3600)).padStart(2, '0');
-    const m = String(Math.floor((elapsed.value % 3600) / 60)).padStart(2, '0');
-    const s = String(elapsed.value % 60).padStart(2, '0');
-    return `${h}:${m}:${s}`;
-});
-let tick = null;
-
-const week = [
-    { day: 'Mon', h: 8, pct: 100 },
-    { day: 'Tue', h: 8, pct: 100 },
-    { day: 'Wed', h: 9, pct: 100 },
-    { day: 'Thu', h: 7.5, pct: 88 },
-    { day: 'Fri', h: 4.2, pct: 52, today: true },
-];
-
-const marquee = [
-    'Server-timestamped',
-    'Versioned policies',
-    'Break tracking',
-    'Daily activities',
-    'Calendar view',
-    'CSV & PDF reports',
-    'Audit trail',
-    'Self-review corrections',
-    'Dark & light themes',
-];
-
-const stats = [
-    { value: 3, from: 0, suffix: '', label: 'steps to log a full duty day' },
-    { value: 100, from: 0, suffix: '%', label: 'of duration math done on the server' },
-    { value: 2, from: 0, suffix: '', label: 'export formats: CSV and PDF' },
-    { value: 0, from: 12, suffix: '', label: 'hours of manual spreadsheet math' },
-];
-
-const calendar = (() => {
-    // Illustrative month grid: 5 weeks, Monday-first, weekends muted.
-    const cells = [];
-    for (let i = 0; i < 35; i += 1) {
-        const day = i - 1; // month starts on a Tuesday
-        const col = i % 7;
-        const inMonth = day >= 1 && day <= 30;
-        const weekend = col >= 5;
-        const attended = inMonth && !weekend && day <= 19 && day !== 8;
-        cells.push({ i, day: inMonth ? day : '', weekend, attended, today: day === 19, inMonth });
-    }
-    return cells;
-})();
-
-const steps = [
-    {
-        n: '01',
-        title: 'Set up your OJT policy',
-        text: 'Enter your required hours, schedule, break rules and timezone once. Every change is saved as a new version, so history is never rewritten.',
-        icon: ClipboardList,
-    },
-    {
-        n: '02',
-        title: 'Time In, take breaks, Time Out',
-        text: 'Tap once to start duty and once to end it. The server stamps each moment and calculates rendered minutes, breaks and overtime for you.',
-        icon: Timer,
-    },
-    {
-        n: '03',
-        title: 'Review, report, and finish',
-        text: 'Watch the progress ring close in, check your calendar and activities, then export a clean CSV or PDF report whenever it is needed.',
-        icon: FileDown,
-    },
-];
-
-const privacy = [
-    { icon: Lock, text: 'Every record is scoped to your account — nobody else can read or edit it.' },
-    { icon: ShieldCheck, text: 'Personal records stay clearly marked unverified until a supervisor approves them.' },
-    { icon: Clock, text: 'Times are stored in UTC and displayed in your own configured timezone.' },
-    { icon: ScrollText, text: 'Corrections and exports are written to an audit trail you can review.' },
-];
-
-function onThemeToggle(event) {
-    ui.toggleTheme(event);
-}
-
-const heroWords = [
-    { t: 'Every' },
-    { t: 'duty' },
-    { t: 'minute,' },
-    { t: 'accounted', accent: true },
-    { t: 'for.', accent: true },
-];
-const featuresWords = ['Built', 'for', 'the', 'way', 'internships', 'actually', 'work.'];
-const ctaWords = ['Start', 'logging', 'hours', 'you', 'can', 'stand', 'behind.'];
-const calendarWeekdays = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
-const activitySamples = ['Set up the dev environment', 'Reviewed API documentation', 'Shipped first pull request'];
-
-/* ---------- Animation ---------- */
-let mm = null;
-let disposed = false;
-const staticTriggers = [];
-
-function onScroll() {
-    scrolled.value = window.scrollY > 24;
-}
-
-function formatHoursMinutes(totalMinutes) {
-    const mins = Math.max(0, Math.round(totalMinutes));
-    const h = Math.floor(mins / 60);
-    const m = String(mins % 60).padStart(2, '0');
-    return `${h}h ${m}m`;
-}
-
-function countUp(el, { delay = 0, useScrollTrigger = true } = {}) {
-    const to = Number(el.dataset.count);
-    const from = Number(el.dataset.from ?? 0);
-    const suffix = el.dataset.suffix ?? '';
-    const state = { v: from };
-    el.textContent = `${Math.round(from).toLocaleString()}${suffix}`;
-
-    const vars = {
-        v: to,
-        duration: 1.8,
-        delay: delay + Number(el.dataset.delay ?? 0),
-        ease: 'power2.out',
-        onUpdate: () => {
-            el.textContent = `${Math.round(state.v).toLocaleString()}${suffix}`;
-        },
-    };
-    if (useScrollTrigger) {
-        vars.scrollTrigger = { trigger: el, start: 'top 92%', once: true };
-    }
-    gsap.to(state, vars);
+function toggleFaq(index) {
+    openFaq.value = openFaq.value === index ? -1 : index;
 }
 
 onMounted(() => {
-    const moderationResult = typeof route.query.review_moderated === 'string' ? route.query.review_moderated : '';
-    if (moderationResult === 'approved') {
-        ui.success('Review approved and published on the homepage.');
-        router.replace({ name: 'landing' });
-    } else if (moderationResult === 'rejected') {
+    const moderated = typeof route.query.review_moderated === 'string' ? route.query.review_moderated : '';
+    if (moderated === 'approved') {
+        ui.success('Review approved and published to the homepage.');
+        router.replace({ path: '/', hash: '#reviews' });
+    } else if (moderated === 'rejected') {
         ui.info('Review hidden from the homepage.');
-        router.replace({ name: 'landing' });
+        router.replace({ path: '/' });
     }
 
     reviewsApi
         .listPublic()
         .then((response) => {
-            if (disposed) return;
             publicReviews.value = Array.isArray(response.data?.data) ? response.data.data : [];
             reviewsMeta.value = response.data?.meta || { count: publicReviews.value.length, average_rating: null };
-            if (publicReviews.value.length > 0) {
-                nextTick(() => {
-                    if (!disposed) ScrollTrigger.refresh();
-                });
-            }
+            nextTick(() => motion.refresh());
         })
         .catch(() => {
-            // Silently keep reviews hidden if offline or unavailable.
+            publicReviews.value = [];
         });
 
-    tick = window.setInterval(() => {
-        elapsed.value += 1;
-    }, 1000);
-
-    onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
-
-    mm = gsap.matchMedia(root.value);
-
-    // Active section tracking works for both standard and reduced-motion preferences.
-    ['features', 'how', 'privacy'].forEach((id) => {
-        const el = root.value?.querySelector(`#${id}`);
-        if (!el) return;
-        staticTriggers.push(
-            ScrollTrigger.create({
-                trigger: el,
-                start: 'top 45%',
-                end: 'bottom 45%',
-                onToggle: (self) => {
-                    if (self.isActive) {
-                        activeSection.value = id;
-                    } else if (activeSection.value === id) {
-                        activeSection.value = '';
-                    }
-                },
-            }),
-        );
-    });
-
-    mm.add('(prefers-reduced-motion: no-preference)', () => {
-        const cleanups = [];
-
-        /* ---- Top hairline scroll progress ---- */
-        gsap.set('.scroll-progress', { scaleX: 0 });
-        gsap.to('.scroll-progress', {
-            scaleX: 1,
-            ease: 'none',
-            scrollTrigger: {
-                trigger: root.value,
-                start: 'top top',
-                end: 'bottom bottom',
-                scrub: 0.15,
-            },
-        });
-
-        /* ---- Hero intro ---- */
-        const intro = gsap.timeline({ defaults: { ease: 'power4.out' } });
-        intro
-            .from('.nav-anim', { y: -28, autoAlpha: 0, duration: 0.9 })
-            .fromTo('.hero-pill', { y: 18, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.8 }, '-=0.5')
-            .from('.hero-word', { yPercent: 115, rotate: 5, duration: 1.15, stagger: 0.08 }, '-=0.55')
-            .from('.hero-sub', { y: 24, autoAlpha: 0, duration: 0.9 }, '-=0.75')
-            .fromTo('.hero-cta > *', { y: 22, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.8, stagger: 0.1 }, '-=0.7')
-            .from('.hero-mock', { y: 90, autoAlpha: 0, scale: 0.93, duration: 1.4 }, '-=0.7')
-            .from(
-                '.ring-arc',
-                {
-                    attr: { 'stroke-dashoffset': RING_C },
-                    duration: 1.8,
-                    ease: 'power3.inOut',
-                },
-                '-=0.9',
-            )
-            .from(
-                '.week-bar',
-                { scaleY: 0, transformOrigin: 'bottom', duration: 1, stagger: 0.08, ease: 'back.out(1.4)' },
-                '-=1.4',
-            );
-
-        gsap.utils.toArray('.hero-count').forEach((el) => countUp(el, { delay: 0.9, useScrollTrigger: false }));
-
-        /* ---- Ambient motion ---- */
-        gsap.utils.toArray('.glow').forEach((el, i) => {
-            gsap.to(el, {
-                x: gsap.utils.random(-50, 50),
-                y: gsap.utils.random(-40, 40),
-                scale: gsap.utils.random(0.9, 1.15),
-                duration: gsap.utils.random(7, 11),
-                ease: 'sine.inOut',
-                repeat: -1,
-                yoyo: true,
-                delay: i * 0.6,
-            });
-        });
-        gsap.utils.toArray('.float').forEach((el, i) => {
-            gsap.to(el, {
-                y: i % 2 ? -5 : 5,
-                duration: 2.6 + i * 0.35,
-                ease: 'sine.inOut',
-                repeat: -1,
-                yoyo: true,
-            });
-        });
-        gsap.to('.pulse-dot', {
-            scale: 2.4,
-            autoAlpha: 0,
-            duration: 1.6,
-            ease: 'power1.out',
-            repeat: -1,
-        });
-
-        /* ---- Velocity-reactive marquee ---- */
-        const marqueeTween = gsap.to('.marquee-track', {
-            xPercent: -50,
-            duration: 38,
-            ease: 'none',
-            repeat: -1,
-        });
-        ScrollTrigger.create({
-            trigger: '.marquee-band',
-            start: 'top bottom',
-            end: 'bottom top',
-            onUpdate: (self) => {
-                const boost = Math.min(2.4, Math.abs(self.getVelocity()) / 420);
-                gsap.to(marqueeTween, {
-                    timeScale: 1 + boost,
-                    duration: 0.25,
-                    overwrite: true,
-                    onComplete: () => {
-                        gsap.to(marqueeTween, { timeScale: 1, duration: 0.9, ease: 'power2.out' });
-                    },
-                });
-            },
-        });
-
-        /* ---- Hero multi-plane scroll parallax ---- */
-        gsap.fromTo(
-            '.hero-grid',
-            { yPercent: 0 },
-            {
-                yPercent: 16,
-                ease: 'none',
-                scrollTrigger: { trigger: '.hero', start: 'top top', end: 'bottom top', scrub: true },
-            },
-        );
-        gsap.fromTo(
-            '.hero-copy',
-            { y: 0, autoAlpha: 1 },
-            {
-                y: -44,
-                autoAlpha: 0.22,
-                ease: 'none',
-                scrollTrigger: { trigger: '.hero', start: 'top top', end: '65% top', scrub: true },
-            },
-        );
-        gsap.fromTo(
-            '.mock-scroll',
-            { y: 0, scale: 1 },
-            {
-                y: -68,
-                scale: 0.96,
-                ease: 'none',
-                scrollTrigger: { trigger: '.hero', start: 'top top', end: 'bottom top', scrub: true },
-            },
-        );
-
-        /* ---- Ledger stats ---- */
-        const statsTl = gsap.timeline({
-            scrollTrigger: { trigger: '.stats-band', start: 'top 86%', once: true },
-        });
-        statsTl
-            .from('.stat-item', {
-                y: 34,
-                autoAlpha: 0,
-                duration: 0.85,
-                ease: 'power3.out',
-                stagger: 0.1,
-            })
-            .from(
-                '.stat-rule',
-                {
-                    scaleY: 0,
-                    transformOrigin: 'top',
-                    duration: 0.75,
-                    ease: 'power3.out',
-                    stagger: 0.1,
-                },
-                '<0.15',
-            );
-        gsap.utils.toArray('.stat-count').forEach((el) => countUp(el));
-
-        /* ---- Features section header ---- */
-        const featHeadTl = gsap.timeline({
-            scrollTrigger: { trigger: '.features-head', start: 'top 85%', once: true },
-        });
-        featHeadTl
-            .from('.features-eyebrow', { y: 18, autoAlpha: 0, duration: 0.65, ease: 'power3.out' })
-            .from(
-                '.features-word',
-                { yPercent: 115, rotate: 4, duration: 0.95, ease: 'power4.out', stagger: 0.05 },
-                '-=0.45',
-            )
-            .from('.features-sub', { y: 20, autoAlpha: 0, duration: 0.75, ease: 'power3.out' }, '-=0.55');
-
-        /* ---- Generic scroll reveals & batched bento cards ---- */
-        gsap.utils.toArray('[data-reveal]').forEach((el) => {
-            gsap.from(el, {
-                y: 40,
-                autoAlpha: 0,
-                duration: 0.95,
-                ease: 'power3.out',
-                scrollTrigger: { trigger: el, start: 'top 88%', once: true },
-            });
-        });
-
-        gsap.set('[data-batch]', { autoAlpha: 0, y: 46, scale: 0.985 });
-        ScrollTrigger.batch('[data-batch]', {
-            start: 'top 90%',
-            once: true,
-            onEnter: (batch) =>
-                gsap.to(batch, {
-                    autoAlpha: 1,
-                    y: 0,
-                    scale: 1,
-                    duration: 0.9,
-                    ease: 'power3.out',
-                    stagger: 0.1,
-                    overwrite: true,
-                }),
-        });
-
-        /* ---- Bento domain micro-choreographies ---- */
-        // 1. Attendance rendered bar + live integer-minute counter
-        const minuteState = { m: 0 };
-        if (durCount.value) durCount.value.textContent = formatHoursMinutes(0);
-        const attendanceTl = gsap.timeline({
-            scrollTrigger: { trigger: '.attendance-viz', start: 'top 86%', once: true },
-        });
-        attendanceTl
-            .from('.dur-fill', {
-                scaleX: 0,
-                transformOrigin: 'left center',
-                duration: 1.45,
-                ease: 'power3.inOut',
-            })
-            .to(
-                minuteState,
-                {
-                    m: 482,
-                    duration: 1.45,
-                    ease: 'power3.inOut',
-                    onUpdate: () => {
-                        if (durCount.value) {
-                            durCount.value.textContent = formatHoursMinutes(minuteState.m);
-                        }
-                    },
-                },
-                0,
-            );
-
-        // 2. Calendar grid wave + today highlight
-        const calTl = gsap.timeline({
-            scrollTrigger: { trigger: '.cal-grid', start: 'top 86%', once: true },
-        });
-        calTl
-            .from('.cal-cell', {
-                scale: 0.4,
-                autoAlpha: 0,
-                duration: 0.45,
-                ease: 'back.out(1.8)',
-                stagger: { each: 0.02, from: 'start', grid: [5, 7] },
-            })
-            .fromTo(
-                '.cal-today',
-                { scale: 1 },
-                { scale: 1.14, duration: 0.28, yoyo: true, repeat: 1, ease: 'power2.out' },
-                '-=0.1',
-            );
-
-        // 3. Break deduction segments + legend
-        const breakTl = gsap.timeline({
-            scrollTrigger: { trigger: '.seg-bar', start: 'top 88%', once: true },
-        });
-        breakTl
-            .from('.seg', {
-                scaleX: 0,
-                transformOrigin: 'left center',
-                duration: 0.75,
-                ease: 'power3.out',
-                stagger: 0.16,
-            })
-            .from(
-                '.seg-legend > *',
-                { y: 10, autoAlpha: 0, duration: 0.45, ease: 'power2.out', stagger: 0.08 },
-                '-=0.3',
-            );
-
-        // 4. Daily activity checklist stagger
-        const activityTl = gsap.timeline({
-            scrollTrigger: { trigger: '.activity-list', start: 'top 86%', once: true },
-        });
-        activityTl
-            .from('.activity-item', {
-                x: -16,
-                autoAlpha: 0,
-                duration: 0.55,
-                ease: 'power3.out',
-                stagger: 0.13,
-            })
-            .from(
-                '.activity-check',
-                {
-                    scale: 0,
-                    duration: 0.45,
-                    ease: 'back.out(2.4)',
-                    stagger: 0.13,
-                },
-                '<0.08',
-            );
-
-        // 5. Report export tiles entrance
-        gsap.from('.report-tile', {
-            y: 22,
-            scale: 0.94,
-            autoAlpha: 0,
-            duration: 0.7,
-            ease: 'back.out(1.6)',
-            stagger: 0.14,
-            scrollTrigger: { trigger: '.report-tiles', start: 'top 88%', once: true },
-        });
-
-        // 6. Audit log rows + status dots
-        const auditTl = gsap.timeline({
-            scrollTrigger: { trigger: '.audit-list', start: 'top 86%', once: true },
-        });
-        auditTl
-            .from('.audit-row', {
-                x: -22,
-                autoAlpha: 0,
-                duration: 0.65,
-                ease: 'power3.out',
-                stagger: 0.13,
-            })
-            .from(
-                '.audit-dot',
-                { scale: 0, duration: 0.4, ease: 'back.out(2.4)', stagger: 0.13 },
-                '<0.08',
-            );
-
-        // 7. Policy version chain: node -> line -> node -> line -> active node -> badge
-        const verTl = gsap.timeline({
-            scrollTrigger: { trigger: '.ver-chain', start: 'top 86%', once: true },
-        });
-        const verNodes = gsap.utils.toArray('.ver-node');
-        const verLines = gsap.utils.toArray('.ver-line');
-        verNodes.forEach((node, idx) => {
-            verTl.from(node, {
-                scale: 0.4,
-                autoAlpha: 0,
-                duration: 0.45,
-                ease: 'back.out(2)',
-            }, idx === 0 ? 0 : '-=0.12');
-            if (verLines[idx]) {
-                verTl.from(verLines[idx], {
-                    scaleX: 0,
-                    transformOrigin: 'left center',
-                    duration: 0.35,
-                    ease: 'power2.out',
-                }, '-=0.1');
-            }
-        });
-        verTl.from('.ver-label', { x: -10, autoAlpha: 0, duration: 0.4, ease: 'power2.out' }, '-=0.1');
-
-        /* ---- How it works: scrubbed timeline + step activation ---- */
-        gsap.fromTo(
-            '.steps-fill',
-            { scaleY: 0 },
-            {
-                scaleY: 1,
-                transformOrigin: 'top',
-                ease: 'none',
-                scrollTrigger: { trigger: '.steps', start: 'top 64%', end: 'bottom 58%', scrub: 0.35 },
-            },
-        );
-        gsap.utils.toArray('.step').forEach((step, idx) => {
-            const dot = step.querySelector('.step-dot');
-            const card = step.querySelector('.step-card');
-            if (!dot || !card) return;
-            ScrollTrigger.create({
-                trigger: step,
-                start: 'top 62%',
-                onEnter: () => {
-                    dot.classList.add('is-on');
-                    card.classList.add('is-active');
-                    activeStep.value = idx + 1;
-                },
-                onLeaveBack: () => {
-                    dot.classList.remove('is-on');
-                    card.classList.remove('is-active');
-                    activeStep.value = idx;
-                },
-            });
-            cleanups.push(() => {
-                dot.classList.remove('is-on');
-                card.classList.remove('is-active');
-            });
-        });
-
-        /* ---- Privacy architectural scale + glow parallax ---- */
-        gsap.fromTo(
-            '.privacy-shell',
-            { scale: 0.96, y: 26 },
-            {
-                scale: 1,
-                y: 0,
-                ease: 'none',
-                scrollTrigger: { trigger: '.privacy-shell', start: 'top 92%', end: 'top 46%', scrub: 0.45 },
-            },
-        );
-        gsap.fromTo(
-            '.privacy-glow',
-            { yPercent: -18 },
-            {
-                yPercent: 18,
-                ease: 'none',
-                scrollTrigger: { trigger: '.privacy-shell', start: 'top bottom', end: 'bottom top', scrub: true },
-            },
-        );
-
-        /* ---- Final CTA: coordinated reveal + radial bloom ---- */
-        gsap.fromTo(
-            '.cta-glow',
-            { scale: 0.75, autoAlpha: 0.45 },
-            {
-                scale: 1.12,
-                autoAlpha: 1,
-                ease: 'none',
-                scrollTrigger: { trigger: '.cta-block', start: 'top 92%', end: 'bottom bottom', scrub: 0.5 },
-            },
-        );
-        const ctaTl = gsap.timeline({
-            scrollTrigger: { trigger: '.cta-block', start: 'top 78%', once: true },
-        });
-        ctaTl
-            .from('.cta-word', {
-                yPercent: 115,
-                rotate: 4,
-                duration: 1.05,
-                ease: 'power4.out',
-                stagger: 0.06,
-            })
-            .from('.cta-sub', { y: 22, autoAlpha: 0, duration: 0.75, ease: 'power3.out' }, '-=0.55')
-            .fromTo(
-                '.cta-actions > *',
-                { y: 20, autoAlpha: 0 },
-                { y: 0, autoAlpha: 1, duration: 0.7, ease: 'power3.out', stagger: 0.1 },
-                '-=0.5',
-            );
-
-        /* ---- Pointer-driven effects (fine pointers only) ---- */
-        if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
-            const hero = root.value?.querySelector('.hero');
-            if (hero) {
-                const tiltX = gsap.quickTo('.mock-tilt', 'rotationY', { duration: 0.9, ease: 'power3.out' });
-                const tiltY = gsap.quickTo('.mock-tilt', 'rotationX', { duration: 0.9, ease: 'power3.out' });
-                gsap.set('.mock-tilt', { transformPerspective: 1400 });
-                const onMove = (e) => {
-                    const r = hero.getBoundingClientRect();
-                    const nx = (e.clientX - r.left) / r.width - 0.5;
-                    const ny = (e.clientY - r.top) / r.height - 0.5;
-                    tiltX(nx * 7);
-                    tiltY(-ny * 7);
-                };
-                const onLeave = () => {
-                    tiltX(0);
-                    tiltY(0);
-                };
-                hero.addEventListener('pointermove', onMove);
-                hero.addEventListener('pointerleave', onLeave);
-                cleanups.push(() => {
-                    hero.removeEventListener('pointermove', onMove);
-                    hero.removeEventListener('pointerleave', onLeave);
-                });
-            }
-
-            // Magnetic buttons
-            gsap.utils.toArray('.magnetic').forEach((el) => {
-                const qx = gsap.quickTo(el, 'x', { duration: 0.6, ease: 'power3.out' });
-                const qy = gsap.quickTo(el, 'y', { duration: 0.6, ease: 'power3.out' });
-                const move = (e) => {
-                    const r = el.getBoundingClientRect();
-                    qx((e.clientX - (r.left + r.width / 2)) * 0.28);
-                    qy((e.clientY - (r.top + r.height / 2)) * 0.4);
-                };
-                const reset = () => {
-                    qx(0);
-                    qy(0);
-                };
-                el.addEventListener('pointermove', move);
-                el.addEventListener('pointerleave', reset);
-                cleanups.push(() => {
-                    el.removeEventListener('pointermove', move);
-                    el.removeEventListener('pointerleave', reset);
-                });
-            });
-
-            // Cursor spotlight on feature cards
-            const bento = root.value?.querySelector('.bento');
-            if (bento) {
-                const cards = gsap.utils.toArray('.spot-card');
-                const onCardMove = (e) => {
-                    cards.forEach((card) => {
-                        const r = card.getBoundingClientRect();
-                        card.style.setProperty('--mx', `${e.clientX - r.left}px`);
-                        card.style.setProperty('--my', `${e.clientY - r.top}px`);
-                    });
-                };
-                bento.addEventListener('pointermove', onCardMove);
-                cleanups.push(() => bento.removeEventListener('pointermove', onCardMove));
-            }
-        }
-
-        return () => cleanups.forEach((fn) => fn());
-    });
-
-    // Re-measure trigger positions once the webfont has loaded.
-    document.fonts?.ready.then(() => {
-        if (!disposed) ScrollTrigger.refresh();
-    });
+    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (!reduceMotion) {
+        tickTimer = window.setInterval(() => {
+            elapsed.value += 1;
+        }, 1000);
+    }
 });
 
 onBeforeUnmount(() => {
-    disposed = true;
-    if (tick) window.clearInterval(tick);
-    window.removeEventListener('scroll', onScroll);
-    staticTriggers.splice(0).forEach((t) => t.kill());
-    mm?.revert();
+    if (tickTimer) window.clearInterval(tickTimer);
 });
 </script>
 
 <template>
-    <div ref="root" class="relative overflow-x-clip bg-bg text-fg">
-        <!-- Top reading progress hairline -->
+    <div ref="landingRootRef" class="relative min-h-screen overflow-x-clip bg-bg text-fg">
+        <!-- Hair-thin compositor-driven scroll progress indicator -->
         <div
-            class="scroll-progress scroll-progress-initial pointer-events-none fixed inset-x-0 top-0 z-[60] h-[2px] origin-left bg-accent"
+            ref="progressBarRef"
+            class="st-progress-bar pointer-events-none fixed top-0 right-0 left-0 z-[60] h-[2px] bg-[#00ec97]"
             aria-hidden="true"
         ></div>
 
-        <!-- ========== Navigation ========== -->
-        <header class="nav-anim fixed inset-x-0 top-0 z-50 px-3 pt-3 sm:px-6 sm:pt-4">
+        <!-- ========== Floating Frosted Glass Pill Header (ScreenTune-inspired) ========== -->
+        <div class="pointer-events-none fixed top-3.5 right-0 left-0 z-50 flex justify-center px-4">
             <nav
-                class="mx-auto flex max-w-[1440px] items-center justify-between gap-3 rounded-full border py-2 pr-2 pl-3 transition-all duration-500 sm:pl-4"
-                :class="
-                    scrolled
-                        ? 'border-line bg-bg/90 shadow-[var(--float-shadow)] backdrop-blur-xl'
-                        : 'border-transparent bg-transparent'
-                "
-                aria-label="Primary"
+                class="st-floating-pill flex w-full max-w-2xl items-center justify-between gap-3 rounded-full border px-3 py-1.5 sm:px-3.5"
+                :class="[
+                    motion.isFloatingHeader.value ? 'is-visible' : '',
+                    motion.isHeaderOnDark.value ? 'st-floating-pill-dark' : 'st-floating-pill-light',
+                ]"
+                aria-label="Floating navigation"
+                :aria-hidden="!motion.isFloatingHeader.value"
             >
-                <RouterLink to="/" class="group flex items-center gap-2.5" aria-label="OJT Duty Hours Tracker home">
-                    <BrandMark class="size-9 shrink-0 transition duration-300 group-hover:scale-105" />
-                    <span class="hidden text-[15px] font-medium tracking-[-0.025em] sm:block">OJT Duty Hours</span>
+                <RouterLink
+                    to="/"
+                    class="flex items-center gap-2 pl-1"
+                    :tabindex="motion.isFloatingHeader.value ? 0 : -1"
+                    aria-label="OJT Duty Hours Tracker home"
+                >
+                    <BrandMark class="size-7 shrink-0" />
+                    <span class="text-[13.5px] font-medium tracking-[-0.02em]">OJT Tracker</span>
                 </RouterLink>
 
                 <div class="hidden items-center gap-1 md:flex">
                     <a
                         href="#features"
-                        class="nav-link !py-2"
-                        :class="activeSection === 'features' ? 'bg-surface !text-fg' : ''"
+                        :tabindex="motion.isFloatingHeader.value ? 0 : -1"
+                        class="rounded-full px-3 py-1 text-xs font-medium opacity-75 transition hover:opacity-100"
+                        @click="jumpTo('#features', $event)"
                     >
                         Features
                     </a>
                     <a
-                        href="#how"
-                        class="nav-link !py-2"
-                        :class="activeSection === 'how' ? 'bg-surface !text-fg' : ''"
+                        href="#security"
+                        :tabindex="motion.isFloatingHeader.value ? 0 : -1"
+                        class="rounded-full px-3 py-1 text-xs font-medium opacity-75 transition hover:opacity-100"
+                        @click="jumpTo('#security', $event)"
                     >
-                        How it works
-                    </a>
-                    <a
-                        href="#privacy"
-                        class="nav-link !py-2"
-                        :class="activeSection === 'privacy' ? 'bg-surface !text-fg' : ''"
-                    >
-                        Privacy
+                        Security
                     </a>
                     <a
                         v-if="publicReviews.length > 0"
                         href="#reviews"
-                        class="nav-link !py-2"
+                        :tabindex="motion.isFloatingHeader.value ? 0 : -1"
+                        class="rounded-full px-3 py-1 text-xs font-medium opacity-75 transition hover:opacity-100"
+                        @click="jumpTo('#reviews', $event)"
                     >
                         Reviews
+                    </a>
+                    <a
+                        href="#faq"
+                        :tabindex="motion.isFloatingHeader.value ? 0 : -1"
+                        class="rounded-full px-3 py-1 text-xs font-medium opacity-75 transition hover:opacity-100"
+                        @click="jumpTo('#faq', $event)"
+                    >
+                        FAQ
                     </a>
                 </div>
 
                 <div class="flex items-center gap-1.5">
                     <button
+                        type="button"
+                        :tabindex="motion.isFloatingHeader.value ? 0 : -1"
+                        class="inline-flex size-8 cursor-pointer items-center justify-center rounded-full border border-current/15 transition hover:bg-current/10"
+                        :aria-label="ui.theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'"
+                        @click="ui.toggleTheme($event)"
+                    >
+                        <Sun v-if="ui.theme === 'dark'" class="size-4" :stroke-width="1.75" aria-hidden="true" />
+                        <Moon v-else class="size-4" :stroke-width="1.75" aria-hidden="true" />
+                    </button>
+                    <RouterLink
+                        :to="primaryCta.to"
+                        :tabindex="motion.isFloatingHeader.value ? 0 : -1"
+                        class="inline-flex h-8 items-center justify-center rounded-full px-3.5 text-xs font-medium transition active:scale-[0.97]"
+                        :class="
+                            motion.isHeaderOnDark.value || ui.theme === 'dark'
+                                ? 'bg-[#00ec97] text-black hover:bg-[#31f49c]'
+                                : 'bg-[#171717] text-white hover:bg-[#363636]'
+                        "
+                    >
+                        {{ primaryCta.shortLabel }}
+                    </RouterLink>
+                </div>
+            </nav>
+        </div>
+
+        <!-- ========== Anchored Top Navigation ========== -->
+        <header class="relative z-30 border-b border-line bg-bg">
+            <nav
+                class="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-5 sm:px-8"
+                aria-label="Primary"
+            >
+                <RouterLink to="/" class="group flex items-center gap-2.5" aria-label="OJT Duty Hours Tracker home">
+                    <BrandMark class="size-8 shrink-0 transition duration-200 group-hover:scale-105" />
+                    <span class="text-[15px] font-medium tracking-[-0.025em] text-fg">OJT Tracker</span>
+                </RouterLink>
+
+                <div class="hidden items-center gap-1 md:flex">
+                    <a href="#features" class="nav-link !py-1.5 text-[13.5px]" @click="jumpTo('#features', $event)">Features</a>
+                    <a href="#security" class="nav-link !py-1.5 text-[13.5px]" @click="jumpTo('#security', $event)">Security</a>
+                    <a v-if="publicReviews.length > 0" href="#reviews" class="nav-link !py-1.5 text-[13.5px]" @click="jumpTo('#reviews', $event)">Reviews</a>
+                    <a href="#faq" class="nav-link !py-1.5 text-[13.5px]" @click="jumpTo('#faq', $event)">FAQ</a>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <button
                         v-if="pwa.canInstall"
                         type="button"
-                        class="btn btn-secondary btn-sm hidden !min-h-[40px] sm:inline-flex"
+                        class="btn btn-secondary btn-sm hidden sm:inline-flex"
                         :disabled="pwa.installing"
                         @click="pwa.promptInstall()"
                     >
-                        <Smartphone class="size-3.5" aria-hidden="true" />
                         Install app
                     </button>
                     <button
                         type="button"
-                        class="icon-btn size-10"
+                        class="icon-btn"
                         :aria-label="ui.theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'"
-                        @click="onThemeToggle"
+                        @click="ui.toggleTheme($event)"
                     >
-                        <Sun v-if="ui.theme === 'dark'" class="size-[18px]" :stroke-width="1.75" aria-hidden="true" />
-                        <Moon v-else class="size-[18px]" :stroke-width="1.75" aria-hidden="true" />
+                        <Sun v-if="ui.theme === 'dark'" class="size-[17px]" :stroke-width="1.75" aria-hidden="true" />
+                        <Moon v-else class="size-[17px]" :stroke-width="1.75" aria-hidden="true" />
                     </button>
-                    <RouterLink v-if="!auth.isAuthenticated" :to="{ name: 'login' }" class="btn btn-ghost btn-sm !min-h-[40px]">
-                        Sign in
+                    <RouterLink v-if="!auth.isAuthenticated" :to="{ name: 'login' }" class="btn btn-ghost btn-sm">
+                        Log in
                     </RouterLink>
-                    <RouterLink :to="primaryCta.to" class="btn btn-primary btn-sm !min-h-[40px]">
+                    <RouterLink :to="primaryCta.to" class="btn btn-primary btn-sm">
                         {{ primaryCta.shortLabel }}
-                        <ArrowRight class="size-3.5" :stroke-width="2" aria-hidden="true" />
                     </RouterLink>
                 </div>
             </nav>
         </header>
 
         <main>
-            <!-- ========== Hero ========== -->
-            <section class="hero relative isolate px-5 pt-32 pb-16 sm:px-8 sm:pt-40 lg:pb-24">
-                <!-- background atmosphere -->
-                <div class="pointer-events-none absolute inset-0 -z-10 overflow-hidden" aria-hidden="true">
-                    <div
-                        class="hero-grid hero-grid-bg absolute inset-0 opacity-60"
-                    ></div>
-                    <div
-                        class="glow glow-warm absolute -top-24 left-[8%] size-[34rem] rounded-full blur-3xl"
-                    ></div>
-                    <div
-                        class="glow glow-cool absolute top-32 -right-24 size-[32rem] rounded-full blur-3xl"
-                    ></div>
-                    <div
-                        class="glow glow-green absolute top-[38rem] left-1/3 size-[26rem] rounded-full blur-3xl"
-                    ></div>
-                </div>
+            <!-- ========== Hero (Left-Aligned Swiss Grid + Scroll-Scrubbed Dashboard Frame) ========== -->
+            <section class="hero-mint-wash border-b border-line">
+                <div class="mx-auto max-w-7xl border-x border-line px-5 pt-12 sm:px-10 sm:pt-20">
+                    <OfflineBanner variant="public" class="mb-6 max-w-2xl" />
+                    <GlobalAnnouncementBanner scope="public" class="mb-6 max-w-2xl" />
 
-                <div class="hero-copy mx-auto max-w-[1440px] text-center">
-                    <OfflineBanner variant="public" class="mx-auto mb-6 max-w-2xl text-left" />
-                    <GlobalAnnouncementBanner scope="public" class="mx-auto mb-6 max-w-2xl text-left" />
-                    <a
-                        href="#features"
-                        class="hero-pill inline-flex items-center gap-2 rounded-full border border-line bg-card/70 py-1.5 pr-3.5 pl-3 text-xs font-medium text-sub backdrop-blur transition-colors hover:border-line-strong hover:text-fg"
-                    >
-                        <span class="relative flex size-2">
-                            <span class="pulse-dot absolute inset-0 rounded-full bg-accent" aria-hidden="true"></span>
-                            <span class="relative size-2 rounded-full bg-accent" aria-hidden="true"></span>
-                        </span>
-                        Internship attendance, reimagined
-                        <ArrowUpRight class="size-3.5 text-fg" aria-hidden="true" />
-                    </a>
+                    <div class="max-w-3xl">
+                        <h1
+                            class="text-[clamp(2.35rem,5.2vw,3.95rem)] leading-[1.03] font-medium tracking-[-0.035em] text-balance text-fg"
+                        >
+                            <span class="st-hero-enter block">Every OJT duty hour,</span>
+                            <span class="st-hero-enter-2 block">verified &amp; accounted for.</span>
+                        </h1>
 
-                    <h1
-                        class="mx-auto mt-7 max-w-[15ch] text-[clamp(2.9rem,8vw,6.4rem)] leading-[0.98] font-medium tracking-[-0.06em] text-balance sm:max-w-[16ch]"
-                    >
-                        <template v-for="(w, i) in heroWords" :key="i">
-                            <span class="-mb-[0.12em] inline-block overflow-hidden pb-[0.12em] align-top">
-                                <span class="hero-word inline-block origin-bottom-left" :class="w.accent ? 'text-accent' : ''">
-                                    {{ w.t }}
-                                </span>
-                            </span><template v-if="i < heroWords.length - 1">{{ ' ' }}</template>
-                        </template>
-                    </h1>
-
-                    <p class="hero-sub mx-auto mt-7 max-w-[34rem] text-base leading-relaxed text-sub sm:text-lg">
-                        OJT Duty Hours Tracker logs your internship time with server-stamped precision, so you can
-                        focus on learning — not on spreadsheets and guesswork.
-                    </p>
-
-                    <div class="hero-cta mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row">
-                        <div class="w-full sm:w-auto">
-                            <span class="magnetic block w-full sm:inline-block sm:w-auto">
-                                <RouterLink :to="primaryCta.to" class="btn btn-primary btn-lg w-full sm:w-auto">
-                                    {{ primaryCta.label }}
-                                    <ArrowRight class="size-4" :stroke-width="2" aria-hidden="true" />
-                                </RouterLink>
-                            </span>
-                        </div>
-                        <div v-if="!auth.isAuthenticated" class="w-full sm:w-auto">
-                            <span class="magnetic block w-full sm:inline-block sm:w-auto">
-                                <a href="#features" class="btn btn-secondary btn-lg w-full sm:w-auto">
-                                    See what it does
-                                </a>
-                            </span>
-                        </div>
-                        <div v-if="!auth.isAuthenticated" class="sm:hidden">
-                            <RouterLink :to="{ name: 'login' }" class="text-link text-sm">
-                                Already have an account? Sign in
-                            </RouterLink>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Product preview -->
-                <div class="hero-mock relative mx-auto mt-14 max-w-[1220px] sm:mt-16" aria-hidden="true">
-                    <div class="mock-scroll">
-                        <div class="mock-tilt relative">
-                            <!-- window -->
-                            <div class="relative z-0 overflow-hidden rounded-[28px] border border-line bg-surface-2 shadow-[var(--float-shadow)]">
-                                <div class="flex items-center gap-2 border-b border-line bg-card/70 px-5 py-3.5">
-                                    <span class="size-2.5 rounded-full bg-danger/70"></span>
-                                    <span class="size-2.5 rounded-full bg-warning/70"></span>
-                                    <span class="size-2.5 rounded-full bg-success/70"></span>
-                                    <span class="mx-auto text-xs text-sub">Dashboard</span>
-                                    <span class="w-10"></span>
-                                </div>
-
-                                <div class="grid gap-4 p-4 text-left sm:p-6 lg:grid-cols-[1.1fr_1fr]">
-                                    <!-- duty status -->
-                                    <div class="card card-pad !p-5 sm:!p-6">
-                                        <div class="flex items-center justify-between gap-3">
-                                            <p class="eyebrow">Current duty status</p>
-                                            <span class="badge badge-emerald">
-                                                <span class="relative flex size-1.5">
-                                                    <span class="pulse-dot absolute inset-0 rounded-full bg-success"></span>
-                                                    <span class="relative size-1.5 rounded-full bg-success"></span>
-                                                </span>
-                                                On duty
-                                            </span>
-                                        </div>
-                                        <p class="mt-5 text-[clamp(2.6rem,5vw,3.6rem)] leading-none font-medium tracking-[-0.05em] tabular-nums">
-                                            {{ clock }}
-                                        </p>
-                                        <p class="mt-2 text-sm text-sub">Since 08:02 AM · Break not started</p>
-
-                                        <div class="mt-6 flex gap-2.5">
-                                            <span class="btn btn-secondary btn-sm"><Coffee class="size-3.5" /> Start break</span>
-                                            <span class="btn btn-primary btn-sm">Time Out</span>
-                                        </div>
-
-                                        <div class="mt-7 flex items-end justify-between gap-2 border-t border-line pt-5">
-                                            <div
-                                                v-for="d in week"
-                                                :key="d.day"
-                                                class="flex flex-1 flex-col items-center gap-2"
-                                            >
-                                                <div class="flex h-20 w-full max-w-9 items-end rounded-[10px] bg-surface/70">
-                                                    <div
-                                                        class="week-bar w-full rounded-[10px]"
-                                                        :class="d.today ? 'bg-accent' : 'bg-btn'"
-                                                        :style="{ height: `${d.pct}%` }"
-                                                    ></div>
-                                                </div>
-                                                <span class="text-[11px]" :class="d.today ? 'font-medium text-fg' : 'text-sub'">
-                                                    {{ d.day }}
-                                                </span>
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    <!-- progress -->
-                                    <div class="card card-pad !p-5 sm:!p-6">
-                                        <p class="eyebrow">Progress toward required hours</p>
-                                        <div class="mt-5 flex flex-col items-center gap-6 sm:flex-row sm:items-center">
-                                            <div class="relative size-[148px] shrink-0">
-                                                <svg width="148" height="148" viewBox="0 0 148 148" class="-rotate-90">
-                                                    <circle cx="74" cy="74" :r="RING_R" fill="none" stroke-width="11" class="stroke-surface" />
-                                                    <circle
-                                                        class="ring-arc stroke-accent"
-                                                        cx="74"
-                                                        cy="74"
-                                                        :r="RING_R"
-                                                        fill="none"
-                                                        stroke-width="11"
-                                                        stroke-linecap="round"
-                                                        :stroke-dasharray="RING_C"
-                                                        :stroke-dashoffset="ringOffset"
-                                                    />
-                                                </svg>
-                                                <div class="absolute inset-0 flex flex-col items-center justify-center">
-                                                    <span
-                                                        class="hero-count text-[2rem] leading-none font-medium tracking-[-0.04em] tabular-nums"
-                                                        data-count="68"
-                                                        data-suffix="%"
-                                                        >68%</span
-                                                    >
-                                                    <span class="mt-1 text-[11px] text-sub">complete</span>
-                                                </div>
-                                            </div>
-                                            <dl class="grid w-full grid-cols-3 gap-3 sm:grid-cols-1">
-                                                <div>
-                                                    <dt class="stat-label">Required</dt>
-                                                    <dd class="stat-value !text-[1.5rem]">
-                                                        <span class="hero-count" data-count="600" data-suffix="h">600h</span>
-                                                    </dd>
-                                                </div>
-                                                <div>
-                                                    <dt class="stat-label">Rendered</dt>
-                                                    <dd class="stat-value !text-[1.5rem] !text-accent">
-                                                        <span class="hero-count" data-count="408" data-suffix="h">408h</span>
-                                                    </dd>
-                                                </div>
-                                                <div>
-                                                    <dt class="stat-label">Remaining</dt>
-                                                    <dd class="stat-value !text-[1.5rem]">
-                                                        <span class="hero-count" data-count="192" data-suffix="h">192h</span>
-                                                    </dd>
-                                                </div>
-                                            </dl>
-                                        </div>
-                                        <div class="mt-6 flex items-center justify-between gap-3 rounded-[16px] border border-line bg-surface/50 px-4 py-3 text-sm">
-                                            <span class="text-sub">Projected completion</span>
-                                            <span class="font-medium">Mar 14</span>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-
-                        </div>
-                    </div>
-                    <p class="mt-5 text-center text-xs text-mute">Illustrative preview of the dashboard</p>
-                </div>
-            </section>
-
-            <!-- ========== Marquee ========== -->
-            <section class="marquee-band border-y border-line bg-surface/40 py-5" aria-label="Highlights">
-                <div class="overflow-hidden">
-                    <div class="marquee-track flex w-max">
-                        <ul v-for="copy in 2" :key="copy" class="flex shrink-0 items-center" :aria-hidden="copy === 2">
-                            <li
-                                v-for="item in marquee"
-                                :key="item"
-                                class="flex items-center gap-10 pr-10 text-sm font-medium whitespace-nowrap text-sub"
-                            >
-                                {{ item }}
-                                <span class="size-1.5 rounded-full bg-accent" aria-hidden="true"></span>
-                            </li>
-                        </ul>
-                    </div>
-                </div>
-            </section>
-
-            <!-- ========== Stats ========== -->
-            <section class="stats-band mx-auto max-w-[1440px] px-5 py-20 sm:px-8 sm:py-28">
-                <div class="grid grid-cols-2 gap-y-12 lg:grid-cols-4">
-                    <div
-                        v-for="(s, i) in stats"
-                        :key="s.label"
-                        class="stat-item relative px-2 text-center lg:px-8"
-                    >
-                        <span
-                            v-if="i > 0"
-                            class="stat-rule absolute top-2 bottom-2 left-0 hidden w-px bg-line lg:block"
-                            aria-hidden="true"
-                        ></span>
-                        <p class="text-[clamp(3rem,6vw,4.75rem)] leading-none font-medium tracking-[-0.055em] tabular-nums">
-                            <span
-                                class="stat-count"
-                                :data-count="s.value"
-                                :data-from="s.from"
-                                :data-suffix="s.suffix"
-                                >{{ s.value }}{{ s.suffix }}</span
-                            >
+                        <p class="st-hero-enter-3 mt-5 max-w-[35rem] text-base leading-relaxed font-normal text-sub sm:text-lg sm:leading-7">
+                            Time In, breaks, daily activities, PH DTR PDFs, and zero-login supervisor verification —
+                            brought together in one private internship logbook.
                         </p>
-                        <p class="mx-auto mt-3 max-w-[14rem] text-sm leading-relaxed text-sub">{{ s.label }}</p>
+
+                        <div class="st-hero-enter-4 mt-8 flex flex-col items-start gap-4 sm:flex-row sm:items-center">
+                            <RouterLink :to="primaryCta.to" class="btn btn-primary btn-lg w-full sm:w-auto">
+                                {{ primaryCta.label }}
+                            </RouterLink>
+                            <p class="text-sm text-sub">
+                                No spreadsheets. Server-stamped. Ready in seconds.
+                            </p>
+                        </div>
                     </div>
-                </div>
-            </section>
 
-            <!-- ========== Features bento ========== -->
-            <section id="features" class="mx-auto max-w-[1440px] scroll-mt-24 px-5 pb-20 sm:px-8 sm:pb-28">
-                <div class="features-head mx-auto max-w-2xl text-center">
-                    <p class="features-eyebrow eyebrow">Everything in one calm place</p>
-                    <h2 class="mt-4 text-[clamp(2.1rem,4.6vw,3.6rem)] leading-[1.03] font-medium tracking-[-0.05em] text-balance">
-                        <template v-for="(w, i) in featuresWords" :key="i">
-                            <span class="-mb-[0.12em] inline-block overflow-hidden pb-[0.12em] align-top">
-                                <span class="features-word inline-block origin-bottom-left">{{ w }}</span>
-                            </span><template v-if="i < featuresWords.length - 1">{{ ' ' }}</template>
-                        </template>
-                    </h2>
-                    <p class="features-sub mx-auto mt-5 max-w-xl text-base leading-relaxed text-sub">
-                        From the first Time In to the final report, every feature exists to keep your hours accurate and
-                        your records easy to trust.
-                    </p>
-                </div>
+                    <!-- Framed App Preview (composed entrance + rAF scroll-scrubbed aperture settle) -->
+                    <div class="st-hero-frame-enter relative mt-14 sm:mt-16">
+                        <p class="mb-3 text-xs font-medium text-sub">
+                            Live preview · Server-calculated minutes &amp; PH DTR export
+                        </p>
 
-                <div class="bento mt-14 grid gap-4 sm:mt-16 lg:grid-cols-12">
-                    <!-- Time in / out -->
-                    <article data-batch class="spot-card group card relative overflow-hidden p-6 sm:p-8 lg:col-span-7">
-                        <span
-                            class="spot-glow-warm pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100"
-                        ></span>
-                        <div class="relative">
-                            <span class="badge badge-indigo"><Timer class="size-3.5" :stroke-width="2" /> Attendance</span>
-                            <h3 class="mt-5 text-2xl font-medium tracking-[-0.035em] sm:text-[1.7rem]">
-                                Time In. Time Out. Done.
-                            </h3>
-                            <p class="mt-3 max-w-md text-sm leading-relaxed text-sub">
-                                One tap stamps the server clock. Rendered time is calculated in whole minutes on the
-                                backend — no manual math, and any correction leaves a clear audit trail.
-                            </p>
+                        <div ref="heroFrameRef" class="relative">
+                            <div
+                                class="mint-hero-aura st-hero-aura-scrub pointer-events-none absolute -inset-x-6 -top-8 bottom-0 -z-10"
+                                aria-hidden="true"
+                            ></div>
 
-                            <div class="attendance-viz mt-8 rounded-[20px] border border-line bg-surface/50 p-5">
-                                <div class="flex items-center justify-between gap-4 text-sm">
-                                    <div>
-                                        <p class="text-xs text-sub">Time In</p>
-                                        <p class="font-medium tabular-nums">08:02 AM</p>
-                                    </div>
-                                    <div class="text-center">
-                                        <p class="text-xs text-sub">Rendered</p>
-                                        <p ref="durCount" class="font-medium text-success tabular-nums">8h 02m</p>
-                                    </div>
-                                    <div class="text-right">
-                                        <p class="text-xs text-sub">Time Out</p>
-                                        <p class="font-medium tabular-nums">05:04 PM</p>
-                                    </div>
-                                </div>
-                                <div class="mt-4 h-2 overflow-hidden rounded-full bg-surface">
-                                    <div class="dur-fill h-full w-full rounded-full bg-gradient-to-r from-accent to-success"></div>
-                                </div>
-                            </div>
-                        </div>
-                    </article>
-
-                    <!-- Calendar -->
-                    <article data-batch class="spot-card group card relative overflow-hidden p-6 sm:p-8 lg:col-span-5">
-                        <span
-                            class="spot-glow-cool pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100"
-                        ></span>
-                        <div class="relative">
-                            <span class="badge badge-sky"><CalendarDays class="size-3.5" :stroke-width="2" /> Calendar</span>
-                            <h3 class="mt-5 text-2xl font-medium tracking-[-0.035em]">See your month at a glance.</h3>
-                            <div class="mt-6 grid grid-cols-7 gap-1.5 text-center text-[10px] font-medium tracking-wider text-mute uppercase" aria-hidden="true">
-                                <span v-for="(wd, wi) in calendarWeekdays" :key="wi">{{ wd }}</span>
-                            </div>
-                            <div class="cal-grid mt-2 grid grid-cols-7 gap-1.5" aria-hidden="true">
-                                <span
-                                    v-for="c in calendar"
-                                    :key="c.i"
-                                    class="cal-cell flex aspect-square items-center justify-center rounded-[10px] text-[11px] tabular-nums"
-                                    :class="[
-                                        !c.inMonth
-                                            ? 'opacity-0'
-                                            : c.today
-                                              ? 'cal-today bg-accent font-medium text-btn-fg dark:text-black'
-                                              : c.attended
-                                                ? 'bg-success-soft font-medium text-success'
-                                                : c.weekend
-                                                  ? 'text-mute'
-                                                  : 'bg-surface/70 text-sub',
-                                    ]"
-                                >
-                                    {{ c.day }}
-                                </span>
-                            </div>
-                        </div>
-                    </article>
-
-                    <!-- Breaks -->
-                    <article data-batch class="spot-card group card relative overflow-hidden p-6 sm:p-7 lg:col-span-4">
-                        <span
-                            class="spot-glow-green-sm pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100"
-                        ></span>
-                        <div class="relative">
-                            <span class="badge badge-amber"><Coffee class="size-3.5" :stroke-width="2" /> Breaks</span>
-                            <h3 class="mt-5 text-xl font-medium tracking-[-0.03em]">Breaks that don't break your math.</h3>
-                            <p class="mt-2.5 text-sm leading-relaxed text-sub">
-                                Start and end breaks with a tap; they're deducted precisely from your rendered time.
-                            </p>
-                            <div class="seg-bar mt-6 flex h-3 gap-1 overflow-hidden rounded-full" aria-hidden="true">
-                                <span class="seg basis-[42%] rounded-full bg-btn"></span>
-                                <span class="seg basis-[12%] rounded-full bg-warning"></span>
-                                <span class="seg basis-[46%] rounded-full bg-btn"></span>
-                            </div>
-                            <div class="seg-legend mt-3 flex items-center justify-between text-[11px] text-sub" aria-hidden="true">
-                                <span>Morning shift</span>
-                                <span class="font-medium text-warning">60m break</span>
-                                <span>Afternoon</span>
-                            </div>
-                        </div>
-                    </article>
-
-                    <!-- Activities -->
-                    <article data-batch class="spot-card group card relative overflow-hidden p-6 sm:p-7 lg:col-span-4">
-                        <span
-                            class="spot-glow-warm-sm pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100"
-                        ></span>
-                        <div class="relative">
-                            <span class="badge badge-violet"><ClipboardList class="size-3.5" :stroke-width="2" /> Activities</span>
-                            <h3 class="mt-5 text-xl font-medium tracking-[-0.03em]">Capture what you learned.</h3>
-                            <p class="mt-2.5 text-sm leading-relaxed text-sub">
-                                Log daily tasks and accomplishments beside your hours, ready for your final report.
-                            </p>
-                            <ul class="activity-list mt-6 space-y-2 text-sm" aria-hidden="true">
-                                <li
-                                    v-for="t in activitySamples"
-                                    :key="t"
-                                    class="activity-item flex items-center gap-2.5 text-fg/85"
-                                >
-                                    <span class="activity-check flex size-5 shrink-0 items-center justify-center rounded-full bg-success-soft text-success">
-                                        <Check class="size-3" :stroke-width="3" />
-                                    </span>
-                                    {{ t }}
-                                </li>
-                            </ul>
-                        </div>
-                    </article>
-
-                    <!-- Reports -->
-                    <article data-batch class="spot-card group card relative overflow-hidden p-6 sm:p-7 lg:col-span-4">
-                        <span
-                            class="spot-glow-cool-sm pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100"
-                        ></span>
-                        <div class="relative">
-                            <span class="badge badge-emerald"><FileDown class="size-3.5" :stroke-width="2" /> Reports</span>
-                            <h3 class="mt-5 text-xl font-medium tracking-[-0.03em]">Export-ready in seconds.</h3>
-                            <p class="mt-2.5 text-sm leading-relaxed text-sub">
-                                Choose a date range and download a polished PDF or a spreadsheet-friendly CSV.
-                            </p>
-                            <div class="report-tiles mt-6 flex gap-3" aria-hidden="true">
-                                <div class="report-tile flex flex-1">
-                                    <div class="float flex flex-1 items-center gap-2.5 rounded-[16px] border border-line bg-surface/50 px-3.5 py-3">
-                                        <FileText class="size-5 text-danger" :stroke-width="1.5" />
-                                        <span class="text-sm font-medium">PDF</span>
-                                    </div>
-                                </div>
-                                <div class="report-tile flex flex-1">
-                                    <div class="float flex flex-1 items-center gap-2.5 rounded-[16px] border border-line bg-surface/50 px-3.5 py-3">
-                                        <FileText class="size-5 text-success" :stroke-width="1.5" />
-                                        <span class="text-sm font-medium">CSV</span>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </article>
-
-                    <!-- Audit -->
-                    <article data-batch class="spot-card group card relative overflow-hidden p-6 sm:p-8 lg:col-span-6">
-                        <span
-                            class="spot-glow-green pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100"
-                        ></span>
-                        <div class="relative">
-                            <span class="badge badge-slate"><ScrollText class="size-3.5" :stroke-width="2" /> Audit trail</span>
-                            <h3 class="mt-5 text-2xl font-medium tracking-[-0.035em]">A history you can trust.</h3>
-                            <p class="mt-3 max-w-md text-sm leading-relaxed text-sub">
-                                Corrections, exports and changes are recorded automatically — transparent for you and
-                                for anyone who reviews your logbook.
-                            </p>
-                            <ul class="audit-list mt-6 divide-y divide-line rounded-[18px] border border-line bg-surface/40 text-sm" aria-hidden="true">
-                                <li class="audit-row flex items-center justify-between gap-3 px-4 py-3">
-                                    <span class="flex items-center gap-2.5"><span class="audit-dot size-1.5 rounded-full bg-success"></span>Time out recorded</span>
-                                    <span class="text-xs text-sub tabular-nums">05:04 PM</span>
-                                </li>
-                                <li class="audit-row flex items-center justify-between gap-3 px-4 py-3">
-                                    <span class="flex items-center gap-2.5"><span class="audit-dot size-1.5 rounded-full bg-warning"></span>Correction applied</span>
-                                    <span class="text-xs text-sub tabular-nums">Yesterday</span>
-                                </li>
-                                <li class="audit-row flex items-center justify-between gap-3 px-4 py-3">
-                                    <span class="flex items-center gap-2.5"><span class="audit-dot size-1.5 rounded-full bg-info"></span>Report exported</span>
-                                    <span class="text-xs text-sub tabular-nums">Mon</span>
-                                </li>
-                            </ul>
-                        </div>
-                    </article>
-
-                    <!-- Versioned settings -->
-                    <article data-batch class="spot-card group card relative overflow-hidden p-6 sm:p-8 lg:col-span-6">
-                        <span
-                            class="spot-glow-warm pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100"
-                        ></span>
-                        <div class="relative">
-                            <span class="badge badge-indigo"><GitBranch class="size-3.5" :stroke-width="2" /> Versioned settings</span>
-                            <h3 class="mt-5 text-2xl font-medium tracking-[-0.035em]">Change plans, keep the past.</h3>
-                            <p class="mt-3 max-w-md text-sm leading-relaxed text-sub">
-                                Schedule changed mid-internship? Settings are saved as new versions, and every
-                                attendance record keeps the rules it was logged under.
-                            </p>
-                            <div class="ver-chain mt-8 flex items-center" aria-hidden="true">
-                                <template v-for="(v, i) in ['v1', 'v2', 'v3']" :key="v">
-                                    <span
-                                        class="ver-node flex size-12 shrink-0 items-center justify-center rounded-full border text-sm font-medium"
-                                        :class="i === 2 ? 'border-transparent bg-btn text-btn-fg' : 'border-line-strong bg-card text-fg'"
-                                    >
-                                        {{ v }}
-                                    </span>
-                                    <span v-if="i < 2" class="ver-line mx-2 h-px flex-1 bg-line-strong"></span>
-                                </template>
-                                <span class="ver-label ml-4 hidden text-xs text-sub sm:block">Current</span>
-                            </div>
-                        </div>
-                    </article>
-                </div>
-            </section>
-
-            <!-- ========== How it works ========== -->
-            <section id="how" class="scroll-mt-24 border-y border-line bg-surface/40 px-5 py-20 sm:px-8 sm:py-28">
-                <div class="mx-auto grid max-w-[1440px] gap-14 lg:grid-cols-[0.8fr_1.2fr] lg:gap-20">
-                    <div class="lg:sticky lg:top-32 lg:self-start" data-reveal>
-                        <div class="flex items-center gap-3">
-                            <p class="eyebrow">How it works</p>
-                            <span
-                                v-if="activeStep > 0"
-                                class="badge badge-indigo tabular-nums"
+                            <div
+                                class="st-hero-frame-scrub overflow-hidden rounded-t-[20px] border-x border-t border-line-strong bg-[#171717] shadow-[var(--float-shadow)]"
                                 aria-hidden="true"
                             >
-                                Step 0{{ activeStep }} / 03
-                            </span>
-                        </div>
-                        <h2 class="mt-4 text-[clamp(2.1rem,4.4vw,3.4rem)] leading-[1.03] font-medium tracking-[-0.05em] text-balance">
-                            From first day to final report in three steps.
-                        </h2>
-                        <p class="mt-5 max-w-sm text-base leading-relaxed text-sub">
-                            No training required. Set it up once, then it quietly keeps the record for you.
-                        </p>
-                        <div class="mt-8">
-                            <span class="magnetic inline-block">
-                                <RouterLink :to="primaryCta.to" class="btn btn-primary btn-lg">
-                                    {{ auth.isAuthenticated ? 'Open dashboard' : 'Start now' }}
-                                    <ArrowRight class="size-4" :stroke-width="2" aria-hidden="true" />
-                                </RouterLink>
-                            </span>
-                        </div>
-                    </div>
+                                <div class="grid lg:grid-cols-[240px_1fr]">
+                                    <!-- Preview Dark Sidebar -->
+                                    <div class="hidden flex-col justify-between border-r border-white/11 bg-[#171717] p-5 text-white lg:flex">
+                                        <div>
+                                            <div class="flex items-center gap-2.5">
+                                                <BrandMark class="size-7 shrink-0" />
+                                                <span class="text-sm font-medium tracking-[-0.02em]">OJT Tracker</span>
+                                            </div>
 
-                    <div class="steps relative">
-                        <span class="absolute top-6 bottom-6 left-[27px] w-px bg-line-strong" aria-hidden="true"></span>
-                        <span
-                            class="steps-fill absolute top-6 bottom-6 left-[27px] w-px bg-accent"
-                            aria-hidden="true"
-                        ></span>
-                        <ol class="space-y-6">
-                            <li v-for="s in steps" :key="s.n" class="step relative flex gap-5 sm:gap-7" data-batch>
-                                <span
-                                    class="step-dot relative z-10 flex size-14 shrink-0 items-center justify-center rounded-full border border-line-strong bg-card text-sm font-medium transition-colors duration-500 [&.is-on]:border-transparent [&.is-on]:bg-btn [&.is-on]:text-btn-fg"
-                                >
-                                    {{ s.n }}
-                                </span>
-                                <div
-                                    class="step-card card flex-1 p-6 transition-colors duration-500 sm:p-7 [&.is-active]:border-line-strong"
-                                >
-                                    <component :is="s.icon" class="size-5 text-accent" :stroke-width="1.75" aria-hidden="true" />
-                                    <h3 class="mt-4 text-xl font-medium tracking-[-0.03em]">{{ s.title }}</h3>
-                                    <p class="mt-2.5 text-sm leading-relaxed text-sub">{{ s.text }}</p>
+                                            <div class="mt-5 flex items-center justify-between rounded-[8px] border border-white/11 bg-white/[0.04] px-3 py-2 text-xs text-[#a1a1a1]">
+                                                <span>OJT Term 1</span>
+                                                <span class="rounded border border-white/12 px-1.5 py-0.5 font-mono text-[10px]">600h</span>
+                                            </div>
+
+                                            <div class="mt-6 rounded-[10px] border border-white/10 bg-[#202020] p-3.5">
+                                                <p class="text-[11px] text-[#a1a1a1]">Rendered hours</p>
+                                                <p class="mt-1 text-2xl font-medium tracking-[-0.03em] text-white tabular-nums">
+                                                    408h 30m
+                                                </p>
+                                                <p class="mt-1 text-[11px] text-[#00ec97]">68.1% · 191h 30m left</p>
+                                            </div>
+
+                                            <ul class="mt-5 space-y-1 text-xs">
+                                                <li class="flex items-center gap-2.5 rounded-[8px] bg-[#262626] px-3 py-2 font-medium text-white ring-1 ring-white/10">
+                                                    <Clock class="size-3.5 text-[#00ec97]" />
+                                                    Dashboard
+                                                </li>
+                                                <li class="flex items-center gap-2.5 px-3 py-2 text-[#a1a1a1]">
+                                                    <Timer class="size-3.5" />
+                                                    Attendance
+                                                </li>
+                                                <li class="flex items-center gap-2.5 px-3 py-2 text-[#a1a1a1]">
+                                                    <NotebookPen class="size-3.5" />
+                                                    Daily activities
+                                                </li>
+                                                <li class="flex items-center gap-2.5 px-3 py-2 text-[#a1a1a1]">
+                                                    <FileText class="size-3.5" />
+                                                    Reports &amp; DTR
+                                                </li>
+                                            </ul>
+                                        </div>
+
+                                        <div class="mt-6 border-t border-white/11 pt-4 text-[11px] text-[#a1a1a1]">
+                                            <span>Asia/Manila · Policy v2</span>
+                                        </div>
+                                    </div>
+
+                                    <!-- Preview Crisp White Canvas -->
+                                    <div class="bg-white p-5 text-[#171717] sm:p-7">
+                                        <div class="flex flex-wrap items-start justify-between gap-4 border-b border-black/10 pb-5">
+                                            <div>
+                                                <p class="text-xl font-medium tracking-[-0.03em]">Good afternoon</p>
+                                                <p class="mt-1 text-xs text-[#666666]">
+                                                    On duty since 08:02 AM · Projected finish Mar 14
+                                                </p>
+                                            </div>
+                                            <div class="flex items-center gap-2">
+                                                <span class="rounded-[7px] bg-[#ecfdf5] px-2.5 py-1 text-xs font-medium text-[#047857]">
+                                                    On duty
+                                                </span>
+                                                <span class="rounded-[8px] border border-black/15 px-3 py-1.5 text-xs font-medium text-[#171717]">
+                                                    Start break
+                                                </span>
+                                                <span class="rounded-[8px] bg-[#171717] px-3 py-1.5 text-xs font-medium text-white">
+                                                    Time Out
+                                                </span>
+                                            </div>
+                                        </div>
+
+                                        <div class="mt-5 grid gap-5 md:grid-cols-[1fr_1.35fr]">
+                                            <!-- Live duty card -->
+                                            <div class="rounded-[12px] border border-black/11 bg-[#fafafa] p-4">
+                                                <p class="text-[11px] font-medium tracking-[0.08em] text-[#666666] uppercase">
+                                                    Live elapsed session
+                                                </p>
+                                                <p class="mt-2 text-3xl font-medium tracking-[-0.04em] text-[#171717] tabular-nums sm:text-4xl">
+                                                    {{ clock }}
+                                                </p>
+                                                <p class="mt-2 text-xs text-[#666666]">
+                                                    60m fixed break deducted automatically on Time Out
+                                                </p>
+                                            </div>
+
+                                            <!-- Multi-segment breakdown bar (near.com portfolio strip aesthetic) -->
+                                            <div class="rounded-[12px] border border-black/11 bg-white p-4">
+                                                <div class="flex items-center justify-between gap-2">
+                                                    <p class="text-xs font-medium text-[#171717]">Term progress breakdown</p>
+                                                    <span class="font-mono text-xs font-medium text-[#047857] tabular-nums">
+                                                        408.5 / 600 hrs
+                                                    </span>
+                                                </div>
+                                                <div class="mt-3 flex h-2.5 gap-1 overflow-hidden rounded-full bg-black/5">
+                                                    <span class="basis-[66%] rounded-full bg-[#00ec97]"></span>
+                                                    <span class="basis-[14%] rounded-full bg-[#00a5ef]"></span>
+                                                    <span class="basis-[11%] rounded-full bg-[#8d54ff]"></span>
+                                                    <span class="basis-[9%] rounded-full bg-[#f99c00]"></span>
+                                                </div>
+                                                <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-[#666666]">
+                                                    <span class="inline-flex items-center gap-1.5"><span class="size-2 rounded-full bg-[#00ec97]"></span>Regular 372h</span>
+                                                    <span class="inline-flex items-center gap-1.5"><span class="size-2 rounded-full bg-[#00a5ef]"></span>Overtime 36.5h</span>
+                                                    <span class="inline-flex items-center gap-1.5"><span class="size-2 rounded-full bg-[#8d54ff]"></span>52 activities</span>
+                                                    <span class="inline-flex items-center gap-1.5"><span class="size-2 rounded-full bg-[#f99c00]"></span>Breaks 48h</span>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <!-- Recent records preview -->
+                                        <div class="mt-5 overflow-hidden rounded-[12px] border border-black/11">
+                                            <div class="flex items-center justify-between border-b border-black/10 bg-[#fafafa] px-4 py-2.5 text-[11px] font-medium tracking-[0.08em] text-[#666666] uppercase">
+                                                <span>Recent duty sessions</span>
+                                                <span>Ref VER-2026-8F3A</span>
+                                            </div>
+                                            <ul class="divide-y divide-black/10 text-xs">
+                                                <li
+                                                    v-for="row in previewSessions"
+                                                    :key="row.date"
+                                                    class="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5"
+                                                >
+                                                    <div class="flex items-center gap-3">
+                                                        <span class="font-medium text-[#171717]">{{ row.date }}</span>
+                                                        <span class="text-[#666666] tabular-nums">{{ row.range }}</span>
+                                                    </div>
+                                                    <div class="flex items-center gap-2.5">
+                                                        <span class="font-medium text-[#171717] tabular-nums">{{ row.rendered }}</span>
+                                                        <span
+                                                            class="rounded-[5px] px-2 py-0.5 text-[10.5px] font-medium"
+                                                            :class="
+                                                                row.tone === 'verified'
+                                                                    ? 'bg-[#ecfdf5] text-[#047857]'
+                                                                    : 'bg-[#f0f9ff] text-[#0369a1]'
+                                                            "
+                                                        >
+                                                            {{ row.status }}
+                                                        </span>
+                                                    </div>
+                                                </li>
+                                            </ul>
+                                        </div>
+                                    </div>
                                 </div>
-                            </li>
-                        </ol>
-                    </div>
-                </div>
-            </section>
-
-            <!-- ========== Privacy ========== -->
-            <section id="privacy" class="mx-auto max-w-[1440px] scroll-mt-24 px-5 py-20 sm:px-8 sm:py-28">
-                <div class="privacy-shell relative overflow-hidden rounded-[32px] bg-btn px-6 py-14 text-btn-fg sm:px-12 sm:py-20">
-                    <div
-                        class="privacy-glow glow-warm pointer-events-none absolute -top-32 -right-24 size-[28rem] rounded-full blur-3xl"
-                        aria-hidden="true"
-                    ></div>
-                    <div class="relative grid gap-12 lg:grid-cols-2 lg:items-center">
-                        <div data-reveal>
-                            <p class="text-[11px] font-medium tracking-[0.14em] uppercase opacity-60">Privacy & integrity</p>
-                            <h2 class="mt-4 text-[clamp(2.1rem,4.4vw,3.4rem)] leading-[1.03] font-medium tracking-[-0.05em] text-balance">
-                                Private by default. Honest by design.
-                            </h2>
-                            <p class="mt-5 max-w-md text-base leading-relaxed opacity-70">
-                                Your hours are yours. The tracker is built so records stay accurate, attributable and
-                                clearly labelled for what they are.
-                            </p>
+                            </div>
                         </div>
-                        <ul class="space-y-3">
-                            <li
-                                v-for="p in privacy"
-                                :key="p.text"
-                                data-batch
-                                class="flex items-start gap-4 rounded-[20px] border border-current/15 bg-current/[0.05] p-5"
-                            >
-                                <component :is="p.icon" class="mt-0.5 size-5 shrink-0" :stroke-width="1.75" aria-hidden="true" />
-                                <span class="text-sm leading-relaxed opacity-90">{{ p.text }}</span>
-                            </li>
-                        </ul>
                     </div>
                 </div>
             </section>
 
-            <!-- ========== Verified intern reviews (hidden when 0 approved reviews exist) ========== -->
+            <!-- Crosshair architectural spacer -->
+            <div class="border-b border-line" aria-hidden="true">
+                <div class="swiss-crosshair mx-auto h-10 max-w-7xl border-x border-line"></div>
+            </div>
+
+            <!-- ========== Interactive Feature Accordion + Mint Gradient Showcase ========== -->
+            <section id="features" class="scroll-mt-20 border-b border-line">
+                <div class="mx-auto max-w-7xl border-x border-line">
+                    <div class="border-b border-line px-5 py-14 sm:px-10 sm:py-16">
+                        <p data-reveal class="st-reveal-line eyebrow">Built for real internships</p>
+                        <h2
+                            data-reveal
+                            class="st-reveal-line st-d1 mt-3 max-w-2xl text-[clamp(1.85rem,3.6vw,2.65rem)] leading-[1.06] font-medium tracking-[-0.03em] text-balance text-fg"
+                        >
+                            Everything an intern needs.<br />Nothing in the way.
+                        </h2>
+                    </div>
+
+                    <div class="grid lg:grid-cols-12">
+                        <!-- Left interactive accordion -->
+                        <div class="divide-y divide-line lg:col-span-6 lg:border-r lg:border-line">
+                            <div
+                                v-for="(feat, idx) in features"
+                                :key="feat.id"
+                                data-reveal
+                                class="st-reveal-card transition-colors"
+                                :class="[staggerClass(idx), activeFeature === idx ? 'bg-surface-2' : 'bg-card hover:bg-surface-2/60']"
+                            >
+                                <button
+                                    type="button"
+                                    class="flex w-full cursor-pointer items-center justify-between gap-4 px-5 py-5 text-left sm:px-8 sm:py-6"
+                                    :aria-expanded="activeFeature === idx"
+                                    @click="activeFeature = idx"
+                                >
+                                    <span class="flex min-w-0 items-center gap-3.5">
+                                        <span
+                                            class="shrink-0 font-mono text-xs tabular-nums transition-colors"
+                                            :class="activeFeature === idx ? 'font-semibold text-accent' : 'text-mute'"
+                                        >
+                                            {{ feat.num }}
+                                        </span>
+                                        <span class="text-[15px] font-medium tracking-[-0.015em] text-fg">
+                                            {{ feat.title }}
+                                        </span>
+                                        <span
+                                            v-if="feat.badge"
+                                            class="rounded-[5px] bg-[#00ec97] px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-black uppercase"
+                                        >
+                                            {{ feat.badge }}
+                                        </span>
+                                    </span>
+                                    <Plus
+                                        class="size-4 shrink-0 text-sub transition-transform duration-200"
+                                        :class="activeFeature === idx ? 'rotate-45 text-fg' : ''"
+                                        aria-hidden="true"
+                                    />
+                                </button>
+                                <div v-if="activeFeature === idx" class="px-5 pb-6 pl-12 sm:px-8 sm:pb-6 sm:pl-[62px]">
+                                    <p class="text-sm leading-relaxed text-sub">
+                                        {{ feat.summary }}
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Right Mint Gradient Showcase Panel (scroll-linked depth + optical card swap) -->
+                        <div ref="showcaseFrameRef" class="mint-gradient-band flex items-center justify-center overflow-hidden p-6 sm:p-10 lg:col-span-6">
+                            <div class="st-showcase-scrub w-full max-w-md">
+                                <Transition name="st-card-swap" mode="out-in">
+                                    <div
+                                        :key="activeFeature"
+                                        class="w-full rounded-[16px] border border-black/15 bg-[#171717] p-6 text-white shadow-[0_28px_60px_-24px_rgba(0,0,0,0.45)]"
+                                    >
+                                <!-- Showcase 0: Server Time Clock -->
+                                <template v-if="activeFeature === 0">
+                                    <div class="flex items-center justify-between text-xs text-[#a1a1a1]">
+                                        <span class="font-medium text-white">Authoritative shift math</span>
+                                        <span class="rounded-[5px] bg-[#00ec97]/15 px-2 py-0.5 font-mono text-[11px] text-[#00ec97]">UTC stamped</span>
+                                    </div>
+                                    <div class="mt-5 grid grid-cols-2 gap-3">
+                                        <div class="rounded-[10px] border border-white/10 bg-[#222222] p-3.5">
+                                            <p class="text-[11px] text-[#a1a1a1]">Time In</p>
+                                            <p class="mt-1 font-mono text-lg font-medium tabular-nums">08:02 AM</p>
+                                        </div>
+                                        <div class="rounded-[10px] border border-white/10 bg-[#222222] p-3.5">
+                                            <p class="text-[11px] text-[#a1a1a1]">Time Out</p>
+                                            <p class="mt-1 font-mono text-lg font-medium tabular-nums">05:04 PM</p>
+                                        </div>
+                                    </div>
+                                    <div class="mt-3 rounded-[10px] border border-white/10 bg-[#222222] p-4">
+                                        <div class="flex items-center justify-between text-xs text-[#a1a1a1]">
+                                            <span>Gross 542m − Break 60m</span>
+                                            <span class="text-[#00ec97]">Policy v2</span>
+                                        </div>
+                                        <p class="mt-2 text-2xl font-medium tracking-[-0.03em] text-white tabular-nums">
+                                            8h 02m rendered
+                                        </p>
+                                    </div>
+                                </template>
+
+                                <!-- Showcase 1: Supervisor Verification -->
+                                <template v-else-if="activeFeature === 1">
+                                    <div class="flex items-center justify-between text-xs">
+                                        <span class="font-medium text-[#00ec97]">Digitally Verified</span>
+                                        <span class="font-mono text-[11px] text-[#a1a1a1]">VER-2026-8F3A</span>
+                                    </div>
+                                    <p class="mt-4 text-base font-medium text-white">1st Half Cutoff (Dec 1 – Dec 15)</p>
+                                    <p class="mt-1 text-xs text-[#a1a1a1]">11 completed sessions · 88h 00m rendered</p>
+                                    <div class="mt-4 rounded-[10px] border border-[#00ec97]/30 bg-[#00ec97]/10 p-3.5 text-xs">
+                                        <p class="font-medium text-white">Engr. Maria Santos · IT Supervisor</p>
+                                        <p class="mt-1 text-[#d4d4d4]">“Consistent attendance and strong weekly deliverables.”</p>
+                                    </div>
+                                    <div class="mt-4 flex items-center justify-between border-t border-white/10 pt-3 text-[11px] text-[#a1a1a1]">
+                                        <span>SHA-256 snapshot locked</span>
+                                        <span class="text-[#00ec97]">Zero login required</span>
+                                    </div>
+                                </template>
+
+                                <!-- Showcase 2: PH DTR & Narrative PDFs -->
+                                <template v-else-if="activeFeature === 2">
+                                    <div class="flex items-center justify-between text-xs text-[#a1a1a1]">
+                                        <span class="font-medium text-white">Export templates</span>
+                                        <span class="font-mono text-[11px] text-[#00ec97]">A4 print-ready</span>
+                                    </div>
+                                    <div class="mt-4 space-y-2.5">
+                                        <div class="flex items-center justify-between rounded-[10px] border border-[#00ec97]/35 bg-[#222222] px-3.5 py-3 text-xs">
+                                            <span class="font-medium text-white">PH DTR (AM / PM + Sign-Off)</span>
+                                            <span class="rounded bg-[#00ec97] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-black">PDF</span>
+                                        </div>
+                                        <div class="flex items-center justify-between rounded-[10px] border border-white/10 bg-[#222222] px-3.5 py-3 text-xs">
+                                            <span class="text-[#d4d4d4]">Weekly Narrative Journal</span>
+                                            <span class="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] text-white">PDF</span>
+                                        </div>
+                                        <div class="flex items-center justify-between rounded-[10px] border border-white/10 bg-[#222222] px-3.5 py-3 text-xs">
+                                            <span class="text-[#d4d4d4]">Combined DTR + Journal Packet</span>
+                                            <span class="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] text-white">PDF</span>
+                                        </div>
+                                        <div class="flex items-center justify-between rounded-[10px] border border-white/10 bg-[#222222] px-3.5 py-3 text-xs">
+                                            <span class="text-[#d4d4d4]">Spreadsheet Session Ledger</span>
+                                            <span class="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] text-white">CSV</span>
+                                        </div>
+                                    </div>
+                                </template>
+
+                                <!-- Showcase 3: Versioned Policies -->
+                                <template v-else-if="activeFeature === 3">
+                                    <div class="flex items-center justify-between text-xs text-[#a1a1a1]">
+                                        <span class="font-medium text-white">Immutable policy versions</span>
+                                        <span class="font-mono text-[11px] text-[#00ec97]">OJT Term 1</span>
+                                    </div>
+                                    <div class="mt-6 flex items-center gap-2">
+                                        <span class="flex size-10 items-center justify-center rounded-[8px] border border-white/15 bg-[#222222] font-mono text-xs text-[#a1a1a1]">v1</span>
+                                        <span class="h-px flex-1 bg-white/15"></span>
+                                        <span class="flex size-10 items-center justify-center rounded-[8px] border border-white/15 bg-[#222222] font-mono text-xs text-[#a1a1a1]">v2</span>
+                                        <span class="h-px flex-1 bg-[#00ec97]"></span>
+                                        <span class="flex size-10 items-center justify-center rounded-[8px] bg-[#00ec97] font-mono text-xs font-semibold text-black">v3</span>
+                                    </div>
+                                    <div class="mt-5 rounded-[10px] border border-white/10 bg-[#222222] p-3.5 text-xs text-[#d4d4d4]">
+                                        <p class="font-medium text-white">Active · 486h target · Mon–Fri</p>
+                                        <p class="mt-1 text-[#a1a1a1]">Every historical attendance record stays permanently linked to the exact policy version it was clocked under.</p>
+                                    </div>
+                                </template>
+
+                                <!-- Showcase 4: Audit Trail & Activities -->
+                                <template v-else>
+                                    <div class="flex items-center justify-between text-xs text-[#a1a1a1]">
+                                        <span class="font-medium text-white">Append-only audit log</span>
+                                        <span class="font-mono text-[11px] text-[#00ec97]">Tamper-evident</span>
+                                    </div>
+                                    <ul class="mt-4 divide-y divide-white/10 rounded-[10px] border border-white/10 bg-[#222222] text-xs">
+                                        <li class="flex items-center justify-between px-3.5 py-2.5">
+                                            <span class="flex items-center gap-2 text-white"><span class="size-1.5 rounded-full bg-[#00ec97]"></span>verification.approved</span>
+                                            <span class="font-mono text-[11px] text-[#a1a1a1]">Just now</span>
+                                        </li>
+                                        <li class="flex items-center justify-between px-3.5 py-2.5">
+                                            <span class="flex items-center gap-2 text-white"><span class="size-1.5 rounded-full bg-[#38bdf8]"></span>activity.created</span>
+                                            <span class="font-mono text-[11px] text-[#a1a1a1]">05:04 PM</span>
+                                        </li>
+                                        <li class="flex items-center justify-between px-3.5 py-2.5">
+                                            <span class="flex items-center gap-2 text-white"><span class="size-1.5 rounded-full bg-[#fbbf24]"></span>correction.applied</span>
+                                            <span class="font-mono text-[11px] text-[#a1a1a1]">Yesterday</span>
+                                        </li>
+                                        <li class="flex items-center justify-between px-3.5 py-2.5">
+                                            <span class="flex items-center gap-2 text-white"><span class="size-1.5 rounded-full bg-[#a1a1a1]"></span>reports.exported</span>
+                                            <span class="font-mono text-[11px] text-[#a1a1a1]">Mon</span>
+                                        </li>
+                                    </ul>
+                                </template>
+                                    </div>
+                                </Transition>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Crosshair architectural spacer -->
+            <div class="border-b border-line" aria-hidden="true">
+                <div class="swiss-crosshair mx-auto h-10 max-w-7xl border-x border-line"></div>
+            </div>
+
+            <!-- ========== Dark Charcoal Technical & Security Band (near.com #262626 + ScreenTune rounded sheet rim) ========== -->
+            <section
+                id="security"
+                ref="securityBandRef"
+                class="st-chapter-sheet-dark scroll-mt-20 rounded-t-[24px] bg-[#262626] text-white sm:rounded-t-[36px]"
+            >
+                <div class="mx-auto max-w-7xl border-x border-white/11">
+                    <div class="border-b border-white/11 px-5 py-16 sm:px-10 sm:py-24">
+                        <p data-reveal class="st-reveal-line text-[11px] font-medium tracking-[0.14em] text-[#00ec97] uppercase">
+                            Privacy &amp; verification integrity
+                        </p>
+                        <h2
+                            data-reveal
+                            class="st-reveal-line st-d1 mt-3 max-w-2xl text-[clamp(1.95rem,3.8vw,2.8rem)] leading-[1.06] font-medium tracking-[-0.03em] text-balance text-white"
+                        >
+                            Private by default.<br />Tamper-evident by design.
+                        </h2>
+                        <p data-reveal class="st-reveal-line st-d2 mt-4 max-w-xl text-base leading-relaxed text-[#a1a1a1]">
+                            Built so interns, host supervisors, and school OJT coordinators can trust every single rendered minute.
+                        </p>
+                    </div>
+
+                    <!-- 3-column 1px hairline grid -->
+                    <div class="grid gap-px bg-white/11 md:grid-cols-3">
+                        <article
+                            v-for="(pillar, idx) in privacyPillars"
+                            :key="pillar.title"
+                            data-reveal
+                            class="st-reveal-card bg-[#262626] p-6 sm:p-8"
+                            :class="staggerClass(idx)"
+                        >
+                            <span class="font-mono text-xs font-medium text-[#00ec97]">{{ pillar.num }}</span>
+                            <h3 class="mt-6 text-lg font-medium tracking-[-0.02em] text-white">{{ pillar.title }}</h3>
+                            <p class="mt-2.5 text-sm leading-relaxed text-[#a1a1a1]">{{ pillar.body }}</p>
+                        </article>
+                    </div>
+
+                    <!-- Dark crosshair band -->
+                    <div class="swiss-crosshair-dark h-10 border-y border-white/11" aria-hidden="true"></div>
+
+                    <!-- 4-column capabilities grid -->
+                    <div class="grid gap-px bg-white/11 sm:grid-cols-2 lg:grid-cols-4">
+                        <article
+                            v-for="(item, idx) in infraCards"
+                            :key="item.title"
+                            data-reveal
+                            class="st-reveal-card bg-[#262626] p-6 transition-colors hover:bg-white/[0.03] sm:p-7"
+                            :class="staggerClass(idx)"
+                        >
+                            <h3 class="text-base font-medium tracking-[-0.02em] text-white">{{ item.title }}</h3>
+                            <p class="mt-2.5 text-xs leading-relaxed text-[#a1a1a1]">{{ item.desc }}</p>
+                        </article>
+                    </div>
+
+                    <!-- 3-column architectural metrics strip (native CSS view() scroll parallax) -->
+                    <div class="st-view-lift grid gap-px border-t border-white/11 bg-white/11 sm:grid-cols-3">
+                        <div
+                            v-for="(m, idx) in metrics"
+                            :key="m.label"
+                            data-reveal
+                            class="st-reveal-card bg-[#262626] px-6 py-8 sm:px-8 sm:py-10"
+                            :class="staggerClass(idx)"
+                        >
+                            <p class="text-[clamp(2.25rem,4.5vw,3.4rem)] leading-none font-medium tracking-[-0.04em] text-white tabular-nums">
+                                {{ m.value }}
+                            </p>
+                            <p class="mt-3 max-w-xs text-sm leading-relaxed text-[#a1a1a1]">{{ m.label }}</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ========== Verified Intern Reviews (hidden when 0 approved reviews exist) ========== -->
             <section
                 v-if="publicReviews.length > 0"
                 id="reviews"
-                class="mx-auto max-w-[1440px] scroll-mt-24 px-5 pb-20 sm:px-8 sm:pb-24"
+                class="scroll-mt-20 border-b border-line"
                 aria-labelledby="intern-reviews-heading"
             >
-                <div class="mx-auto max-w-2xl text-center">
-                    <p class="eyebrow">Verified interns</p>
-                    <h2
-                        id="intern-reviews-heading"
-                        class="mt-4 text-[clamp(2rem,4.2vw,3.2rem)] leading-[1.05] font-medium tracking-[-0.05em] text-balance"
-                    >
-                        What students say.
-                    </h2>
-                    <div
-                        v-if="reviewsMeta.average_rating"
-                        class="mt-4 inline-flex items-center gap-2 rounded-full border border-line bg-card px-4 py-1.5 text-xs font-medium text-fg"
-                    >
-                        <Star class="size-3.5 fill-current text-accent" aria-hidden="true" />
-                        <span class="tabular-nums">{{ Number(reviewsMeta.average_rating).toFixed(1) }} / 5</span>
-                        <span class="text-mute">·</span>
-                        <span class="text-sub">
-                            {{ reviewsMeta.count }} verified {{ reviewsMeta.count === 1 ? 'review' : 'reviews' }}
-                        </span>
-                    </div>
-                </div>
-
-                <div
-                    class="mt-12 grid gap-4"
-                    :class="
-                        publicReviews.length === 1
-                            ? 'mx-auto max-w-xl grid-cols-1'
-                            : publicReviews.length === 2
-                              ? 'mx-auto max-w-4xl sm:grid-cols-2'
-                              : 'sm:grid-cols-2 lg:grid-cols-3'
-                    "
-                >
-                    <article
-                        v-for="review in publicReviews"
-                        :key="review.id"
-                        class="card card-pad flex flex-col justify-between gap-5 transition hover:border-line-strong"
-                    >
+                <div class="mx-auto max-w-7xl border-x border-line">
+                    <div class="st-view-lift flex flex-col gap-4 border-b border-line px-5 py-14 sm:flex-row sm:items-end sm:justify-between sm:px-10 sm:py-16">
                         <div>
-                            <div class="flex flex-wrap items-center justify-between gap-2">
-                                <div class="flex items-center gap-1 text-accent" :aria-label="`${review.rating} out of 5 stars`">
-                                    <Star
-                                        v-for="n in 5"
-                                        :key="n"
-                                        class="size-4"
-                                        :class="n <= review.rating ? 'fill-current text-accent' : 'text-line-strong'"
-                                        :stroke-width="1.75"
-                                        aria-hidden="true"
-                                    />
-                                </div>
-                                <span
-                                    v-if="review.is_featured"
-                                    class="badge badge-indigo inline-flex items-center gap-1"
-                                >
-                                    <Pin class="size-3" aria-hidden="true" />
-                                    Featured
-                                </span>
-                            </div>
-                            <h3 v-if="review.headline" class="mt-4 text-base font-medium tracking-[-0.02em] text-fg">
-                                {{ review.headline }}
-                            </h3>
-                            <p class="mt-2.5 text-sm leading-relaxed whitespace-pre-line text-sub">
-                                “{{ review.body }}”
-                            </p>
+                            <p data-reveal class="st-reveal-line eyebrow">Verified interns</p>
+                            <h2
+                                id="intern-reviews-heading"
+                                data-reveal
+                                class="st-reveal-line st-d1 mt-3 text-[clamp(1.85rem,3.6vw,2.65rem)] leading-[1.06] font-medium tracking-[-0.03em] text-fg"
+                            >
+                                What students say.
+                            </h2>
                         </div>
-
-                        <div class="flex items-end justify-between gap-3 border-t border-line pt-4">
-                            <div class="min-w-0">
-                                <p class="truncate text-sm font-medium text-fg">{{ review.display_name }}</p>
-                                <p v-if="review.display_context" class="mt-0.5 truncate text-xs text-sub">
-                                    {{ review.display_context }}
-                                </p>
-                            </div>
-                            <span v-if="review.published_at" class="shrink-0 text-[11px] text-mute tabular-nums">
-                                {{ formatReviewDate(review.published_at) }}
+                        <div
+                            v-if="reviewsMeta.average_rating"
+                            data-reveal
+                            class="st-reveal-card st-d2 inline-flex w-fit items-center gap-2 rounded-[8px] border border-line bg-surface-2 px-3.5 py-2 text-xs font-medium text-fg"
+                        >
+                            <Star class="size-3.5 fill-current text-accent" aria-hidden="true" />
+                            <span class="tabular-nums">{{ Number(reviewsMeta.average_rating).toFixed(1) }} / 5</span>
+                            <span class="text-mute">·</span>
+                            <span class="text-sub">
+                                {{ reviewsMeta.count }} verified {{ reviewsMeta.count === 1 ? 'review' : 'reviews' }}
                             </span>
                         </div>
-                    </article>
+                    </div>
+
+                    <div
+                        class="grid gap-px bg-line"
+                        :class="
+                            publicReviews.length === 1
+                                ? 'grid-cols-1'
+                                : publicReviews.length === 2
+                                  ? 'sm:grid-cols-2'
+                                  : 'sm:grid-cols-2 lg:grid-cols-3'
+                        "
+                    >
+                        <article
+                            v-for="(review, idx) in publicReviews"
+                            :key="review.id"
+                            data-reveal
+                            class="st-reveal-card flex flex-col justify-between gap-5 bg-card p-6 sm:p-7"
+                            :class="staggerClass(idx)"
+                        >
+                            <div>
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <div class="flex items-center gap-1 text-accent" :aria-label="`${review.rating} out of 5 stars`">
+                                        <Star
+                                            v-for="n in 5"
+                                            :key="n"
+                                            class="size-4"
+                                            :class="n <= review.rating ? 'fill-current text-accent' : 'text-line-strong'"
+                                            :stroke-width="1.75"
+                                            aria-hidden="true"
+                                        />
+                                    </div>
+                                    <span
+                                        v-if="review.is_featured"
+                                        class="badge badge-emerald"
+                                    >
+                                        Featured
+                                    </span>
+                                </div>
+                                <h3 v-if="review.headline" class="mt-4 text-base font-medium tracking-[-0.02em] text-fg">
+                                    {{ review.headline }}
+                                </h3>
+                                <p class="mt-2 text-sm leading-relaxed whitespace-pre-line text-sub">
+                                    “{{ review.body }}”
+                                </p>
+                            </div>
+
+                            <div class="flex items-end justify-between gap-3 border-t border-line pt-4">
+                                <div class="min-w-0">
+                                    <p class="truncate text-sm font-medium text-fg">{{ review.display_name }}</p>
+                                    <p v-if="review.display_context" class="mt-0.5 truncate text-xs text-sub">
+                                        {{ review.display_context }}
+                                    </p>
+                                </div>
+                                <span v-if="review.published_at" class="shrink-0 text-[11px] text-mute tabular-nums">
+                                    {{ formatReviewDate(review.published_at) }}
+                                </span>
+                            </div>
+                        </article>
+                    </div>
                 </div>
             </section>
 
-            <!-- ========== Final CTA ========== -->
-            <section class="cta-block relative isolate px-5 pt-6 pb-24 sm:px-8 sm:pb-32">
-                <div class="pointer-events-none absolute inset-0 -z-10 overflow-hidden" aria-hidden="true">
-                    <div
-                        class="cta-glow glow-warm absolute bottom-0 left-1/2 size-[40rem] -translate-x-1/2 rounded-full blur-3xl"
-                    ></div>
-                </div>
-                <div class="mx-auto max-w-[900px] text-center">
-                    <h2 class="text-[clamp(2.6rem,7vw,5.4rem)] leading-[1] font-medium tracking-[-0.06em] text-balance">
-                        <template v-for="(w, i) in ctaWords" :key="i">
-                            <span class="-mb-[0.12em] inline-block overflow-hidden pb-[0.12em] align-top">
-                                <span class="cta-word inline-block origin-bottom-left" :class="i > 3 ? 'text-accent' : ''">
-                                    {{ w }}
+            <!-- Crosshair spacer -->
+            <div class="border-b border-line" aria-hidden="true">
+                <div class="swiss-crosshair mx-auto h-10 max-w-7xl border-x border-line"></div>
+            </div>
+
+            <!-- ========== FAQ Accordion (Light Swiss Grid fading smoothly into Mint CTA) ========== -->
+            <section id="faq" class="section-mint-fade scroll-mt-20 border-b border-line">
+                <div class="mx-auto max-w-7xl border-x border-line">
+                    <div class="st-view-lift flex flex-col gap-4 border-b border-line px-5 py-14 sm:flex-row sm:items-end sm:justify-between sm:px-10 sm:py-16">
+                        <div>
+                            <p data-reveal class="st-reveal-line eyebrow">Frequently asked</p>
+                            <h2
+                                data-reveal
+                                class="st-reveal-line st-d1 mt-3 text-[clamp(1.85rem,3.6vw,2.65rem)] leading-[1.06] font-medium tracking-[-0.03em] text-fg"
+                            >
+                                Straight answers.
+                            </h2>
+                        </div>
+                        <RouterLink :to="primaryCta.to" class="btn btn-secondary btn-sm w-fit">
+                            {{ auth.isAuthenticated ? 'Open workspace' : 'Start free account' }}
+                        </RouterLink>
+                    </div>
+
+                    <div class="divide-y divide-line">
+                        <div
+                            v-for="(item, idx) in faqs"
+                            :key="item.q"
+                            data-reveal
+                            class="st-reveal-card"
+                            :class="staggerClass(idx)"
+                        >
+                            <button
+                                type="button"
+                                class="flex w-full cursor-pointer items-center justify-between gap-4 px-5 py-5 text-left transition hover:bg-surface-2/70 sm:px-10 sm:py-6"
+                                :aria-expanded="openFaq === idx"
+                                @click="toggleFaq(idx)"
+                            >
+                                <span class="text-[15px] font-medium tracking-[-0.015em] text-fg sm:text-base">
+                                    {{ item.q }}
                                 </span>
-                            </span><template v-if="i < ctaWords.length - 1">{{ ' ' }}</template>
-                        </template>
-                    </h2>
-                    <p class="cta-sub mx-auto mt-6 max-w-md text-base leading-relaxed text-sub">
-                        Create your account in a minute and let every duty hour count.
-                    </p>
-                    <div class="cta-actions mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row">
-                        <div class="w-full sm:w-auto">
-                            <span class="magnetic block w-full sm:inline-block sm:w-auto">
-                                <RouterLink :to="primaryCta.to" class="btn btn-primary btn-lg w-full sm:w-auto">
-                                    {{ primaryCta.label }}
-                                    <ArrowRight class="size-4" :stroke-width="2" aria-hidden="true" />
-                                </RouterLink>
-                            </span>
+                                <Plus
+                                    class="size-4 shrink-0 text-sub transition-transform duration-200"
+                                    :class="openFaq === idx ? 'rotate-45 text-fg' : ''"
+                                    aria-hidden="true"
+                                />
+                            </button>
+                            <div v-if="openFaq === idx" class="px-5 pb-6 sm:px-10 sm:pb-7">
+                                <p class="max-w-3xl text-sm leading-relaxed text-sub">
+                                    {{ item.a }}
+                                </p>
+                            </div>
                         </div>
-                        <div v-if="!auth.isAuthenticated" class="w-full sm:w-auto">
-                            <span class="magnetic block w-full sm:inline-block sm:w-auto">
-                                <RouterLink :to="{ name: 'login' }" class="btn btn-secondary btn-lg w-full sm:w-auto">
-                                    I already have an account
-                                </RouterLink>
-                            </span>
-                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ========== Signature Mint Gradient Bottom CTA Band ========== -->
+            <section class="mint-cta-band border-b border-black/15 text-black">
+                <div class="mx-auto flex max-w-7xl flex-col items-start justify-between gap-8 border-x border-black/15 px-5 py-16 sm:px-10 sm:py-24 lg:flex-row lg:items-center">
+                    <div>
+                        <h2
+                            data-reveal
+                            class="st-reveal-line text-[clamp(2rem,4.5vw,3.3rem)] leading-[1.03] font-medium tracking-[-0.035em] text-black"
+                        >
+                            Your OJT logbook is<br class="hidden sm:inline" /> seconds away.
+                        </h2>
+                        <p data-reveal class="st-reveal-line st-d1 mt-3 max-w-md text-sm leading-relaxed text-black/75 sm:text-base">
+                            Create your private account in under a minute and let every duty minute count.
+                        </p>
+                    </div>
+                    <div data-reveal class="st-reveal-card st-d2 flex flex-wrap items-center gap-3">
+                        <RouterLink
+                            :to="primaryCta.to"
+                            class="inline-flex min-h-[48px] items-center justify-center rounded-[12px] bg-[#171717] px-6 py-3 text-[15px] font-medium text-white transition hover:bg-[#363636] active:scale-[0.97]"
+                        >
+                            {{ primaryCta.label }}
+                        </RouterLink>
+                        <RouterLink
+                            v-if="!auth.isAuthenticated"
+                            :to="{ name: 'login' }"
+                            class="inline-flex min-h-[48px] items-center justify-center rounded-[12px] border border-black/25 bg-black/5 px-5 py-3 text-[15px] font-medium text-black transition hover:bg-black/10"
+                        >
+                            Sign in
+                        </RouterLink>
                     </div>
                 </div>
             </section>
         </main>
 
-        <!-- ========== Footer ========== -->
-        <footer class="border-t border-line px-5 py-8 sm:px-8">
-            <div class="mx-auto flex max-w-[1440px] flex-col items-center justify-between gap-4 text-xs text-sub sm:flex-row">
-                <div class="flex items-center gap-2.5">
-                    <BrandMark class="size-7 shrink-0" />
-                    <span class="font-medium text-fg">OJT Duty Hours Tracker</span>
+        <!-- ========== Dark Charcoal Footer + Oversized Watermark ========== -->
+        <footer ref="footerBandRef" class="st-chapter-sheet-dark relative overflow-hidden bg-[#171717] text-white">
+            <div class="footer-mint-glow pointer-events-none absolute inset-x-0 top-0 h-56" aria-hidden="true"></div>
+
+            <div class="relative mx-auto max-w-7xl border-x border-white/11 px-5 pt-14 pb-8 sm:px-10 sm:pt-16">
+                <div class="grid gap-10 sm:grid-cols-2 lg:grid-cols-4">
+                    <div class="sm:col-span-2 lg:col-span-1">
+                        <RouterLink to="/" class="flex w-fit items-center gap-2.5">
+                            <BrandMark class="size-8 shrink-0" />
+                            <span class="text-[15px] font-medium tracking-[-0.02em] text-white">OJT Tracker</span>
+                        </RouterLink>
+                        <p class="mt-3 max-w-xs text-xs leading-relaxed text-[#a1a1a1]">
+                            Private, server-timestamped internship duty tracking with zero-login supervisor DTR verification.
+                        </p>
+                    </div>
+
+                    <div>
+                        <p class="text-[11px] font-medium tracking-[0.12em] text-[#a1a1a1] uppercase">Product</p>
+                        <ul class="mt-3 space-y-2.5 text-sm text-[#d4d4d4]">
+                            <li><a href="#features" class="transition hover:text-white" @click="jumpTo('#features', $event)">Features</a></li>
+                            <li><a href="#security" class="transition hover:text-white" @click="jumpTo('#security', $event)">Security &amp; privacy</a></li>
+                            <li v-if="publicReviews.length > 0"><a href="#reviews" class="transition hover:text-white" @click="jumpTo('#reviews', $event)">Verified reviews</a></li>
+                            <li><a href="#faq" class="transition hover:text-white" @click="jumpTo('#faq', $event)">FAQ</a></li>
+                        </ul>
+                    </div>
+
+                    <div>
+                        <p class="text-[11px] font-medium tracking-[0.12em] text-[#a1a1a1] uppercase">Account</p>
+                        <ul class="mt-3 space-y-2.5 text-sm text-[#d4d4d4]">
+                            <li>
+                                <RouterLink :to="primaryCta.to" class="transition hover:text-white">
+                                    {{ primaryCta.label }}
+                                </RouterLink>
+                            </li>
+                            <li v-if="!auth.isAuthenticated">
+                                <RouterLink :to="{ name: 'login' }" class="transition hover:text-white">Sign in</RouterLink>
+                            </li>
+                        </ul>
+                    </div>
+
+                    <div>
+                        <p class="text-[11px] font-medium tracking-[0.12em] text-[#a1a1a1] uppercase">Legal</p>
+                        <ul class="mt-3 space-y-2.5 text-sm text-[#d4d4d4]">
+                            <li>
+                                <RouterLink :to="{ name: 'privacy-policy' }" class="transition hover:text-white">
+                                    Privacy Policy
+                                </RouterLink>
+                            </li>
+                            <li>
+                                <RouterLink :to="{ name: 'terms-of-service' }" class="transition hover:text-white">
+                                    Terms of Service
+                                </RouterLink>
+                            </li>
+                        </ul>
+                    </div>
                 </div>
-                <p>Private, traceable internship records · © {{ year }}</p>
-                <div class="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
-                    <RouterLink :to="{ name: 'privacy-policy' }" class="hover:text-fg">Privacy Policy</RouterLink>
-                    <RouterLink :to="{ name: 'terms-of-service' }" class="hover:text-fg">Terms of Service</RouterLink>
-                    <RouterLink v-if="!auth.isAuthenticated" :to="{ name: 'login' }" class="hover:text-fg">Sign in</RouterLink>
-                    <RouterLink v-if="!auth.isAuthenticated" :to="{ name: 'register' }" class="hover:text-fg">Register</RouterLink>
-                    <RouterLink v-else :to="{ name: 'dashboard' }" class="hover:text-fg">Dashboard</RouterLink>
+
+                <div class="mt-12 flex flex-wrap items-center justify-between gap-3 border-t border-white/11 pt-6 text-xs text-[#737373]">
+                    <span>© {{ year }} OJT Duty Hours Tracker</span>
+                    <span class="text-[#a1a1a1]">Server-authoritative integer minute math</span>
                 </div>
+
+                <!-- Architectural low-contrast watermark -->
+                <p
+                    data-reveal
+                    class="st-reveal-watermark pointer-events-none mt-6 -mb-4 overflow-hidden text-center text-[clamp(3.2rem,14vw,11rem)] leading-[0.86] font-medium tracking-[-0.06em] whitespace-nowrap text-white/[0.045] select-none"
+                    aria-hidden="true"
+                >
+                    ojt tracker
+                </p>
             </div>
         </footer>
     </div>

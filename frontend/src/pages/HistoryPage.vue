@@ -2,14 +2,9 @@
 import { computed, onMounted, reactive, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import {
-    CalendarClock,
     ChevronLeft,
     ChevronRight,
-    ClipboardList,
-    Pencil,
-    Plus,
     Search,
-    ShieldCheck,
     Trash2,
 } from '@lucide/vue';
 import EmptyState from '@/components/EmptyState.vue';
@@ -359,7 +354,6 @@ onMounted(async () => {
                 </div>
                 <div class="flex min-w-0 items-end gap-2">
                     <button type="submit" class="btn btn-primary flex-1 2xl:flex-none">
-                        <Search class="size-4" :stroke-width="1.75" aria-hidden="true" />
                         Apply
                     </button>
                     <button type="button" class="btn btn-secondary" @click="clearFilters">Clear</button>
@@ -384,9 +378,7 @@ onMounted(async () => {
                 v-else-if="records.length === 0"
                 title="No attendance records found"
                 :description="hasActiveFilters ? 'Try widening or clearing your search and filters.' : 'Completed duty sessions will appear here after you time in and time out.'"
-            >
-                <template #icon><CalendarClock class="size-6" aria-hidden="true" /></template>
-            </EmptyState>
+            />
 
             <template v-else>
                 <!-- Desktop table -->
@@ -498,15 +490,12 @@ onMounted(async () => {
 
                     <div
                         v-if="detail.verification_status === 'verified' && detail.verification"
-                        class="mt-3 flex items-start gap-2.5 rounded-[14px] border border-success/30 bg-success-soft/75 px-3.5 py-2.5 text-xs text-fg"
+                        class="mt-3 rounded-[14px] border border-success/30 bg-success-soft/75 px-3.5 py-2.5 text-xs text-fg"
                     >
-                        <ShieldCheck class="mt-0.5 size-4 shrink-0 text-success" aria-hidden="true" />
-                        <span>
-                            Digitally verified by <strong class="font-medium">{{ detail.verification.reviewer_name }}</strong>
-                            <template v-if="detail.verification.reviewer_title"> ({{ detail.verification.reviewer_title }})</template>
-                            · Ref <span class="font-mono font-medium">{{ detail.verification.reference_code }}</span>
-                            <template v-if="detail.verification.reviewed_at"> · {{ formatDateTime(detail.verification.reviewed_at, tz) }}</template>.
-                        </span>
+                        Digitally verified by <strong class="font-medium">{{ detail.verification.reviewer_name }}</strong>
+                        <template v-if="detail.verification.reviewer_title"> ({{ detail.verification.reviewer_title }})</template>
+                        · Ref <span class="font-mono font-medium">{{ detail.verification.reference_code }}</span>
+                        <template v-if="detail.verification.reviewed_at"> · {{ formatDateTime(detail.verification.reviewed_at, tz) }}</template>.
                     </div>
 
                     <div class="mt-4 grid gap-3 sm:grid-cols-2">
@@ -601,7 +590,6 @@ onMounted(async () => {
                             class="btn btn-secondary btn-sm"
                             @click="openCorrectionForm"
                         >
-                            <Pencil class="size-3.5" :stroke-width="1.75" aria-hidden="true" />
                             Request correction
                         </button>
                     </div>
@@ -637,8 +625,7 @@ onMounted(async () => {
                             <div class="flex items-center justify-between gap-2">
                                 <span class="label mb-0">Breaks ({{ tz }})</span>
                                 <button type="button" class="btn btn-ghost btn-sm" @click="addBreakRow">
-                                    <Plus class="size-3.5" aria-hidden="true" />
-                                    Add break
+                                    + Add break
                                 </button>
                             </div>
                             <div v-for="(row, index) in correctionForm.breaks" :key="index" class="mt-2 grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
@@ -707,9 +694,8 @@ onMounted(async () => {
                             </p>
 
                             <div v-if="correction.status === 'pending' && !ojt.isViewingArchived" class="mt-3.5 rounded-[14px] border border-line bg-surface/50 p-3.5">
-                                <p class="flex items-start gap-2.5 text-xs leading-relaxed text-sub">
-                                    <ShieldCheck class="mt-0.5 size-3.5 shrink-0 text-accent" :stroke-width="1.75" aria-hidden="true" />
-                                    <span>No supervisor account is assigned yet, so applying is <strong class="font-medium text-fg">self-approved</strong>. The record will be marked self-corrected and unverified.</span>
+                                <p class="text-xs leading-relaxed text-sub">
+                                    No supervisor account is assigned yet, so applying is <strong class="font-medium text-fg">self-approved</strong>. The record will be marked self-corrected and unverified.
                                 </p>
                                 <div class="mt-3.5 flex flex-wrap justify-end gap-2">
                                     <button type="button" class="btn btn-secondary btn-sm" @click="askReview(correction, 'reject')">Reject</button>
@@ -722,10 +708,7 @@ onMounted(async () => {
 
                 <!-- Audit trail -->
                 <section class="border-t border-line pt-5">
-                    <h3 class="card-title flex items-center gap-2">
-                        <ClipboardList class="size-4 text-sub" :stroke-width="1.75" aria-hidden="true" />
-                        Audit trail for this record
-                    </h3>
+                    <h3 class="card-title">Audit trail for this record</h3>
                     <EmptyState v-if="detailMeta.audit_logs.length === 0" title="No audit entries" />
                     <ol v-else class="mt-4 space-y-3">
                         <li v-for="entry in detailMeta.audit_logs" :key="entry.id" class="rounded-[16px] border border-line bg-card px-4 py-3.5">

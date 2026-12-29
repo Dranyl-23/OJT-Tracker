@@ -1,19 +1,6 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue';
-import {
-    Check,
-    EyeOff,
-    Info,
-    Pin,
-    PinOff,
-    RefreshCw,
-    Save,
-    Search,
-    ShieldCheck,
-    Star,
-    StickyNote,
-    Trash2,
-} from '@lucide/vue';
+import { RefreshCw, Search, Star } from '@lucide/vue';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import ErrorState from '@/components/ErrorState.vue';
@@ -351,9 +338,6 @@ onMounted(() => {
                           : 'Reviews in this category will appear here once moderated.'
                 "
             >
-                <template #icon>
-                    <ShieldCheck class="size-6" aria-hidden="true" />
-                </template>
             </EmptyState>
 
             <ul v-else class="divide-y divide-line" :class="{ 'opacity-60': loading }">
@@ -382,9 +366,8 @@ onMounted(() => {
                                 </span>
                                 <span
                                     v-if="review.is_featured"
-                                    class="badge badge-indigo inline-flex items-center gap-1"
+                                    class="badge badge-indigo"
                                 >
-                                    <Pin class="size-3" aria-hidden="true" />
                                     Featured
                                 </span>
                                 <span class="text-xs text-mute">
@@ -438,12 +421,9 @@ onMounted(() => {
                                 v-if="review.admin_notes && !openNoteIds.has(review.id)"
                                 class="mt-3 flex items-start justify-between gap-3 rounded-[14px] border border-line bg-surface/50 px-3.5 py-2.5 text-xs"
                             >
-                                <div class="flex min-w-0 items-start gap-2">
-                                    <StickyNote class="mt-0.5 size-3.5 shrink-0 text-mute" aria-hidden="true" />
-                                    <div class="min-w-0">
-                                        <span class="font-medium text-fg">Internal note:</span>
-                                        <span class="ml-1 whitespace-pre-line text-sub">{{ review.admin_notes }}</span>
-                                    </div>
+                                <div class="min-w-0">
+                                    <span class="font-medium text-fg">Internal note:</span>
+                                    <span class="ml-1 whitespace-pre-line text-sub">{{ review.admin_notes }}</span>
                                 </div>
                                 <button
                                     type="button"
@@ -490,7 +470,6 @@ onMounted(() => {
                                             @click="saveNote(review)"
                                         >
                                             <Spinner v-if="actingKey === `${review.id}:note`" />
-                                            <Save v-else class="size-3.5" aria-hidden="true" />
                                             Save note
                                         </button>
                                     </div>
@@ -508,7 +487,6 @@ onMounted(() => {
                                 @click="moderate(review, 'approve')"
                             >
                                 <Spinner v-if="actingKey === `${review.id}:approve`" />
-                                <Check v-else class="size-3.5" aria-hidden="true" />
                                 Approve &amp; publish
                             </button>
 
@@ -520,7 +498,6 @@ onMounted(() => {
                                 @click="moderate(review, 'reject')"
                             >
                                 <Spinner v-if="actingKey === `${review.id}:reject`" />
-                                <EyeOff v-else class="size-3.5" aria-hidden="true" />
                                 {{ review.status === 'approved' ? 'Unpublish / hide' : 'Reject & hide' }}
                             </button>
 
@@ -531,8 +508,6 @@ onMounted(() => {
                                 @click="toggleFeatured(review)"
                             >
                                 <Spinner v-if="actingKey === `${review.id}:feature`" />
-                                <PinOff v-else-if="review.is_featured" class="size-3.5" aria-hidden="true" />
-                                <Pin v-else class="size-3.5" aria-hidden="true" />
                                 {{ review.is_featured ? 'Unpin review' : 'Pin to top' }}
                             </button>
 
@@ -542,7 +517,6 @@ onMounted(() => {
                                 :disabled="actingKey !== null"
                                 @click="toggleNoteEditor(review)"
                             >
-                                <StickyNote class="size-3.5" aria-hidden="true" />
                                 {{ review.admin_notes ? 'Edit note' : 'Add note' }}
                             </button>
 
@@ -552,7 +526,6 @@ onMounted(() => {
                                 :disabled="actingKey !== null"
                                 @click="deleteTarget = review"
                             >
-                                <Trash2 class="size-3.5" aria-hidden="true" />
                                 Delete
                             </button>
                         </div>
@@ -587,11 +560,8 @@ onMounted(() => {
             </div>
         </section>
 
-        <p class="mt-4 flex items-start gap-2.5 px-1 text-xs leading-relaxed text-sub">
-            <Info class="mt-0.5 size-3.5 shrink-0 text-mute" :stroke-width="1.75" aria-hidden="true" />
-            <span>
-                Every approval, hide, feature toggle, note update, and deletion is logged in the Global Audit Log.
-            </span>
+        <p class="mt-4 px-1 text-xs leading-relaxed text-sub">
+            Every approval, hide, feature toggle, note update, and deletion is logged in the Global Audit Log.
         </p>
 
         <ConfirmDialog

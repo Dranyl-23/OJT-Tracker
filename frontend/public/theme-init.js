@@ -6,6 +6,6 @@
             document.documentElement.classList.add('dark');
         }
         document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
-        document.documentElement.style.backgroundColor = dark ? '#000000' : '#f4f1ea';
+        document.documentElement.style.backgroundColor = dark ? '#141414' : '#ffffff';
     } catch (e) {}
 })();

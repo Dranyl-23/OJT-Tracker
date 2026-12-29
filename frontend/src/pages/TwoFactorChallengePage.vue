@@ -1,7 +1,7 @@
 <script setup>
 import { ref } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
-import { AlertCircle, KeyRound, ShieldCheck } from '@lucide/vue';
+import { AlertCircle, KeyRound } from '@lucide/vue';
 import Spinner from '@/components/Spinner.vue';
 import { errorMessage, fieldErrors } from '@/services/api';
 import { useAuthStore } from '@/stores/auth';
@@ -66,11 +66,8 @@ async function submit() {
 
 <template>
     <div class="card p-7 sm:p-9">
-        <div class="mb-4 flex size-10 items-center justify-center rounded-full bg-accent-soft text-accent">
-            <ShieldCheck class="size-5" :stroke-width="1.75" aria-hidden="true" />
-        </div>
-
-        <h1 class="text-[2rem] leading-[1.08] font-medium tracking-[-0.045em] text-fg">Two-factor check.</h1>
+        <p class="eyebrow">Two-factor verification</p>
+        <h1 class="mt-2 text-[2rem] leading-[1.08] font-medium tracking-[-0.045em] text-fg">Two-factor check.</h1>
         <p class="mt-2.5 text-sm leading-relaxed text-sub">
             {{
                 useRecovery

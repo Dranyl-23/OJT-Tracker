@@ -264,22 +264,12 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-    <div class="relative min-h-screen bg-bg text-fg">
-        <!-- Quiet ambient color behind the page -->
-        <div class="pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
-            <div
-                class="glow-warm absolute -top-48 right-[-8%] size-[560px] rounded-full opacity-70 blur-3xl"
-            ></div>
-            <div
-                class="glow-cool absolute bottom-[-22%] left-[22%] size-[520px] rounded-full opacity-60 blur-3xl"
-            ></div>
-        </div>
-
-        <!-- Desktop sidebar -->
+    <div class="app-mint-wash relative min-h-screen text-fg">
+        <!-- Desktop sidebar (dark charcoal rail, near.com-inspired contrast) -->
         <aside
             id="desktop-sidebar"
-            class="fixed inset-y-0 left-0 z-30 hidden flex-col overflow-hidden border-r border-line bg-bg/80 backdrop-blur-xl transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] lg:flex"
-            :class="ui.sidebarCollapsed ? 'w-[80px]' : 'w-[268px]'"
+            class="sidebar-shell fixed inset-y-0 left-0 z-30 hidden flex-col overflow-hidden border-r border-white/11 transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] lg:flex"
+            :class="ui.sidebarCollapsed ? 'w-[80px]' : 'w-[264px]'"
         >
             <div
                 class="flex border-b border-line/60"
@@ -485,7 +475,7 @@ onBeforeUnmount(() => {
             <div
                 v-if="railTooltip && ui.sidebarCollapsed"
                 role="tooltip"
-                class="pointer-events-none fixed z-50 -translate-y-1/2 rounded-full border border-line bg-btn px-3 py-1.5 text-xs font-medium whitespace-nowrap text-btn-fg shadow-[var(--float-shadow)]"
+                class="pointer-events-none fixed z-50 -translate-y-1/2 rounded-[8px] border border-white/15 bg-[#171717] px-2.5 py-1.5 text-xs font-medium whitespace-nowrap text-white shadow-[var(--float-shadow)]"
                 :style="{ left: `${railTooltip.left}px`, top: `${railTooltip.top}px` }"
             >
                 {{ railTooltip.label }}
@@ -496,9 +486,9 @@ onBeforeUnmount(() => {
         <Teleport to="body">
             <Transition name="drawer">
                 <div v-if="mobileOpen" class="fixed inset-0 z-50 lg:hidden">
-                    <div class="absolute inset-0 bg-black/45 backdrop-blur-sm dark:bg-black/70" @click="mobileOpen = false"></div>
+                    <div class="absolute inset-0 bg-black/50 backdrop-blur-xs dark:bg-black/70" @click="mobileOpen = false"></div>
                     <div
-                        class="safe-bottom relative flex h-full w-[300px] max-w-[86vw] flex-col border-r border-line bg-bg text-fg shadow-[var(--float-shadow)]"
+                        class="sidebar-shell safe-bottom relative flex h-full w-[300px] max-w-[86vw] flex-col border-r border-white/11 shadow-[var(--float-shadow)]"
                     >
                         <div class="flex items-center justify-between px-5 py-5">
                             <span class="flex items-center gap-3">
@@ -589,11 +579,11 @@ onBeforeUnmount(() => {
 
         <div
             class="relative z-10 transition-[padding] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
-            :class="ui.sidebarCollapsed ? 'lg:pl-[80px]' : 'lg:pl-[268px]'"
+            :class="ui.sidebarCollapsed ? 'lg:pl-[80px]' : 'lg:pl-[264px]'"
         >
             <!-- Mobile header -->
             <header
-                class="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-line bg-bg/85 px-4 backdrop-blur-xl sm:px-6 lg:hidden"
+                class="sticky top-0 z-20 flex h-15 items-center justify-between gap-3 border-b border-line bg-bg/92 px-4 backdrop-blur-md sm:px-6 lg:hidden"
             >
                 <button type="button" class="icon-btn" aria-label="Open navigation" @click="mobileOpen = true">
                     <Menu class="size-[18px]" :stroke-width="1.75" aria-hidden="true" />
@@ -618,7 +608,7 @@ onBeforeUnmount(() => {
                 <GlobalAnnouncementBanner scope="app" class="mb-4" />
                 <div
                     v-if="ojt.isViewingArchived"
-                    class="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-[18px] border border-warning/30 bg-warning-soft/75 px-4 py-3 text-sm text-fg"
+                    class="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-warning/30 bg-warning-soft/85 px-4 py-3 text-sm text-fg"
                     role="status"
                 >
                     <div class="flex items-center gap-2.5">

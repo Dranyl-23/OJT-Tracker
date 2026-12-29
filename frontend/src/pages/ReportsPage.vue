@@ -1,6 +1,5 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue';
-import { CalendarClock, Download, FileSpreadsheet, FileText, Info, Search } from '@lucide/vue';
 import AnalyticsCharts from '@/components/AnalyticsCharts.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import ErrorState from '@/components/ErrorState.vue';
@@ -182,7 +181,6 @@ onMounted(async () => {
                     <UiDatePicker id="report-to" v-model="to" clearable placeholder="Choose an end date" />
                 </div>
                 <button type="submit" class="btn btn-primary w-full sm:col-span-2 lg:col-span-1 lg:w-auto" :disabled="loading">
-                    <Search class="size-4" aria-hidden="true" />
                     Generate report
                 </button>
             </form>
@@ -198,8 +196,7 @@ onMounted(async () => {
             />
 
             <div v-if="cutoffPresets.length" class="mt-2.5 flex flex-wrap items-center gap-1.5">
-                <span class="mr-1 inline-flex items-center gap-1 text-[11px] font-medium tracking-[0.08em] text-sub uppercase">
-                    <CalendarClock class="size-3" aria-hidden="true" />
+                <span class="mr-1 text-[11px] font-medium tracking-[0.08em] text-sub uppercase">
                     15-day cutoffs
                 </span>
                 <button
@@ -241,12 +238,10 @@ onMounted(async () => {
                     <div class="flex flex-wrap gap-2">
                         <button type="button" class="btn btn-secondary" :disabled="exporting !== ''" @click="exportFile('csv')">
                             <Spinner v-if="exporting === 'csv'" />
-                            <FileSpreadsheet v-else class="size-4" aria-hidden="true" />
                             Export CSV
                         </button>
                         <button type="button" class="btn btn-primary" :disabled="exporting !== ''" @click="exportFile('pdf')">
                             <Spinner v-if="exporting === 'pdf'" />
-                            <FileText v-else class="size-4" aria-hidden="true" />
                             Export PDF
                         </button>
                     </div>
@@ -278,8 +273,7 @@ onMounted(async () => {
                 <div class="grid grid-cols-2 gap-px xl:grid-cols-4">
                     <div class="bg-card p-4 sm:p-5">
                         <p class="stat-label">Period</p>
-                        <p class="mt-3 flex items-center gap-2 text-base leading-snug font-medium tracking-[-0.025em] text-fg">
-                            <CalendarClock class="size-4 shrink-0 text-mute" :stroke-width="1.75" aria-hidden="true" />
+                        <p class="mt-3 text-base leading-snug font-medium tracking-[-0.025em] text-fg">
                             {{ formatDate(report.from, { month: 'short', day: 'numeric' }) }} – {{ formatDate(report.to) }}
                         </p>
                         <p class="mt-2 text-xs leading-relaxed text-sub">
@@ -336,43 +330,36 @@ onMounted(async () => {
 
             <!-- Preview -->
             <section class="card overflow-hidden">
-                <div class="flex items-center justify-between gap-3 px-5 py-4 sm:px-6">
-                    <div>
-                        <div class="flex flex-wrap items-center gap-2">
-                            <h2 class="card-title">Session detail</h2>
-                            <span
-                                v-if="report.verification?.state === 'verified'"
-                                class="badge badge-emerald"
-                            >
-                                All verified
-                                <template v-if="report.verification.certificates?.[0]?.reference_code">
-                                    · {{ report.verification.certificates[0].reference_code }}
-                                </template>
-                            </span>
-                            <span
-                                v-else-if="report.verification?.state === 'partial'"
-                                class="badge badge-amber"
-                            >
-                                {{ report.verification.verified_sessions }} / {{ report.verification.total_sessions }} verified
-                            </span>
-                        </div>
-                        <p class="mt-1 text-xs leading-relaxed text-sub">
-                            Times shown in {{ tz }}. Generated {{ formatDate(report.generated_at.slice(0, 10)) }}
-                            (UTC {{ report.generated_at.slice(11, 16) }}).
-                        </p>
+                <div class="px-5 py-4 sm:px-6">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <h2 class="card-title">Session detail</h2>
+                        <span
+                            v-if="report.verification?.state === 'verified'"
+                            class="badge badge-emerald"
+                        >
+                            All verified
+                            <template v-if="report.verification.certificates?.[0]?.reference_code">
+                                · {{ report.verification.certificates[0].reference_code }}
+                            </template>
+                        </span>
+                        <span
+                            v-else-if="report.verification?.state === 'partial'"
+                            class="badge badge-amber"
+                        >
+                            {{ report.verification.verified_sessions }} / {{ report.verification.total_sessions }} verified
+                        </span>
                     </div>
-                    <span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-surface/70 text-sub">
-                        <Download class="size-[18px]" :stroke-width="1.75" aria-hidden="true" />
-                    </span>
+                    <p class="mt-1 text-xs leading-relaxed text-sub">
+                        Times shown in {{ tz }}. Generated {{ formatDate(report.generated_at.slice(0, 10)) }}
+                        (UTC {{ report.generated_at.slice(11, 16) }}).
+                    </p>
                 </div>
 
                 <EmptyState
                     v-if="report.rows.length === 0"
                     title="No completed sessions in this period"
                     description="Adjust the date range, or time out an open session so it can be included."
-                >
-                    <template #icon><FileText class="size-6" aria-hidden="true" /></template>
-                </EmptyState>
+                />
 
                 <template v-else>
                     <div class="hidden overflow-x-auto border-t border-line md:block">
@@ -443,13 +430,10 @@ onMounted(async () => {
                     </ul>
                 </template>
 
-                <div class="flex items-start gap-2.5 border-t border-line px-5 py-3.5 text-xs leading-relaxed text-sub sm:px-6">
-                    <Info class="mt-0.5 size-4 shrink-0 text-mute" :stroke-width="1.75" aria-hidden="true" />
-                    <span>
-                        Rendered minutes are the server-authoritative total after break deduction and the policy's
-                        rounding, calculated with the policy version that was active when each session occurred.
-                        Unverified records are personal entries awaiting supervisor review.
-                    </span>
+                <div class="border-t border-line px-5 py-3.5 text-xs leading-relaxed text-sub sm:px-6">
+                    Rendered minutes are the server-authoritative total after break deduction and the policy's
+                    rounding, calculated with the policy version that was active when each session occurred.
+                    Unverified records are personal entries awaiting supervisor review.
                 </div>
             </section>
         </div>

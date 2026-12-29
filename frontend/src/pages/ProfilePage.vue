@@ -2,21 +2,9 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
 import {
-    AlertTriangle,
-    BellRing,
     Camera,
     Check,
-    CircleCheck,
     Copy,
-    Download,
-    GraduationCap,
-    KeyRound,
-    RefreshCw,
-    Save,
-    ShieldCheck,
-    Trash2,
-    Upload,
-    UserRound,
     ZoomIn,
 } from '@lucide/vue';
 import AvatarPreviewModal from '@/components/AvatarPreviewModal.vue';
@@ -716,9 +704,8 @@ onMounted(async () => {
                                         role="status"
                                         aria-live="polite"
                                         data-avatar-saved
-                                        class="inline-flex items-center gap-1 rounded-full border border-success/25 bg-success-soft px-2.5 py-0.5 text-[11px] font-medium text-success"
+                                        class="inline-flex items-center rounded-full border border-success/25 bg-success-soft px-2.5 py-0.5 text-[11px] font-medium text-success"
                                     >
-                                        <CircleCheck class="size-3.5" :stroke-width="2" aria-hidden="true" />
                                         Photo saved
                                     </span>
                                 </Transition>
@@ -747,7 +734,6 @@ onMounted(async () => {
                             @click="triggerAvatarPicker"
                         >
                             <Spinner v-if="uploadingAvatar" />
-                            <Upload v-else class="size-4" :stroke-width="1.75" aria-hidden="true" />
                             {{ auth.user?.avatar_url ? 'Change photo' : 'Upload photo' }}
                         </button>
                         <button
@@ -757,7 +743,6 @@ onMounted(async () => {
                             :disabled="avatarBusy"
                             @click="confirmRemoveOpen = true"
                         >
-                            <Trash2 class="size-4" :stroke-width="1.75" aria-hidden="true" />
                             Remove
                         </button>
                     </div>
@@ -766,16 +751,11 @@ onMounted(async () => {
 
             <!-- Account -->
             <section class="card card-pad">
-                <div class="flex items-start gap-3">
-                    <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent">
-                        <UserRound class="size-4" :stroke-width="1.75" aria-hidden="true" />
-                    </span>
-                    <div>
-                        <h2 class="card-title">Account details</h2>
-                        <p class="mt-1 text-xs leading-relaxed text-sub">
-                            Used to sign in and shown across your dashboard.
-                        </p>
-                    </div>
+                <div>
+                    <h2 class="card-title">Account details</h2>
+                    <p class="mt-1 text-xs leading-relaxed text-sub">
+                        Used to sign in and shown across your dashboard.
+                    </p>
                 </div>
 
                 <form class="mt-6 space-y-4" novalidate @submit.prevent="saveAccount">
@@ -830,7 +810,6 @@ onMounted(async () => {
                     <div class="flex justify-end pt-1">
                         <button type="submit" class="btn btn-primary" :aria-disabled="savingAccount">
                             <Spinner v-if="savingAccount" />
-                            <Save v-else class="size-4" :stroke-width="1.75" aria-hidden="true" />
                             Save account details
                         </button>
                     </div>
@@ -839,20 +818,15 @@ onMounted(async () => {
 
             <!-- Password -->
             <section class="card card-pad">
-                <div class="flex items-start gap-3">
-                    <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-warning-soft text-warning">
-                        <KeyRound class="size-4" :stroke-width="1.75" aria-hidden="true" />
-                    </span>
-                    <div>
-                        <h2 class="card-title">{{ auth.user?.has_password === false ? 'Set a local password' : 'Change password' }}</h2>
-                        <p class="mt-1 text-xs leading-relaxed text-sub">
-                            {{
-                                auth.user?.has_password === false
-                                    ? 'Optional: set a password to sign in with email as well as Google.'
-                                    : 'At least 8 characters with letters and numbers.'
-                            }}
-                        </p>
-                    </div>
+                <div>
+                    <h2 class="card-title">{{ auth.user?.has_password === false ? 'Set a local password' : 'Change password' }}</h2>
+                    <p class="mt-1 text-xs leading-relaxed text-sub">
+                        {{
+                            auth.user?.has_password === false
+                                ? 'Optional: set a password to sign in with email as well as Google.'
+                                : 'At least 8 characters with letters and numbers.'
+                        }}
+                    </p>
                 </div>
 
                 <form class="mt-6 space-y-4" novalidate @submit.prevent="savePassword">
@@ -898,21 +872,17 @@ onMounted(async () => {
                         </div>
                     </div>
 
-                    <p class="flex items-start gap-2.5 rounded-[14px] border border-line bg-surface/30 px-4 py-3 text-xs leading-relaxed text-sub">
-                        <ShieldCheck class="mt-0.5 size-3.5 shrink-0 text-accent" :stroke-width="1.75" aria-hidden="true" />
-                        <span>
-                            {{
-                                auth.user?.has_password === false
-                                    ? 'You currently sign in with Google. Setting a password is recorded in your audit trail.'
-                                    : 'Your current password is required. Changing it is recorded in your audit trail.'
-                            }}
-                        </span>
+                    <p class="rounded-[14px] border border-line bg-surface/30 px-4 py-3 text-xs leading-relaxed text-sub">
+                        {{
+                            auth.user?.has_password === false
+                                ? 'You currently sign in with Google. Setting a password is recorded in your audit trail.'
+                                : 'Your current password is required. Changing it is recorded in your audit trail.'
+                        }}
                     </p>
 
                     <div class="flex justify-end pt-1">
                         <button type="submit" class="btn btn-primary" :aria-disabled="savingPassword">
                             <Spinner v-if="savingPassword" />
-                            <KeyRound v-else class="size-4" :stroke-width="1.75" aria-hidden="true" />
                             {{ auth.user?.has_password === false ? 'Set password' : 'Update password' }}
                         </button>
                     </div>
@@ -922,16 +892,11 @@ onMounted(async () => {
             <!-- Security: 2FA & Google Sign-In -->
             <section class="card card-pad xl:col-span-2" aria-labelledby="security-auth-heading">
                 <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                    <div class="flex items-start gap-3">
-                        <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-success-soft text-success">
-                            <ShieldCheck class="size-4" :stroke-width="1.75" aria-hidden="true" />
-                        </span>
-                        <div>
-                            <h2 id="security-auth-heading" class="card-title">Two-factor authentication &amp; Google Sign-In</h2>
-                            <p class="mt-1 text-xs leading-relaxed text-sub">
-                                Protect your account with a TOTP authenticator app and manage your Google Sign-In link.
-                            </p>
-                        </div>
+                    <div>
+                        <h2 id="security-auth-heading" class="card-title">Two-factor authentication &amp; Google Sign-In</h2>
+                        <p class="mt-1 text-xs leading-relaxed text-sub">
+                            Protect your account with a TOTP authenticator app and manage your Google Sign-In link.
+                        </p>
                     </div>
                     <span
                         class="badge self-start sm:mt-1 sm:self-auto"
@@ -1033,7 +998,6 @@ onMounted(async () => {
                                             Copy
                                         </button>
                                         <button type="button" class="btn btn-ghost btn-sm" @click="downloadRecoveryCodes">
-                                            <Download class="size-3.5" aria-hidden="true" />
                                             Save .txt
                                         </button>
                                     </div>
@@ -1051,7 +1015,6 @@ onMounted(async () => {
 
                             <div class="flex flex-wrap gap-2">
                                 <button type="button" class="btn btn-secondary btn-sm" @click="openTwoFactorAction('regenerate')">
-                                    <RefreshCw class="size-3.5" aria-hidden="true" />
                                     Regenerate recovery codes
                                 </button>
                                 <button
@@ -1071,7 +1034,6 @@ onMounted(async () => {
                             </span>
                             <button type="button" class="btn btn-primary btn-sm" :disabled="startingTwoFactor" @click="beginTwoFactorSetup">
                                 <Spinner v-if="startingTwoFactor" />
-                                <ShieldCheck v-else class="size-3.5" aria-hidden="true" />
                                 Set up 2FA
                             </button>
                         </div>
@@ -1132,16 +1094,11 @@ onMounted(async () => {
             <!-- Student profile -->
             <section class="card card-pad xl:col-span-2">
                 <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                    <div class="flex items-start gap-3">
-                        <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-info-soft text-info">
-                            <GraduationCap class="size-4" :stroke-width="1.75" aria-hidden="true" />
-                        </span>
-                        <div>
-                            <h2 class="card-title">Student &amp; OJT information</h2>
-                            <p class="mt-1 text-xs leading-relaxed text-sub">
-                                Details printed on report headers and kept for your records. All fields are optional.
-                            </p>
-                        </div>
+                    <div>
+                        <h2 class="card-title">Student &amp; OJT information</h2>
+                        <p class="mt-1 text-xs leading-relaxed text-sub">
+                            Details printed on report headers and kept for your records. All fields are optional.
+                        </p>
                     </div>
                     <span class="badge badge-slate self-start sm:mt-1 sm:self-auto">
                         {{ completedFields }} of {{ STUDENT_FIELDS.length }} fields completed
@@ -1175,7 +1132,6 @@ onMounted(async () => {
                         </p>
                         <button type="submit" class="btn btn-primary" :aria-disabled="savingStudent">
                             <Spinner v-if="savingStudent" />
-                            <Save v-else class="size-4" :stroke-width="1.75" aria-hidden="true" />
                             Save student profile
                         </button>
                     </div>
@@ -1184,18 +1140,11 @@ onMounted(async () => {
 
             <!-- Duty session reminders -->
             <section class="card card-pad xl:col-span-2">
-                <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                    <div class="flex items-start gap-3">
-                        <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-warning-soft text-warning">
-                            <BellRing class="size-4" :stroke-width="1.75" aria-hidden="true" />
-                        </span>
-                        <div>
-                            <h2 class="card-title">Open-session Time Out reminders</h2>
-                            <p class="mt-1 text-xs leading-relaxed text-sub">
-                                Get notified if an open duty session is still running past your scheduled shift end in Settings.
-                            </p>
-                        </div>
-                    </div>
+                <div>
+                    <h2 class="card-title">Open-session Time Out reminders</h2>
+                    <p class="mt-1 text-xs leading-relaxed text-sub">
+                        Get notified if an open duty session is still running past your scheduled shift end in Settings.
+                    </p>
                 </div>
 
                 <form class="mt-6 grid gap-5 lg:grid-cols-2" novalidate @submit.prevent="saveReminders">
@@ -1227,7 +1176,6 @@ onMounted(async () => {
                         <div class="flex justify-end pt-1">
                             <button type="submit" class="btn btn-primary btn-sm" :disabled="savingReminders">
                                 <Spinner v-if="savingReminders" />
-                                <Save v-else class="size-3.5" aria-hidden="true" />
                                 Save email preference
                             </button>
                         </div>
@@ -1278,20 +1226,13 @@ onMounted(async () => {
 
             <!-- Data export & account deletion -->
             <section class="card card-pad xl:col-span-2" aria-labelledby="account-data-heading">
-                <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                    <div class="flex items-start gap-3">
-                        <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-surface text-fg">
-                            <Download class="size-4" :stroke-width="1.75" aria-hidden="true" />
-                        </span>
-                        <div>
-                            <h2 id="account-data-heading" class="card-title">Personal archive &amp; account deletion</h2>
-                            <p class="mt-1 text-xs leading-relaxed text-sub">
-                                Download a complete ZIP archive of all your terms, policies, attendance sessions,
-                                activity diary, calendar overrides, corrections, audit history, and profile photo — or
-                                permanently erase your account.
-                            </p>
-                        </div>
-                    </div>
+                <div>
+                    <h2 id="account-data-heading" class="card-title">Personal archive &amp; account deletion</h2>
+                    <p class="mt-1 text-xs leading-relaxed text-sub">
+                        Download a complete ZIP archive of all your terms, policies, attendance sessions,
+                        activity diary, calendar overrides, corrections, audit history, and profile photo — or
+                        permanently erase your account.
+                    </p>
                 </div>
 
                 <div class="mt-6 grid gap-4 lg:grid-cols-2">
@@ -1311,7 +1252,6 @@ onMounted(async () => {
                                 @click="downloadArchive"
                             >
                                 <Spinner v-if="exportingArchive" />
-                                <Download v-else class="size-3.5" aria-hidden="true" />
                                 {{ exportingArchive ? 'Preparing archive…' : 'Download archive (.zip)' }}
                             </button>
                         </div>
@@ -1319,10 +1259,7 @@ onMounted(async () => {
 
                     <div class="flex flex-col justify-between gap-4 rounded-[18px] border border-danger/30 bg-danger-soft/35 p-4 sm:p-5">
                         <div>
-                            <div class="flex items-center gap-2">
-                                <AlertTriangle class="size-4 text-danger" aria-hidden="true" />
-                                <p class="text-sm font-medium text-fg">Delete account permanently</p>
-                            </div>
+                            <p class="text-sm font-medium text-danger">Delete account permanently</p>
                             <p class="mt-1.5 text-xs leading-relaxed text-sub">
                                 Permanently deletes your login, student profile, avatar file, terms, policies,
                                 attendance logs, activities, corrections, and audit history. This cannot be undone.
@@ -1330,7 +1267,6 @@ onMounted(async () => {
                         </div>
                         <div class="flex justify-end border-t border-danger/20 pt-4">
                             <button type="button" class="btn btn-danger btn-sm" @click="openDeleteModal">
-                                <Trash2 class="size-3.5" aria-hidden="true" />
                                 Delete my account
                             </button>
                         </div>

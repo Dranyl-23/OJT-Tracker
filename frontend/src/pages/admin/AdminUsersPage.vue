@@ -1,6 +1,6 @@
 <script setup>
 import { ref } from 'vue';
-import { Info, RefreshCw } from '@lucide/vue';
+import { RefreshCw } from '@lucide/vue';
 import AdminUsersPanel from '@/components/AdminUsersPanel.vue';
 import PageHeader from '@/components/PageHeader.vue';
 
@@ -39,12 +39,9 @@ async function refresh() {
 
         <AdminUsersPanel ref="usersPanelRef" />
 
-        <p class="mt-4 flex items-start gap-2.5 px-1 text-xs leading-relaxed text-sub">
-            <Info class="mt-0.5 size-3.5 shrink-0 text-mute" :stroke-width="1.75" aria-hidden="true" />
-            <span>
-                Privacy boundary: only aggregate active-term progress and session totals are shown here. Individual
-                students' attendance timestamps, breaks, remarks, corrections, and daily activity entries remain private.
-            </span>
+        <p class="mt-4 px-1 text-xs leading-relaxed text-sub">
+            Privacy boundary: only aggregate active-term progress and session totals are shown here. Individual
+            students' attendance timestamps, breaks, remarks, corrections, and daily activity entries remain private.
         </p>
     </div>
 </template>

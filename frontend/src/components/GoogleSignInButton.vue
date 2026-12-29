@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { Copy, ExternalLink } from '@lucide/vue';
 import GoogleMark from '@/components/GoogleMark.vue';
 import Spinner from '@/components/Spinner.vue';
-import { getRuntimeConfig } from '@/services/config';
+import { getCachedRuntimeConfig, getRuntimeConfig } from '@/services/config';
 import { googleAuthUrl } from '@/services/endpoints';
 import { useUiStore } from '@/stores/ui';
 import { detectInAppBrowser } from '@/utils/browser';
@@ -15,10 +15,11 @@ const props = defineProps({
 });
 
 const ui = useUiStore();
-const googleEnabled = ref(false);
+const initialConfig = getCachedRuntimeConfig();
+const googleEnabled = ref(Boolean(initialConfig?.oauth?.google));
 const navigating = ref(false);
 const copied = ref(false);
-const inApp = ref({ isInApp: false, name: '' });
+const inApp = ref(typeof window !== 'undefined' ? detectInAppBrowser() : { isInApp: false, name: '' });
 const href = computed(() => googleAuthUrl({ redirect: props.redirect }));
 
 function onGoogleClick(event) {

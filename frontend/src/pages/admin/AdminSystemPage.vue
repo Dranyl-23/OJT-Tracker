@@ -1,21 +1,6 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue';
-import {
-    Activity,
-    AlertTriangle,
-    CheckCircle2,
-    Database,
-    HardDrive,
-    Megaphone,
-    Pencil,
-    Play,
-    Plus,
-    Pause,
-    RefreshCw,
-    RotateCcw,
-    Server,
-    Trash2,
-} from '@lucide/vue';
+import { RefreshCw } from '@lucide/vue';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import ErrorState from '@/components/ErrorState.vue';
@@ -395,10 +380,7 @@ onMounted(refreshAll);
                     <div class="grid gap-3 sm:grid-cols-3">
                         <div class="rounded-[18px] border border-line bg-surface/40 p-4">
                             <div class="flex items-center justify-between gap-2">
-                                <span class="inline-flex items-center gap-2 text-sm font-medium text-fg">
-                                    <Database class="size-4 text-sub" aria-hidden="true" />
-                                    Database
-                                </span>
+                                <span class="text-sm font-medium text-fg">Database</span>
                                 <span class="badge" :class="probePill(system.health.database).tone">
                                     {{ probePill(system.health.database).label }}
                                 </span>
@@ -408,10 +390,7 @@ onMounted(refreshAll);
 
                         <div class="rounded-[18px] border border-line bg-surface/40 p-4">
                             <div class="flex items-center justify-between gap-2">
-                                <span class="inline-flex items-center gap-2 text-sm font-medium text-fg">
-                                    <HardDrive class="size-4 text-sub" aria-hidden="true" />
-                                    Avatar storage
-                                </span>
+                                <span class="text-sm font-medium text-fg">Avatar storage</span>
                                 <span class="badge" :class="probePill(system.health.storage).tone">
                                     {{ probePill(system.health.storage).label }}
                                 </span>
@@ -421,10 +400,7 @@ onMounted(refreshAll);
 
                         <div class="rounded-[18px] border border-line bg-surface/40 p-4">
                             <div class="flex items-center justify-between gap-2">
-                                <span class="inline-flex items-center gap-2 text-sm font-medium text-fg">
-                                    <Server class="size-4 text-sub" aria-hidden="true" />
-                                    Redis
-                                </span>
+                                <span class="text-sm font-medium text-fg">Redis</span>
                                 <span class="badge" :class="probePill(system.health.redis).tone">
                                     {{ probePill(system.health.redis).label }}
                                 </span>
@@ -509,7 +485,6 @@ onMounted(refreshAll);
                             @click="retryAllJobs"
                         >
                             <Spinner v-if="actingKey === 'jobs:retry-all'" />
-                            <RotateCcw v-else class="size-3.5" aria-hidden="true" />
                             Retry all
                         </button>
                         <button
@@ -518,7 +493,6 @@ onMounted(refreshAll);
                             :disabled="actingKey !== null"
                             @click="flushConfirmOpen = true"
                         >
-                            <Trash2 class="size-3.5" aria-hidden="true" />
                             Flush all
                         </button>
                     </div>
@@ -528,11 +502,7 @@ onMounted(refreshAll);
                     v-if="failedJobs.length === 0"
                     title="No failed jobs"
                     description="Your background queue worker has zero dead-lettered jobs right now."
-                >
-                    <template #icon>
-                        <CheckCircle2 class="size-6 text-success" aria-hidden="true" />
-                    </template>
-                </EmptyState>
+                />
 
                 <ul v-else class="divide-y divide-line">
                     <li v-for="job in failedJobs" :key="job.uuid" class="p-5 sm:p-6">
@@ -572,7 +542,6 @@ onMounted(refreshAll);
                                     @click="retryJob(job)"
                                 >
                                     <Spinner v-if="actingKey === `job:${job.uuid}:retry`" />
-                                    <RotateCcw v-else class="size-3.5" aria-hidden="true" />
                                     Retry
                                 </button>
                                 <button
@@ -582,7 +551,6 @@ onMounted(refreshAll);
                                     @click="deleteJob(job)"
                                 >
                                     <Spinner v-if="actingKey === `job:${job.uuid}:delete`" />
-                                    <Trash2 v-else class="size-3.5" aria-hidden="true" />
                                     Delete
                                 </button>
                             </div>
@@ -626,7 +594,6 @@ onMounted(refreshAll);
                         </p>
                     </div>
                     <button type="button" class="btn btn-primary btn-sm" @click="openCreateModal">
-                        <Plus class="size-3.5" aria-hidden="true" />
                         New announcement
                     </button>
                 </div>
@@ -643,11 +610,7 @@ onMounted(refreshAll);
                     v-else-if="announcements.length === 0"
                     title="No announcements yet"
                     description="Create a banner whenever you want to notify interns about maintenance windows or new releases."
-                >
-                    <template #icon>
-                        <Megaphone class="size-6" aria-hidden="true" />
-                    </template>
-                </EmptyState>
+                />
 
                 <ul v-else class="divide-y divide-line">
                     <li v-for="item in announcements" :key="item.id" class="p-5 sm:p-6">
@@ -687,8 +650,6 @@ onMounted(refreshAll);
                                     @click="toggleAnnouncementActive(item)"
                                 >
                                     <Spinner v-if="actingKey === `ann:${item.id}:toggle`" />
-                                    <Pause v-else-if="item.is_active" class="size-3.5" aria-hidden="true" />
-                                    <Play v-else class="size-3.5" aria-hidden="true" />
                                     {{ item.is_active ? 'Pause' : 'Activate' }}
                                 </button>
                                 <button
@@ -697,7 +658,6 @@ onMounted(refreshAll);
                                     :disabled="actingKey !== null"
                                     @click="openEditModal(item)"
                                 >
-                                    <Pencil class="size-3.5" aria-hidden="true" />
                                     Edit
                                 </button>
                                 <button
@@ -706,7 +666,6 @@ onMounted(refreshAll);
                                     :disabled="actingKey !== null"
                                     @click="deleteAnnouncementTarget = item"
                                 >
-                                    <Trash2 class="size-3.5" aria-hidden="true" />
                                     Delete
                                 </button>
                             </div>

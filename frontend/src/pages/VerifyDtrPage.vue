@@ -3,14 +3,8 @@ import { computed, onMounted, ref } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
 import {
     AlertTriangle,
-    CalendarDays,
-    CheckCircle2,
     Clock,
-    FileCheck2,
-    Info,
     Moon,
-    NotebookPen,
-    Printer,
     RotateCcw,
     ShieldAlert,
     ShieldCheck,
@@ -155,15 +149,9 @@ onMounted(load);
 </script>
 
 <template>
-    <div class="relative min-h-screen bg-bg text-fg">
-        <!-- Ambient background glow -->
-        <div class="pointer-events-none fixed inset-0 z-0 overflow-hidden print:hidden" aria-hidden="true">
-            <div class="glow-warm absolute -top-40 right-[-8%] size-[480px] rounded-full opacity-60 blur-3xl"></div>
-            <div class="glow-cool absolute bottom-[-18%] left-[-6%] size-[460px] rounded-full opacity-55 blur-3xl"></div>
-        </div>
-
+    <div class="app-mint-wash relative min-h-screen text-fg">
         <!-- Sticky top header -->
-        <header class="sticky top-0 z-20 border-b border-line bg-bg/85 backdrop-blur-xl print:static print:border-b print:bg-white">
+        <header class="sticky top-0 z-20 border-b border-line bg-bg/92 backdrop-blur-md print:static print:border-b print:bg-white">
             <div class="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
                 <RouterLink :to="{ name: 'landing' }" class="flex min-w-0 items-center gap-2.5">
                     <BrandMark class="size-8 shrink-0" />
@@ -230,7 +218,7 @@ onMounted(load);
                 <!-- Status banner: Approved certificate -->
                 <section
                     v-if="data.effective_status === 'approved' && data.review"
-                    class="rounded-[22px] border border-success/35 bg-success-soft/80 p-5 shadow-[var(--card-shadow)] sm:p-6"
+                    class="rounded-[14px] border border-success/35 bg-success-soft/80 p-5 sm:p-6"
                     role="status"
                 >
                     <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
@@ -267,7 +255,6 @@ onMounted(load);
                             class="btn btn-secondary btn-sm shrink-0 print:hidden"
                             @click="printPage"
                         >
-                            <Printer class="size-3.5" aria-hidden="true" />
                             Print receipt
                         </button>
                     </div>
@@ -276,7 +263,7 @@ onMounted(load);
                 <!-- Status banner: Returned / rejected -->
                 <section
                     v-else-if="data.effective_status === 'rejected' && data.review"
-                    class="rounded-[22px] border border-warning/35 bg-warning-soft/80 p-5 sm:p-6"
+                    class="rounded-[14px] border border-warning/35 bg-warning-soft/80 p-5 sm:p-6"
                     role="status"
                 >
                     <div class="flex items-start gap-3.5">
@@ -309,7 +296,7 @@ onMounted(load);
                 <!-- Status banner: Revoked -->
                 <section
                     v-else-if="data.effective_status === 'revoked'"
-                    class="rounded-[22px] border border-line-strong bg-surface/70 p-5 sm:p-6"
+                    class="rounded-[14px] border border-line-strong bg-surface/70 p-5 sm:p-6"
                     role="status"
                 >
                     <div class="flex items-start gap-3">
@@ -327,7 +314,7 @@ onMounted(load);
                 <!-- Status banner: Expired -->
                 <section
                     v-else-if="data.effective_status === 'expired'"
-                    class="rounded-[22px] border border-warning/35 bg-warning-soft/75 p-5 sm:p-6"
+                    class="rounded-[14px] border border-warning/35 bg-warning-soft/75 p-5 sm:p-6"
                     role="status"
                 >
                     <div class="flex items-start gap-3">
@@ -346,7 +333,7 @@ onMounted(load);
                 <!-- Status banner: Stale snapshot warning -->
                 <section
                     v-else-if="data.is_stale"
-                    class="rounded-[22px] border border-danger/35 bg-danger-soft/80 p-5 sm:p-6"
+                    class="rounded-[14px] border border-danger/35 bg-danger-soft/80 p-5 sm:p-6"
                     role="alert"
                 >
                     <div class="flex items-start gap-3">
@@ -456,10 +443,7 @@ onMounted(load);
                 <!-- AM/PM DTR table -->
                 <section class="card overflow-hidden" aria-labelledby="verify-dtr-heading">
                     <div class="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4 sm:px-6">
-                        <div class="flex items-center gap-2">
-                            <CalendarDays class="size-4 text-accent" :stroke-width="1.75" aria-hidden="true" />
-                            <h2 id="verify-dtr-heading" class="card-title">Daily Time Record (AM / PM)</h2>
-                        </div>
+                        <h2 id="verify-dtr-heading" class="card-title">Daily Time Record (AM / PM)</h2>
                         <button
                             v-if="hiddenBlankDaysCount > 0"
                             type="button"
@@ -538,10 +522,7 @@ onMounted(load);
                     aria-labelledby="verify-activities-heading"
                 >
                     <div class="flex items-center justify-between gap-3 border-b border-line px-5 py-4 sm:px-6">
-                        <div class="flex items-center gap-2">
-                            <NotebookPen class="size-4 text-accent" :stroke-width="1.75" aria-hidden="true" />
-                            <h2 id="verify-activities-heading" class="card-title">Logged daily activities</h2>
-                        </div>
+                        <h2 id="verify-activities-heading" class="card-title">Logged daily activities</h2>
                         <span class="badge badge-slate tabular-nums">
                             {{ data.packet.totals.activities_logged }}
                             {{ data.packet.totals.activities_logged === 1 ? 'entry' : 'entries' }}
@@ -582,20 +563,15 @@ onMounted(load);
                     class="card card-pad print:hidden"
                     aria-labelledby="sign-off-heading"
                 >
-                    <div class="flex items-start gap-3">
-                        <span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent">
-                            <FileCheck2 class="size-5" aria-hidden="true" />
-                        </span>
-                        <div>
-                            <h2 id="sign-off-heading" class="text-lg font-medium tracking-[-0.025em] text-fg">
-                                Supervisor sign-off
-                            </h2>
-                            <p class="mt-1 text-xs leading-relaxed text-sub">
-                                Approving marks all {{ data.packet.totals.sessions }} completed session(s) above as
-                                <strong class="font-medium text-fg">Verified</strong> and prints your name, title,
-                                timestamp, and reference ID on the trainee's exported PH DTR PDF.
-                            </p>
-                        </div>
+                    <div>
+                        <h2 id="sign-off-heading" class="text-lg font-medium tracking-[-0.025em] text-fg">
+                            Supervisor sign-off
+                        </h2>
+                        <p class="mt-1 text-xs leading-relaxed text-sub">
+                            Approving marks all {{ data.packet.totals.sessions }} completed session(s) above as
+                            <strong class="font-medium text-fg">Verified</strong> and prints your name, title,
+                            timestamp, and reference ID on the trainee's exported PH DTR PDF.
+                        </p>
                     </div>
 
                     <div
@@ -699,7 +675,6 @@ onMounted(load);
                                 @click="submit('reject')"
                             >
                                 <Spinner v-if="submittingDecision === 'reject'" />
-                                <RotateCcw v-else class="size-4" aria-hidden="true" />
                                 Return for revision
                             </button>
                             <button
@@ -708,7 +683,6 @@ onMounted(load);
                                 :disabled="submittingDecision !== null"
                             >
                                 <Spinner v-if="submittingDecision === 'approve'" />
-                                <CheckCircle2 v-else class="size-4" aria-hidden="true" />
                                 Approve &amp; Sign Off
                             </button>
                         </div>
@@ -716,12 +690,9 @@ onMounted(load);
                 </section>
 
                 <!-- Footer integrity note -->
-                <p class="flex items-start gap-2.5 px-1 text-xs leading-relaxed text-sub">
-                    <Info class="mt-0.5 size-3.5 shrink-0 text-mute" :stroke-width="1.75" aria-hidden="true" />
-                    <span>
-                        All hours above are computed server-side in integer minutes using immutable policy snapshots.
-                        If any verified session is later edited by the trainee, its verification status automatically resets to unverified.
-                    </span>
+                <p class="px-1 text-xs leading-relaxed text-sub">
+                    All hours above are computed server-side in integer minutes using immutable policy snapshots.
+                    If any verified session is later edited by the trainee, its verification status automatically resets to unverified.
                 </p>
             </div>
         </main>

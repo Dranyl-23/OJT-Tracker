@@ -1,6 +1,6 @@
 <script setup>
 import { computed, reactive, ref, watch } from 'vue';
-import { BookmarkPlus, NotebookPen, Square, X } from '@lucide/vue';
+import { X } from '@lucide/vue';
 import Spinner from '@/components/Spinner.vue';
 import UiModal from '@/components/UiModal.vue';
 import { useAuthStore } from '@/stores/auth';
@@ -104,18 +104,14 @@ function submit() {
 
             <div class="rounded-[18px] border border-line bg-surface/40 p-4">
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                    <div class="flex items-center gap-2">
-                        <NotebookPen class="size-4 text-accent" :stroke-width="1.75" aria-hidden="true" />
-                        <p class="text-sm font-medium text-fg">Log today's activity <span class="font-normal text-sub">(optional)</span></p>
-                    </div>
+                    <p class="text-sm font-medium text-fg">Log today's activity <span class="font-normal text-sub">(optional)</span></p>
                     <button
                         v-if="form.activity_title.trim()"
                         type="button"
-                        class="inline-flex items-center gap-1 rounded-full border border-line bg-card px-2.5 py-1 text-[11px] font-medium text-sub transition hover:border-line-strong hover:text-fg"
+                        class="inline-flex items-center rounded-full border border-line bg-card px-2.5 py-1 text-[11px] font-medium text-sub transition hover:border-line-strong hover:text-fg"
                         @click="saveCurrentAsTemplate"
                     >
-                        <BookmarkPlus class="size-3 text-accent" aria-hidden="true" />
-                        {{ templateSavedNotice ? 'Saved template' : 'Save quick chip' }}
+                        {{ templateSavedNotice ? 'Saved template' : '+ Save quick chip' }}
                     </button>
                 </div>
 
@@ -204,7 +200,6 @@ function submit() {
             <button type="button" class="btn btn-secondary" :disabled="loading" @click="open = false">Cancel</button>
             <button type="submit" form="time-out-quick-form" class="btn btn-danger" :disabled="loading">
                 <Spinner v-if="loading" />
-                <Square v-else class="size-3.5" aria-hidden="true" />
                 {{ form.activity_title.trim() ? 'Time out & log activity' : 'Time out' }}
             </button>
         </template>

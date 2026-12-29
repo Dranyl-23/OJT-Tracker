@@ -1,18 +1,6 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue';
-import {
-    Archive,
-    ArchiveRestore,
-    Check,
-    History,
-    Info,
-    Layers,
-    Pencil,
-    Plus,
-    RotateCcw,
-    Save,
-    ShieldCheck,
-} from '@lucide/vue';
+import { Check } from '@lucide/vue';
 import ErrorState from '@/components/ErrorState.vue';
 import LoadingState from '@/components/LoadingState.vue';
 import PageHeader from '@/components/PageHeader.vue';
@@ -463,19 +451,13 @@ onMounted(load);
             <!-- OJT Terms & Practicum Archiving -->
             <section id="terms" class="card card-pad">
                 <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                    <div class="flex items-start gap-3">
-                        <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-surface text-fg">
-                            <Layers class="size-4" :stroke-width="1.75" aria-hidden="true" />
-                        </span>
-                        <div>
-                            <h2 class="card-title">OJT terms &amp; archiving</h2>
-                            <p class="mt-1 text-xs leading-relaxed text-sub">
-                                Keep separate practicums or internship placements isolated with their own policies, attendance logs, activities, and reports. Archived terms stay readable forever as read-only portfolios.
-                            </p>
-                        </div>
+                    <div>
+                        <h2 class="card-title">OJT terms &amp; archiving</h2>
+                        <p class="mt-1 text-xs leading-relaxed text-sub">
+                            Keep separate practicums or internship placements isolated with their own policies, attendance logs, activities, and reports. Archived terms stay readable forever as read-only portfolios.
+                        </p>
                     </div>
                     <button type="button" class="btn btn-primary btn-sm shrink-0 self-start" @click="openCreateTerm">
-                        <Plus class="size-4" aria-hidden="true" />
                         New OJT term
                     </button>
                 </div>
@@ -543,7 +525,6 @@ onMounted(load);
                                 class="btn btn-ghost btn-sm"
                                 @click="openEditTerm(term)"
                             >
-                                <Pencil class="size-3.5" aria-hidden="true" />
                                 Edit
                             </button>
                             <button
@@ -553,7 +534,6 @@ onMounted(load);
                                 :disabled="termActingId === term.id"
                                 @click="confirmArchiveTarget = term"
                             >
-                                <Archive class="size-3.5" aria-hidden="true" />
                                 Archive
                             </button>
                             <button
@@ -563,7 +543,6 @@ onMounted(load);
                                 :disabled="termActingId === term.id"
                                 @click="reopenSelectedTerm(term)"
                             >
-                                <ArchiveRestore class="size-3.5" aria-hidden="true" />
                                 Reopen
                             </button>
                         </div>
@@ -573,7 +552,6 @@ onMounted(load);
 
             <!-- How versioning works -->
             <div class="notice sm:text-[13px]">
-                <ShieldCheck class="mt-0.5 size-4 shrink-0 text-accent" :stroke-width="1.75" aria-hidden="true" />
                 <span>
                     You are editing <strong class="font-medium text-fg">policy v{{ active.version }}</strong> (active since {{ formatDateTime(active.created_at, tz) }} in {{ tz }}).
                     Saving changed values creates <strong class="font-medium text-fg">v{{ active.version + 1 }}</strong> and keeps older versions untouched.
@@ -587,14 +565,9 @@ onMounted(load);
                     <!-- Left: requirement & schedule -->
                     <div class="space-y-4 sm:space-y-5">
                         <section class="card card-pad">
-                            <div class="flex items-start gap-3">
-                                <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent">
-                                    <Check class="size-4" :stroke-width="1.75" aria-hidden="true" />
-                                </span>
-                                <div>
-                                    <h2 class="card-title">Requirement &amp; schedule</h2>
-                                    <p class="mt-1 text-xs leading-relaxed text-sub">How many hours you need and when you are expected on duty.</p>
-                                </div>
+                            <div>
+                                <h2 class="card-title">Requirement &amp; schedule</h2>
+                                <p class="mt-1 text-xs leading-relaxed text-sub">How many hours you need and when you are expected on duty.</p>
                             </div>
 
                             <div class="mt-6 grid gap-4 sm:grid-cols-2">
@@ -843,16 +816,11 @@ onMounted(load);
                     <!-- Right: summary + actions -->
                     <div class="space-y-4 sm:space-y-5">
                         <section class="card card-pad xl:sticky xl:top-6">
-                            <div class="flex items-start justify-between gap-3">
-                                <div>
-                                    <p class="eyebrow">Active policy</p>
-                                    <h2 class="mt-2 text-xl leading-none font-medium tracking-[-0.035em] text-fg">
-                                        Version v{{ active.version }}
-                                    </h2>
-                                </div>
-                                <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent">
-                                    <ShieldCheck class="size-4" :stroke-width="1.75" aria-hidden="true" />
-                                </span>
+                            <div>
+                                <p class="eyebrow">Active policy</p>
+                                <h2 class="mt-2 text-xl leading-none font-medium tracking-[-0.035em] text-fg">
+                                    Version v{{ active.version }}
+                                </h2>
                             </div>
                             <p class="mt-2 text-xs text-sub">Saved {{ formatDateTime(active.created_at, tz) }}</p>
 
@@ -909,16 +877,13 @@ onMounted(load);
                                     :disabled="saving || loading || ojt.isViewingArchived"
                                 >
                                     <Spinner v-if="saving" />
-                                    <Save v-else class="size-4" :stroke-width="1.75" aria-hidden="true" />
                                     {{ ojt.isViewingArchived ? 'Archived term is read-only' : saving ? 'Saving…' : 'Save as new policy version' }}
                                 </button>
                                 <button type="button" class="btn btn-secondary w-full" :disabled="saving" @click="requestReset">
-                                    <RotateCcw class="size-4" :stroke-width="1.75" aria-hidden="true" />
                                     Reset form to active policy
                                 </button>
-                                <p class="mt-1 flex items-start gap-2 text-xs leading-relaxed text-sub">
-                                    <Info class="mt-0.5 size-3.5 shrink-0 text-mute" :stroke-width="1.75" aria-hidden="true" />
-                                    <span>If nothing changed, no new version is created. Past sessions keep the policy they were recorded under.</span>
+                                <p class="mt-1 text-xs leading-relaxed text-sub">
+                                    If nothing changed, no new version is created. Past sessions keep the policy they were recorded under.
                                 </p>
                             </div>
                         </section>
@@ -928,16 +893,11 @@ onMounted(load);
 
             <!-- Version history -->
             <section class="card overflow-hidden">
-                <div class="flex items-start gap-3 px-5 py-4 sm:px-6">
-                    <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-surface text-sub">
-                        <History class="size-4" :stroke-width="1.75" aria-hidden="true" />
-                    </span>
-                    <div>
-                        <h2 class="card-title">Policy version history</h2>
-                        <p class="mt-1 text-xs leading-relaxed text-sub">
-                            Immutable snapshots, newest first. {{ history.length }} version{{ history.length === 1 ? '' : 's' }}.
-                        </p>
-                    </div>
+                <div class="px-5 py-4 sm:px-6">
+                    <h2 class="card-title">Policy version history</h2>
+                    <p class="mt-1 text-xs leading-relaxed text-sub">
+                        Immutable snapshots, newest first. {{ history.length }} version{{ history.length === 1 ? '' : 's' }}.
+                    </p>
                 </div>
 
                 <div class="overflow-x-auto border-t border-line">

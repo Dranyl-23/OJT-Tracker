@@ -1,6 +1,6 @@
 <script setup>
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { getRuntimeConfig } from '@/services/config';
+import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { getCachedRuntimeConfig, getRuntimeConfig } from '@/services/config';
 import { useUiStore } from '@/stores/ui';
 
 const props = defineProps({
@@ -12,9 +12,10 @@ const props = defineProps({
 const emit = defineEmits(['update:modelValue', 'ready']);
 
 const ui = useUiStore();
+const initialConfig = getCachedRuntimeConfig();
 const container = ref(null);
-const enabled = ref(false);
-const siteKey = ref('');
+const enabled = ref(Boolean(initialConfig?.turnstile?.enabled && initialConfig?.turnstile?.site_key));
+const siteKey = ref(initialConfig?.turnstile?.site_key || '');
 const loadError = ref('');
 let widgetId = null;
 
@@ -111,8 +112,10 @@ onMounted(async () => {
     if (config?.turnstile?.enabled && config?.turnstile?.site_key) {
         enabled.value = true;
         siteKey.value = config.turnstile.site_key;
+        await nextTick();
         await renderWidget();
     } else {
+        enabled.value = false;
         emit('ready', false);
     }
 });

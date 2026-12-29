@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { BellRing, Coffee, Info, Play, Square, Timer } from '@lucide/vue';
+import { BellRing } from '@lucide/vue';
 import EmptyState from '@/components/EmptyState.vue';
 import ErrorState from '@/components/ErrorState.vue';
 import LoadingState from '@/components/LoadingState.vue';
@@ -171,13 +171,9 @@ onBeforeUnmount(() => {
                     <div class="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
                         <div class="min-w-0">
                             <div class="flex flex-wrap items-center gap-2">
-                                <span class="badge badge-emerald">
-                                    <span class="size-1.5 animate-pulse rounded-full bg-success" aria-hidden="true"></span>
-                                    On duty
-                                </span>
+                                <span class="badge badge-emerald">On duty</span>
                                 <span v-if="active.is_late" class="badge badge-amber">Late arrival</span>
                                 <span v-if="openBreak" class="badge badge-amber">
-                                    <Coffee class="size-3.5" aria-hidden="true" />
                                     On break
                                 </span>
                             </div>
@@ -221,7 +217,6 @@ onBeforeUnmount(() => {
                                 :disabled="acting || ojt.isViewingArchived"
                                 @click="startBreak"
                             >
-                                <Coffee class="size-4" aria-hidden="true" />
                                 Start break
                             </button>
                             <button
@@ -231,7 +226,6 @@ onBeforeUnmount(() => {
                                 :disabled="acting || ojt.isViewingArchived"
                                 @click="endBreak"
                             >
-                                <Play class="size-4" aria-hidden="true" />
                                 End break ({{ formatElapsed(openBreakSeconds) }})
                             </button>
                             <button
@@ -240,7 +234,6 @@ onBeforeUnmount(() => {
                                 :disabled="acting || ojt.isViewingArchived"
                                 @click="confirmingTimeOut = true"
                             >
-                                <Square class="size-3.5" aria-hidden="true" />
                                 {{ acting ? 'Please wait…' : 'Time out' }}
                             </button>
                         </div>
@@ -248,7 +241,6 @@ onBeforeUnmount(() => {
 
                     <!-- Policy notes on breaks -->
                     <div class="notice relative mt-7">
-                        <Info class="mt-0.5 size-4 shrink-0 text-mute" :stroke-width="1.75" aria-hidden="true" />
                         <span v-if="policy?.break_policy === 'fixed'">
                             Your policy deducts a fixed break of {{ policy.fixed_break_minutes }} minutes
                             {{ policy.breaks_deductible ? '(unpaid, deducted at time out, capped at session length)' : '(recorded but not deducted)' }}.
@@ -288,10 +280,7 @@ onBeforeUnmount(() => {
                 <div v-else class="relative p-5 sm:p-6">
                     <div class="flex flex-col items-start gap-6 lg:flex-row lg:items-end lg:justify-between">
                         <div class="max-w-3xl">
-                            <span class="badge badge-slate">
-                                <span class="size-1.5 rounded-full bg-mute" aria-hidden="true"></span>
-                                Off duty
-                            </span>
+                            <span class="badge badge-slate">Off duty</span>
                             <h2
                                 class="mt-4 text-[clamp(1.7rem,3vw,2.35rem)] leading-[1.06] font-medium tracking-[-0.045em] text-fg"
                             >
@@ -315,7 +304,6 @@ onBeforeUnmount(() => {
                             :disabled="acting || ojt.isViewingArchived"
                             @click="timeIn"
                         >
-                            <Play class="size-4" aria-hidden="true" />
                             {{ ojt.isViewingArchived ? 'Archived term (read-only)' : acting ? 'Timing in…' : 'Time in now' }}
                         </button>
                     </div>
@@ -324,14 +312,9 @@ onBeforeUnmount(() => {
 
             <!-- Today's sessions -->
             <section class="card overflow-hidden">
-                <div class="flex items-center justify-between gap-3 px-5 py-4 sm:px-6">
-                    <div>
-                        <h2 class="card-title">Today's sessions</h2>
-                        <p class="mt-0.5 text-xs text-sub">{{ todayLabel }} <span class="text-mute">·</span> times shown in {{ tz }}</p>
-                    </div>
-                    <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-surface/70 text-sub">
-                        <Timer class="size-[17px]" :stroke-width="1.75" aria-hidden="true" />
-                    </span>
+                <div class="px-5 py-4 sm:px-6">
+                    <h2 class="card-title">Today's sessions</h2>
+                    <p class="mt-0.5 text-xs text-sub">{{ todayLabel }} <span class="text-mute">·</span> times shown in {{ tz }}</p>
                 </div>
 
                 <EmptyState

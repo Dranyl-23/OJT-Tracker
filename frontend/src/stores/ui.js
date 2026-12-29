@@ -73,10 +73,10 @@ export const useUiStore = defineStore('ui', {
             this.theme = theme;
             document.documentElement.classList.toggle('dark', theme === 'dark');
             document.documentElement.style.colorScheme = theme;
-            document.documentElement.style.backgroundColor = theme === 'dark' ? '#000000' : '#f4f1ea';
+            document.documentElement.style.backgroundColor = theme === 'dark' ? '#141414' : '#ffffff';
             document
                 .querySelector('meta[name="theme-color"]')
-                ?.setAttribute('content', theme === 'dark' ? '#000000' : '#f4f1ea');
+                ?.setAttribute('content', theme === 'dark' ? '#141414' : '#ffffff');
             try {
                 localStorage.setItem('ojt-theme', theme);
             } catch {

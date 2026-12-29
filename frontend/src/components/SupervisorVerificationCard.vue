@@ -1,14 +1,6 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue';
-import {
-    AlertTriangle,
-    Check,
-    Copy,
-    ExternalLink,
-    Link2,
-    ShieldCheck,
-    XCircle,
-} from '@lucide/vue';
+import { Check, Copy, ExternalLink } from '@lucide/vue';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import Spinner from '@/components/Spinner.vue';
 import UiModal from '@/components/UiModal.vue';
@@ -169,10 +161,7 @@ onMounted(fetchList);
     <section class="card overflow-hidden" aria-labelledby="supervisor-verification-heading">
         <div class="flex flex-col gap-3 border-b border-line px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
             <div>
-                <div class="flex items-center gap-2">
-                    <ShieldCheck class="size-4 text-accent" :stroke-width="1.75" aria-hidden="true" />
-                    <h2 id="supervisor-verification-heading" class="card-title">Supervisor DTR verification</h2>
-                </div>
+                <h2 id="supervisor-verification-heading" class="card-title">Supervisor DTR verification</h2>
                 <p class="mt-1 text-xs leading-relaxed text-sub">
                     Generate a revocable, no-login link for the selected period so your supervisor or OJT adviser can review and digitally sign off your DTR.
                 </p>
@@ -183,7 +172,6 @@ onMounted(fetchList);
                 :disabled="!canCreate"
                 @click="openCreateModal"
             >
-                <Link2 class="size-3.5" aria-hidden="true" />
                 Request supervisor sign-off
             </button>
         </div>
@@ -235,8 +223,7 @@ onMounted(fetchList);
 
                         <p v-else-if="item.effective_status === 'pending'" class="mt-1.5 text-xs text-sub">
                             <template v-if="item.is_stale">
-                                <span class="inline-flex items-center gap-1 font-medium text-danger">
-                                    <AlertTriangle class="size-3" aria-hidden="true" />
+                                <span class="font-medium text-danger">
                                     Covered records were edited after this link was created — revoke and generate a fresh link.
                                 </span>
                             </template>
@@ -262,7 +249,6 @@ onMounted(fetchList);
                             @click="revokeTarget = item"
                         >
                             <Spinner v-if="actingKey === `revoke:${item.id}`" />
-                            <XCircle v-else class="size-3.5" aria-hidden="true" />
                             Revoke
                         </button>
                     </div>

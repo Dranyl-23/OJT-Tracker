@@ -1,16 +1,6 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue';
-import {
-    ArrowLeft,
-    ArrowRight,
-    BellRing,
-    Check,
-    Clock,
-    GraduationCap,
-    Smartphone,
-    Sparkles,
-    X,
-} from '@lucide/vue';
+import { Check } from '@lucide/vue';
 import Spinner from '@/components/Spinner.vue';
 import UiSelect from '@/components/UiSelect.vue';
 import { errorMessage, fieldErrors } from '@/services/api';
@@ -91,9 +81,9 @@ const browserSupported = isBrowserNotificationSupported();
 const browserAlertsOn = ref(isBrowserReminderEnabled());
 
 const stepMeta = computed(() => [
-    { num: 1, label: 'OJT info', icon: GraduationCap },
-    { num: 2, label: 'Hours & schedule', icon: Clock },
-    { num: 3, label: 'Reminders & app', icon: BellRing },
+    { num: 1, label: 'OJT info' },
+    { num: 2, label: 'Hours & schedule' },
+    { num: 3, label: 'Reminders & app' },
 ]);
 
 function toggleWorkday(day) {
@@ -328,7 +318,6 @@ onMounted(init);
             <div class="flex flex-wrap items-start justify-between gap-3">
                 <div>
                     <span class="badge badge-indigo">
-                        <Sparkles class="size-3.5" aria-hidden="true" />
                         Quick start · Step {{ step }} of 3
                     </span>
                     <h2 id="onboarding-wizard-heading" class="mt-3 text-xl font-medium tracking-[-0.03em] text-fg sm:text-2xl">
@@ -346,7 +335,6 @@ onMounted(init);
                     :disabled="skipping || saving"
                     @click="skipWizard"
                 >
-                    <X class="size-3.5" aria-hidden="true" />
                     Skip for now
                 </button>
             </div>
@@ -370,7 +358,6 @@ onMounted(init);
                     @click="step = item.num"
                 >
                     <Check v-if="step > item.num" class="size-3.5" aria-hidden="true" />
-                    <component :is="item.icon" v-else class="size-3.5" aria-hidden="true" />
                     <span>{{ item.num }}. {{ item.label }}</span>
                 </button>
             </div>
@@ -433,7 +420,6 @@ onMounted(init);
                     <button type="submit" class="btn btn-primary btn-sm" :disabled="saving">
                         <Spinner v-if="saving" />
                         <span>Continue to schedule</span>
-                        <ArrowRight class="size-3.5" aria-hidden="true" />
                     </button>
                 </div>
             </form>
@@ -546,13 +532,11 @@ onMounted(init);
 
                 <div class="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-4">
                     <button type="button" class="btn btn-secondary btn-sm" @click="step = 1">
-                        <ArrowLeft class="size-3.5" aria-hidden="true" />
                         Back
                     </button>
                     <button type="submit" class="btn btn-primary btn-sm" :disabled="saving || loadingSettings">
                         <Spinner v-if="saving" />
                         <span>Save &amp; continue</span>
-                        <ArrowRight class="size-3.5" aria-hidden="true" />
                     </button>
                 </div>
             </form>
@@ -604,7 +588,6 @@ onMounted(init);
                                 :disabled="pwa.installing"
                                 @click="pwa.promptInstall()"
                             >
-                                <Smartphone class="size-3.5" aria-hidden="true" />
                                 Install app
                             </button>
                             <button
@@ -613,7 +596,6 @@ onMounted(init);
                                 class="btn btn-secondary btn-sm"
                                 @click="toggleBrowserAlerts"
                             >
-                                <BellRing class="size-3.5" aria-hidden="true" />
                                 {{ browserAlertsOn ? 'Browser alerts enabled' : 'Enable browser alerts' }}
                             </button>
                         </div>
@@ -622,12 +604,10 @@ onMounted(init);
 
                 <div class="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-4">
                     <button type="button" class="btn btn-secondary btn-sm" @click="step = 2">
-                        <ArrowLeft class="size-3.5" aria-hidden="true" />
                         Back
                     </button>
                     <button type="button" class="btn btn-primary btn-sm" :disabled="saving" @click="finishWizard">
                         <Spinner v-if="saving" />
-                        <Check v-else class="size-3.5" aria-hidden="true" />
                         Finish setup
                     </button>
                 </div>

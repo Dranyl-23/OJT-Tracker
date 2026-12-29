@@ -1,7 +1,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { RouterLink } from 'vue-router';
-import { ArrowRight, Heart, Pencil, Sparkles, Star, X } from '@lucide/vue';
+import { Star, X } from '@lucide/vue';
 import gsap from 'gsap';
 import { useModalStack } from '@/composables/useModalStack';
 
@@ -31,8 +31,8 @@ let launchTimers = [];
 let resizeHandler = null;
 let tiltCleanups = [];
 
-const PALETTE_LIGHT = ['#b34e1f', '#e06c38', '#f59e0b', '#15803d', '#fb923c', '#161513'];
-const PALETTE_DARK = ['#e06c38', '#fb923c', '#fbbf24', '#34d399', '#f4f1ea', '#f97316'];
+const PALETTE_LIGHT = ['#00ec97', '#047857', '#171717', '#38bdf8', '#f59e0b', '#00c076'];
+const PALETTE_DARK = ['#00ec97', '#34d399', '#ffffff', '#38bdf8', '#fbbf24', '#65fbaa'];
 
 const thankYouName = computed(() => {
     const raw = String(props.review?.display_name || '').trim();
@@ -427,8 +427,7 @@ onBeforeUnmount(() => {
 
                     <!-- Top bar -->
                     <div class="relative z-10 flex items-center justify-between gap-3 px-5 pt-5 sm:px-7 sm:pt-6">
-                        <span class="inline-flex items-center gap-1.5 rounded-full border border-accent/30 bg-accent-soft/85 px-3 py-1 text-[11px] font-medium text-accent">
-                            <Sparkles class="size-3.5" aria-hidden="true" />
+                        <span class="inline-flex items-center rounded-full border border-accent/30 bg-accent-soft/85 px-3 py-1 text-[11px] font-medium text-accent">
                             {{ isUpdate ? 'Review updated' : 'Thank you for sharing' }}
                         </span>
                         <button
@@ -475,9 +474,6 @@ onBeforeUnmount(() => {
                                         class="seal-svg-check"
                                     />
                                 </svg>
-                                <span class="seal-heart absolute -top-1 -right-1 flex size-7 items-center justify-center rounded-full border-2 border-card bg-accent text-white shadow-sm">
-                                    <Heart class="size-3.5 fill-current" aria-hidden="true" />
-                                </span>
                             </button>
                         </div>
 
@@ -578,7 +574,6 @@ onBeforeUnmount(() => {
                             class="btn btn-secondary btn-sm w-full sm:w-auto"
                             @click.stop="triggerCelebrateButton"
                         >
-                            <Sparkles class="size-3.5 text-accent" aria-hidden="true" />
                             Celebrate again
                         </button>
 
@@ -589,7 +584,6 @@ onBeforeUnmount(() => {
                                 class="btn btn-ghost btn-sm w-full sm:w-auto"
                                 @click.stop="editReview"
                             >
-                                <Pencil class="size-3.5" aria-hidden="true" />
                                 Edit review
                             </button>
                             <RouterLink
@@ -598,7 +592,6 @@ onBeforeUnmount(() => {
                                 @click="close"
                             >
                                 Back to dashboard
-                                <ArrowRight class="size-3.5" aria-hidden="true" />
                             </RouterLink>
                         </div>
                     </div>

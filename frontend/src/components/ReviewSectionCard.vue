@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue';
-import { MessageSquareHeart, Save, Sparkles, Star, Trash2 } from '@lucide/vue';
+import { Star } from '@lucide/vue';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import ReviewThankYouModal from '@/components/ReviewThankYouModal.vue';
 import Spinner from '@/components/Spinner.vue';
@@ -130,17 +130,12 @@ onMounted(loadReview);
 <template>
     <section id="review" class="card card-pad scroll-mt-24 xl:col-span-2" aria-labelledby="user-review-heading">
         <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-            <div class="flex items-start gap-3">
-                <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent">
-                    <MessageSquareHeart class="size-4" :stroke-width="1.75" aria-hidden="true" />
-                </span>
-                <div>
-                    <h2 id="user-review-heading" class="card-title">Share your review</h2>
-                    <p class="mt-1 text-xs leading-relaxed text-sub">
-                        Tell future OJT interns how OJT Duty Hours Tracker works for you. Approved reviews appear on the
-                        public landing page — your email and private records are never shown.
-                    </p>
-                </div>
+            <div>
+                <h2 id="user-review-heading" class="card-title">Share your review</h2>
+                <p class="mt-1 text-xs leading-relaxed text-sub">
+                    Tell future OJT interns how OJT Duty Hours Tracker works for you. Approved reviews appear on the
+                    public landing page — your email and private records are never shown.
+                </p>
             </div>
             <span v-if="statusBadge" class="badge self-start sm:self-auto" :class="statusBadge.tone">
                 {{ statusBadge.label }}
@@ -275,7 +270,6 @@ onMounted(loadReview);
                         :disabled="saving || deleting"
                         @click="confirmDeleteOpen = true"
                     >
-                        <Trash2 class="size-3.5" aria-hidden="true" />
                         Delete review
                     </button>
                     <button
@@ -285,12 +279,10 @@ onMounted(loadReview);
                         :disabled="saving || deleting"
                         @click="wasUpdateSubmission = false; thankYouOpen = true"
                     >
-                        <Sparkles class="size-3.5 text-accent" aria-hidden="true" />
                         Preview card
                     </button>
                     <button type="submit" class="btn btn-primary btn-sm" :disabled="saving">
                         <Spinner v-if="saving" />
-                        <Save v-else class="size-3.5" aria-hidden="true" />
                         {{ existingReview ? 'Update review' : 'Submit review' }}
                     </button>
                 </div>

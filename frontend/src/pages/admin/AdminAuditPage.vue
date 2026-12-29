@@ -3,11 +3,8 @@ import { computed, onMounted, ref } from 'vue';
 import {
     ChevronLeft,
     ChevronRight,
-    FileSearch,
-    Lock,
     RefreshCw,
     Search,
-    ShieldCheck,
 } from '@lucide/vue';
 import EmptyState from '@/components/EmptyState.vue';
 import ErrorState from '@/components/ErrorState.vue';
@@ -210,7 +207,6 @@ onMounted(() => {
         </PageHeader>
 
         <div class="notice mb-5">
-            <ShieldCheck class="mt-0.5 size-4 shrink-0 text-mute" :stroke-width="1.75" aria-hidden="true" />
             <span>
                 Append-only log displayed in <strong class="font-medium text-fg">{{ tz }}</strong>.
                 Full before/after snapshots are visible for operator (<code class="font-mono text-[11px]">admin.*</code>),
@@ -281,9 +277,7 @@ onMounted(() => {
                 v-else-if="logs.length === 0"
                 title="No matching audit events"
                 description="Try switching categories or clearing your search filter."
-            >
-                <template #icon><FileSearch class="size-6" aria-hidden="true" /></template>
-            </EmptyState>
+            />
 
             <template v-else>
                 <div
@@ -306,9 +300,8 @@ onMounted(() => {
                                     <code class="font-mono text-[11px] text-mute">{{ log.action }}</code>
                                     <span
                                         v-if="log.details_redacted"
-                                        class="inline-flex items-center gap-1 rounded-full border border-line bg-surface/60 px-2 py-0.5 text-[10.5px] font-medium text-sub"
+                                        class="inline-flex items-center rounded-full border border-line bg-surface/60 px-2 py-0.5 text-[10.5px] font-medium text-sub"
                                     >
-                                        <Lock class="size-2.5" aria-hidden="true" />
                                         Private payload redacted
                                     </span>
                                 </div>

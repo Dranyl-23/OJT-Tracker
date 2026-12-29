@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
-import { Bookmark, BookmarkPlus, Calendar, Check, X } from '@lucide/vue';
+import { X } from '@lucide/vue';
 import { buildDatePresets, loadSavedPresets, removeFilterPreset, saveFilterPreset } from '@/utils/datePresets';
 import { useAuthStore } from '@/stores/auth';
 import { useOjtStore } from '@/stores/ojt';
@@ -52,8 +52,7 @@ function removeSaved(id) {
 <template>
     <div class="mt-4 space-y-2.5 border-t border-line pt-3.5">
         <div class="flex flex-wrap items-center gap-1.5">
-            <span class="mr-1 inline-flex items-center gap-1 text-[11px] font-medium tracking-[0.08em] text-sub uppercase">
-                <Calendar class="size-3" aria-hidden="true" />
+            <span class="mr-1 text-[11px] font-medium tracking-[0.08em] text-sub uppercase">
                 Quick dates
             </span>
             <button
@@ -74,11 +73,10 @@ function removeSaved(id) {
             <button
                 v-if="hasActiveFilters && !savingOpen"
                 type="button"
-                class="ml-auto inline-flex items-center gap-1 rounded-full border border-dashed border-line-strong px-2.5 py-1 text-xs font-medium text-fg transition hover:bg-surface"
+                class="ml-auto inline-flex items-center rounded-full border border-dashed border-line-strong px-2.5 py-1 text-xs font-medium text-fg transition hover:bg-surface"
                 @click="savingOpen = true"
             >
-                <BookmarkPlus class="size-3.5 text-accent" aria-hidden="true" />
-                Save filter view
+                + Save filter view
             </button>
         </div>
 
@@ -92,15 +90,13 @@ function removeSaved(id) {
                 aria-label="Preset name"
             />
             <button type="submit" class="btn btn-primary btn-sm" :disabled="!presetName.trim()">
-                <Check class="size-3.5" aria-hidden="true" />
                 Save preset
             </button>
             <button type="button" class="btn btn-ghost btn-sm" @click="savingOpen = false">Cancel</button>
         </form>
 
         <div v-if="savedPresets.length > 0" class="flex flex-wrap items-center gap-1.5">
-            <span class="mr-1 inline-flex items-center gap-1 text-[11px] font-medium tracking-[0.08em] text-sub uppercase">
-                <Bookmark class="size-3" aria-hidden="true" />
+            <span class="mr-1 text-[11px] font-medium tracking-[0.08em] text-sub uppercase">
                 Saved
             </span>
             <div

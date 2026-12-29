@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue';
 import { RouterLink, useRouter, useRoute } from 'vue-router';
-import { AlertCircle, CheckCircle2, LogOut, MailCheck, RefreshCw, Send } from '@lucide/vue';
+import { AlertCircle, CheckCircle2 } from '@lucide/vue';
 import Spinner from '@/components/Spinner.vue';
 import { authApi } from '@/services/endpoints';
 import { errorMessage } from '@/services/api';
@@ -163,7 +163,6 @@ onMounted(async () => {
                     @click="resend"
                 >
                     <Spinner v-if="resending" />
-                    <Send v-else class="size-4" :stroke-width="1.75" aria-hidden="true" />
                     Resend verification email
                 </button>
                 <RouterLink v-else :to="{ name: 'login' }" class="btn btn-secondary btn-lg w-full">
@@ -174,14 +173,9 @@ onMounted(async () => {
 
         <!-- Pending verification notice for signed-in users -->
         <template v-else-if="auth.isAuthenticated">
-            <div class="flex items-center gap-3">
-                <span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent">
-                    <MailCheck class="size-5" :stroke-width="1.75" aria-hidden="true" />
-                </span>
-                <div>
-                    <p class="eyebrow">Action needed</p>
-                    <h1 class="text-2xl leading-[1.12] font-medium tracking-[-0.035em] text-fg">Verify your email.</h1>
-                </div>
+            <div>
+                <p class="eyebrow">Action needed</p>
+                <h1 class="mt-1.5 text-2xl leading-[1.12] font-medium tracking-[-0.035em] text-fg">Verify your email.</h1>
             </div>
 
             <p class="mt-4 text-sm leading-relaxed text-sub">
@@ -215,7 +209,6 @@ onMounted(async () => {
                     @click="checkStatus"
                 >
                     <Spinner v-if="checking" />
-                    <RefreshCw v-else class="size-4" :stroke-width="1.75" aria-hidden="true" />
                     I&apos;ve verified — continue
                 </button>
                 <button
@@ -225,7 +218,6 @@ onMounted(async () => {
                     @click="resend"
                 >
                     <Spinner v-if="resending" />
-                    <Send v-else class="size-4" :stroke-width="1.75" aria-hidden="true" />
                     Resend verification email
                 </button>
             </div>
@@ -234,11 +226,10 @@ onMounted(async () => {
                 <span>Signed in as {{ auth.user?.name }}</span>
                 <button
                     type="button"
-                    class="inline-flex cursor-pointer items-center gap-1.5 font-medium text-fg hover:underline"
+                    class="cursor-pointer font-medium text-fg hover:underline"
                     :disabled="signingOut"
                     @click="signOut"
                 >
-                    <LogOut class="size-3.5" :stroke-width="1.75" aria-hidden="true" />
                     Sign out
                 </button>
             </div>

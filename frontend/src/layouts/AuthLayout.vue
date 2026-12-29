@@ -1,18 +1,46 @@
 <script setup>
-import { watch } from 'vue';
-import { RouterView, useRoute, useRouter } from 'vue-router';
-import { ArrowLeft, ArrowUpRight, Clock, Moon, ShieldCheck, Sun, Timer } from '@lucide/vue';
+import { ref, watch } from 'vue';
+import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router';
+import { Moon, Sun } from '@lucide/vue';
 import BrandMark from '@/components/BrandMark.vue';
 import OfflineBanner from '@/components/OfflineBanner.vue';
 import { usePwa } from '@/services/pwa';
 import { useAuthStore } from '@/stores/auth';
 import { useUiStore } from '@/stores/ui';
+import { prepareAuthCardEnter, runAuthCardEnter, runAuthCardLeave } from '@/utils/pageTransitions';
 
 const route = useRoute();
 const router = useRouter();
 const auth = useAuthStore();
 const ui = useUiStore();
 const pwa = usePwa();
+
+const cardDirection = ref(1);
+const cardHostRef = ref(null);
+
+watch(
+    () => route.name,
+    (toName, fromName) => {
+        if (!fromName || toName === fromName) return;
+        const toOrder = Number(route.meta?.authOrder ?? 0);
+        const fromRecord = router.getRoutes().find((r) => r.name === fromName);
+        const fromOrder = Number(fromRecord?.meta?.authOrder ?? 0);
+        cardDirection.value = toOrder >= fromOrder ? 1 : -1;
+    },
+    { flush: 'sync' },
+);
+
+function onCardLeave(el, done) {
+    runAuthCardLeave(el, { direction: cardDirection.value, container: cardHostRef.value }, done);
+}
+
+function onCardBeforeEnter(el) {
+    prepareAuthCardEnter(el, cardDirection.value);
+}
+
+function onCardEnter(el, done) {
+    runAuthCardEnter(el, { direction: cardDirection.value, container: cardHostRef.value }, done);
+}
 
 async function restoreSessionOnReconnect() {
     await auth.fetchUser();
@@ -40,86 +68,81 @@ watch(
 
 <template>
     <div class="relative flex min-h-screen overflow-hidden bg-bg text-fg">
-        <!-- Editorial brand panel -->
+        <!-- Dark charcoal Swiss-grid brand panel (near.com-inspired) -->
         <aside
-            class="relative hidden w-[46%] max-w-[660px] shrink-0 flex-col justify-between overflow-hidden border-r border-line bg-surface/45 px-12 py-11 lg:flex xl:px-16 xl:py-14"
+            data-auth-aside
+            class="sidebar-shell relative hidden w-[46%] max-w-[660px] shrink-0 flex-col justify-between overflow-hidden border-r border-white/11 px-12 py-11 lg:flex xl:px-16 xl:py-14"
         >
             <div
-                class="glow-warm pointer-events-none absolute -top-32 -right-24 size-[30rem] rounded-full blur-3xl"
-                aria-hidden="true"
-            ></div>
-            <div
-                class="glow-cool pointer-events-none absolute -bottom-40 -left-28 size-[28rem] rounded-full blur-3xl"
-                aria-hidden="true"
-            ></div>
-            <div
-                class="glow-green pointer-events-none absolute top-1/3 -right-12 size-64 rounded-full blur-3xl"
+                class="footer-mint-glow pointer-events-none absolute inset-x-0 top-0 h-72"
                 aria-hidden="true"
             ></div>
 
-            <RouterLink :to="{ name: 'landing' }" class="group relative flex w-fit items-center gap-3">
-                <BrandMark class="size-10 shrink-0 transition duration-300 group-hover:scale-105" />
+            <RouterLink
+                data-auth-aside-item
+                :to="{ name: 'landing' }"
+                class="group relative flex w-fit items-center gap-3"
+            >
+                <BrandMark class="size-9 shrink-0 transition duration-200 group-hover:scale-105" />
                 <span>
-                    <span class="block text-[15px] leading-tight font-medium tracking-[-0.025em]">OJT Duty Hours</span>
-                    <span class="mt-0.5 block text-xs text-sub">Internship attendance log</span>
+                    <span class="block text-[15px] leading-tight font-medium tracking-[-0.025em] text-white">OJT Duty Hours</span>
+                    <span class="mt-0.5 block text-xs text-[#a1a1a1]">Internship attendance log</span>
                 </span>
             </RouterLink>
 
             <div class="relative max-w-[34rem] py-10">
                 <span
-                    class="inline-flex items-center gap-2 rounded-full border border-line bg-card/70 py-1.5 pr-3 pl-3.5 text-xs font-medium text-sub backdrop-blur"
+                    data-auth-aside-item
+                    class="inline-flex items-center rounded-[7px] border border-white/12 bg-white/5 px-3 py-1.5 text-xs font-medium text-[#d4d4d4]"
                 >
-                    <span class="size-1.5 rounded-full bg-accent" aria-hidden="true"></span>
                     Server-timestamped duty log
-                    <ArrowUpRight class="size-3.5 text-fg" aria-hidden="true" />
                 </span>
 
                 <h1
-                    class="mt-6 text-[clamp(2.7rem,4.1vw,4.05rem)] leading-[1.02] font-medium tracking-[-0.055em] text-balance text-fg"
+                    data-auth-aside-item
+                    class="mt-6 text-[clamp(2.5rem,3.9vw,3.75rem)] leading-[1.04] font-medium tracking-[-0.04em] text-balance text-white"
                 >
                     Your OJT hours, recorded with confidence.
                 </h1>
-                <p class="mt-6 max-w-md text-[15px] leading-relaxed text-sub">
-                    A calm, dependable log of your internship duty time — built to keep every minute accurate and
-                    traceable.
+                <p data-auth-aside-item class="mt-5 max-w-md text-[15px] leading-relaxed text-[#a1a1a1]">
+                    A calm, dependable log of your internship duty time — built to keep every minute accurate,
+                    auditable, and ready for supervisor sign-off.
                 </p>
 
-                <ul class="mt-10 border-t border-line text-sm">
-                    <li class="flex items-start gap-3 border-b border-line py-3.5">
-                        <Timer class="mt-0.5 size-4 shrink-0 text-accent" :stroke-width="1.75" aria-hidden="true" />
-                        <span class="leading-relaxed text-fg/85">
-                            Server-timestamped Time In / Time Out — no manual hour math.
+                <ul class="mt-10 border-t border-white/11 text-sm">
+                    <li data-auth-aside-item class="flex items-start gap-3.5 border-b border-white/11 py-3.5">
+                        <span class="mt-0.5 shrink-0 font-mono text-xs text-[#00ec97]">01</span>
+                        <span class="leading-relaxed text-white/85">
+                            Server-timestamped Time In / Time Out — zero manual hour math.
                         </span>
                     </li>
-                    <li class="flex items-start gap-3 border-b border-line py-3.5">
-                        <ShieldCheck class="mt-0.5 size-4 shrink-0 text-accent" :stroke-width="1.75" aria-hidden="true" />
-                        <span class="leading-relaxed text-fg/85">
-                            Settings are versioned, so changing your schedule never rewrites past records.
+                    <li data-auth-aside-item class="flex items-start gap-3.5 border-b border-white/11 py-3.5">
+                        <span class="mt-0.5 shrink-0 font-mono text-xs text-[#00ec97]">02</span>
+                        <span class="leading-relaxed text-white/85">
+                            Zero-login supervisor verification links stamp approved PH DTR PDFs.
                         </span>
                     </li>
-                    <li class="flex items-start gap-3 border-b border-line py-3.5">
-                        <Clock class="mt-0.5 size-4 shrink-0 text-accent" :stroke-width="1.75" aria-hidden="true" />
-                        <span class="leading-relaxed text-fg/85">
-                            Personal records stay clearly marked as unverified until a supervisor approves them.
+                    <li data-auth-aside-item class="flex items-start gap-3.5 border-b border-white/11 py-3.5">
+                        <span class="mt-0.5 shrink-0 font-mono text-xs text-[#00ec97]">03</span>
+                        <span class="leading-relaxed text-white/85">
+                            Versioned OJT policies ensure schedule changes never rewrite history.
                         </span>
                     </li>
                 </ul>
             </div>
 
-            <div class="relative flex items-end justify-between gap-4 text-xs leading-relaxed text-sub">
+            <div data-auth-aside-item class="relative flex items-end justify-between gap-4 text-xs leading-relaxed text-[#a1a1a1]">
                 <p class="max-w-[19rem]">Times are stored in UTC and displayed in your configured timezone.</p>
-                <span class="hidden shrink-0 items-center gap-1.5 xl:inline-flex">
-                    <span class="size-1.5 rounded-full bg-success" aria-hidden="true"></span>
+                <span class="hidden shrink-0 text-white/80 xl:inline">
                     Private by default
                 </span>
             </div>
         </aside>
 
         <!-- Form side -->
-        <div class="relative flex min-w-0 flex-1 flex-col">
-            <div class="relative z-10 flex items-center justify-between gap-3 px-4 pt-4 sm:px-6 sm:pt-6">
+        <div class="app-mint-wash relative flex min-w-0 flex-1 flex-col">
+            <div data-auth-topbar class="relative z-10 flex items-center justify-between gap-3 px-4 pt-4 sm:px-6 sm:pt-6">
                 <RouterLink :to="{ name: 'landing' }" class="btn btn-secondary btn-sm">
-                    <ArrowLeft class="size-3.5" :stroke-width="1.75" aria-hidden="true" />
                     Back to home
                 </RouterLink>
                 <button
@@ -134,7 +157,7 @@ watch(
             </div>
 
             <div class="flex flex-1 items-center justify-center px-5 pt-6 pb-12 sm:px-8 sm:pt-8">
-                <div class="w-full max-w-[430px]">
+                <div data-auth-stage class="w-full max-w-[430px]">
                     <RouterLink :to="{ name: 'landing' }" class="group mb-8 flex w-fit items-center gap-3 lg:hidden">
                         <BrandMark class="size-10 shrink-0 transition duration-300 group-hover:scale-105" />
                         <span>
@@ -145,7 +168,19 @@ watch(
 
                     <OfflineBanner variant="auth" class="mb-5" />
 
-                    <RouterView />
+                    <div ref="cardHostRef" class="relative">
+                        <RouterView v-slot="{ Component, route: childRoute }">
+                            <Transition
+                                :css="false"
+                                mode="out-in"
+                                @leave="onCardLeave"
+                                @before-enter="onCardBeforeEnter"
+                                @enter="onCardEnter"
+                            >
+                                <component :is="Component" :key="childRoute.name" />
+                            </Transition>
+                        </RouterView>
+                    </div>
 
                     <p class="mt-6 text-center text-xs text-sub">
                         Private, traceable internship records · OJT Duty Hours Tracker

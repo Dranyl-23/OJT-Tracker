@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue';
-import { ChevronLeft, ChevronRight, FileSearch, RefreshCw, ShieldCheck } from '@lucide/vue';
+import { ChevronLeft, ChevronRight, RefreshCw } from '@lucide/vue';
 import EmptyState from '@/components/EmptyState.vue';
 import ErrorState from '@/components/ErrorState.vue';
 import PageHeader from '@/components/PageHeader.vue';
@@ -154,7 +154,6 @@ onMounted(() => {
         </PageHeader>
 
         <div class="notice mb-5">
-            <ShieldCheck class="mt-0.5 size-4 shrink-0 text-mute" :stroke-width="1.75" aria-hidden="true" />
             <span>
                 Entries are append-only and shown in <strong class="font-medium text-fg">{{ tz }}</strong>.
                 The “before” and “after” snapshots let you see exactly what changed — they never include passwords.
@@ -174,9 +173,7 @@ onMounted(() => {
                 v-else-if="logs.length === 0"
                 title="No recorded events yet"
                 description="Actions like timing in, saving settings, or requesting a correction will appear here."
-            >
-                <template #icon><FileSearch class="size-6" aria-hidden="true" /></template>
-            </EmptyState>
+            />
 
             <template v-else>
                 <div

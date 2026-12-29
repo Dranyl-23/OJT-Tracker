@@ -1,18 +1,6 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue';
-import {
-    AlertTriangle,
-    Ban,
-    CheckCircle2,
-    KeyRound,
-    Mail,
-    RotateCcw,
-    Search,
-    Shield,
-    ShieldOff,
-    Trash2,
-    Users,
-} from '@lucide/vue';
+import { AlertTriangle, Search } from '@lucide/vue';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import ErrorState from '@/components/ErrorState.vue';
@@ -417,11 +405,7 @@ onMounted(() => fetchUsers(1));
             v-else-if="users.length === 0"
             title="No matching accounts"
             description="Adjust your search keyword or role/status filters to see accounts."
-        >
-            <template #icon>
-                <Users class="size-6" aria-hidden="true" />
-            </template>
-        </EmptyState>
+        />
 
         <ul v-else class="divide-y divide-line">
             <li
@@ -510,7 +494,6 @@ onMounted(() => fetchUsers(1));
                                 @click="verifyEmail(user)"
                             >
                                 <Spinner v-if="actingKey === `${user.id}:verify`" />
-                                <CheckCircle2 v-else class="size-3.5" aria-hidden="true" />
                                 Verify email
                             </button>
                             <button
@@ -520,7 +503,6 @@ onMounted(() => fetchUsers(1));
                                 @click="resendVerification(user)"
                             >
                                 <Spinner v-if="actingKey === `${user.id}:resend`" />
-                                <Mail v-else class="size-3.5" aria-hidden="true" />
                                 Resend link
                             </button>
                         </template>
@@ -532,7 +514,6 @@ onMounted(() => fetchUsers(1));
                             :disabled="actingKey !== null"
                             @click="reset2faTarget = user"
                         >
-                            <KeyRound class="size-3.5" aria-hidden="true" />
                             Reset 2FA
                         </button>
 
@@ -544,7 +525,6 @@ onMounted(() => fetchUsers(1));
                                 :disabled="actingKey !== null"
                                 @click="openSuspendModal(user)"
                             >
-                                <Ban class="size-3.5" aria-hidden="true" />
                                 Suspend
                             </button>
                             <button
@@ -555,7 +535,6 @@ onMounted(() => fetchUsers(1));
                                 @click="reactivate(user)"
                             >
                                 <Spinner v-if="actingKey === `${user.id}:reactivate`" />
-                                <RotateCcw v-else class="size-3.5" aria-hidden="true" />
                                 Reactivate
                             </button>
 
@@ -565,8 +544,6 @@ onMounted(() => fetchUsers(1));
                                 :disabled="actingKey !== null"
                                 @click="openRoleConfirm(user)"
                             >
-                                <ShieldOff v-if="user.role === 'admin'" class="size-3.5" aria-hidden="true" />
-                                <Shield v-else class="size-3.5" aria-hidden="true" />
                                 {{ user.role === 'admin' ? 'Revoke admin' : 'Make admin' }}
                             </button>
 
@@ -576,7 +553,6 @@ onMounted(() => fetchUsers(1));
                                 :disabled="actingKey !== null"
                                 @click="openDeleteModal(user)"
                             >
-                                <Trash2 class="size-3.5" aria-hidden="true" />
                                 Delete
                             </button>
                         </template>
@@ -639,7 +615,6 @@ onMounted(() => fetchUsers(1));
                 </button>
                 <button type="submit" form="admin-suspend-form" class="btn btn-danger" :disabled="suspending">
                     <Spinner v-if="suspending" />
-                    <Ban v-else class="size-4" aria-hidden="true" />
                     Suspend account
                 </button>
             </template>
@@ -706,7 +681,6 @@ onMounted(() => fetchUsers(1));
                     :disabled="deletingUser || deleteConfirmText !== 'DELETE'"
                 >
                     <Spinner v-if="deletingUser" />
-                    <Trash2 v-else class="size-4" aria-hidden="true" />
                     Delete permanently
                 </button>
             </template>
