@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\ActivityLog;
 use App\Models\AttendanceRecord;
 use App\Models\CalendarOverride;
+use App\Models\DtrVerificationRequest;
 use App\Models\OjtTerm;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -63,6 +64,10 @@ class AttendanceReportService
             'is_late' => (bool) $record->is_late,
             'is_self_corrected' => (bool) $record->is_self_corrected,
             'verification_status' => $record->verification_status,
+            'verified_at' => $record->verified_at?->toIso8601ZuluString(),
+            'verification_reference' => $record->verification_status === 'verified'
+                ? $record->verificationRequest?->reference_code
+                : null,
             'policy_version' => $record->policy?->version,
         ])->all();
 
@@ -82,6 +87,7 @@ class AttendanceReportService
             'timezone' => $policy->timezone,
             'generated_at' => now('UTC')->toIso8601ZuluString(),
             'totals' => $totals,
+            'verification' => $this->buildVerificationSummary($records, $timezone),
             'analytics' => $this->analytics->forRange($user, $term, $policy, $from, $to, $records),
             'rows' => $rows,
         ];
@@ -94,9 +100,26 @@ class AttendanceReportService
      */
     public function documentPacket(User $user, string $from, string $to, ?OjtTerm $term = null): array
     {
+        $records = $this->completedRecordsInRange($user, $from, $to, $term);
+
+        return $this->documentPacketForRecords($user, $from, $to, $term, $records);
+    }
+
+    /**
+     * Build a structured PH DTR + Weekly Narrative packet for a specific collection of completed records.
+     *
+     * @param  Collection<int, AttendanceRecord>  $records
+     * @return array<string, mixed>
+     */
+    public function documentPacketForRecords(
+        User $user,
+        string $from,
+        string $to,
+        ?OjtTerm $term,
+        Collection $records,
+    ): array {
         $policy = $this->policies->activeFor($user, $term);
         $timezone = $this->calculator->timezone($policy);
-        $records = $this->completedRecordsInRange($user, $from, $to, $term);
 
         $summaryRows = $records->map(fn (AttendanceRecord $record) => [
             'id' => $record->id,
@@ -217,6 +240,7 @@ class AttendanceReportService
                 'span_days' => $spanDays,
                 'condensed' => $condensed,
             ]),
+            'verification' => $this->buildVerificationSummary($records, $timezone),
             'dtr_days' => $dtrDays,
             'narrative_weeks' => $narrative['weeks'],
             'narrative_totals' => $narrative['totals'],
@@ -233,10 +257,67 @@ class AttendanceReportService
             ->when($term, fn ($q) => $q->where('ojt_term_id', $term->id))
             ->where('status', AttendanceRecord::STATUS_COMPLETED)
             ->whereBetween('attendance_date', [$from, $to])
-            ->with(['breaks', 'policy'])
+            ->with(['breaks', 'policy', 'verificationRequest'])
             ->orderBy('attendance_date')
             ->orderBy('time_in_at')
             ->get();
+    }
+
+    /**
+     * Summarize supervisor digital sign-off status for a set of completed sessions.
+     *
+     * @param  Collection<int, AttendanceRecord>  $records
+     * @return array{
+     *     state: string,
+     *     verified_sessions: int,
+     *     total_sessions: int,
+     *     certificates: list<array{
+     *         reference_code: string,
+     *         reviewer_name: string|null,
+     *         reviewer_title: string|null,
+     *         reviewer_remarks: string|null,
+     *         reviewed_at: string|null,
+     *         reviewed_at_local: string|null
+     *     }>
+     * }
+     */
+    private function buildVerificationSummary(Collection $records, \DateTimeZone|string $timezone): array
+    {
+        $total = $records->count();
+        $verifiedRecords = $records->filter(
+            static fn (AttendanceRecord $record): bool => $record->verification_status === 'verified',
+        );
+        $verifiedCount = $verifiedRecords->count();
+
+        $state = 'unverified';
+        if ($total > 0 && $verifiedCount === $total) {
+            $state = 'verified';
+        } elseif ($verifiedCount > 0) {
+            $state = 'partial';
+        }
+
+        $certificates = $verifiedRecords
+            ->map(static fn (AttendanceRecord $record): ?DtrVerificationRequest => $record->verificationRequest)
+            ->filter(static fn (?DtrVerificationRequest $req): bool => $req !== null && $req->status === DtrVerificationRequest::STATUS_APPROVED)
+            ->unique('id')
+            ->sortByDesc('reviewed_at')
+            ->values()
+            ->map(static fn (DtrVerificationRequest $req): array => [
+                'reference_code' => $req->reference_code,
+                'reviewer_name' => $req->reviewer_name,
+                'reviewer_title' => $req->reviewer_title,
+                'reviewer_remarks' => $req->reviewer_remarks,
+                'reviewed_at' => $req->reviewed_at?->toIso8601ZuluString(),
+                'reviewed_at_local' => $req->reviewed_at?->setTimezone($timezone)->format('M j, Y g:i A T'),
+            ])
+            ->all();
+
+        return [
+            'state' => $state,
+            'verified_sessions' => $verifiedCount,
+            'total_sessions' => $total,
+            'certificates' => $certificates,
+        ];
     }
 
     /**
@@ -392,8 +473,12 @@ class AttendanceReportService
         if ($dayRecords->contains(fn (AttendanceRecord $record) => (bool) $record->is_late)) {
             $remarkParts[] = 'Late';
         }
-        if ($dayRecords->contains(fn (AttendanceRecord $record) => (bool) $record->is_self_corrected)) {
-            $remarkParts[] = 'Self-corrected (Unverified)';
+        $selfCorrectedRecords = $dayRecords->filter(fn (AttendanceRecord $record) => (bool) $record->is_self_corrected);
+        if ($selfCorrectedRecords->isNotEmpty()) {
+            $allSelfCorrectedVerified = $selfCorrectedRecords->every(
+                fn (AttendanceRecord $record): bool => $record->verification_status === 'verified',
+            );
+            $remarkParts[] = $allSelfCorrectedVerified ? 'Self-corrected (Verified)' : 'Self-corrected (Unverified)';
         }
 
         return [

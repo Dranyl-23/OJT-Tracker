@@ -87,6 +87,10 @@ const ACTION_META = {
     'activity.updated': { label: 'Activity updated', tone: 'badge-violet' },
     'activity.deleted': { label: 'Activity deleted', tone: 'badge-violet' },
     'reports.exported': { label: 'Report exported', tone: 'badge-slate' },
+    'verification.link_created': { label: 'Supervisor verification link created', tone: 'badge-sky' },
+    'verification.link_revoked': { label: 'Supervisor verification link revoked', tone: 'badge-slate' },
+    'verification.approved': { label: 'DTR verified by supervisor', tone: 'badge-emerald' },
+    'verification.rejected': { label: 'DTR returned by supervisor', tone: 'badge-amber' },
 };
 
 const TONES_BY_PREFIX = {
@@ -101,6 +105,7 @@ const TONES_BY_PREFIX = {
     review: 'badge-indigo',
     admin: 'badge-amber',
     reports: 'badge-slate',
+    verification: 'badge-emerald',
 };
 
 function actionMeta(action) {

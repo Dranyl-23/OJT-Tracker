@@ -48,6 +48,7 @@ class AttendanceRecord extends Model
             'overtime_minutes' => 'integer',
             'is_late' => 'boolean',
             'is_self_corrected' => 'boolean',
+            'verified_at' => 'immutable_datetime',
             'reminder_sent_at' => 'immutable_datetime',
         ];
     }
@@ -80,6 +81,11 @@ class AttendanceRecord extends Model
     public function activityLogs(): HasMany
     {
         return $this->hasMany(ActivityLog::class);
+    }
+
+    public function verificationRequest(): BelongsTo
+    {
+        return $this->belongsTo(DtrVerificationRequest::class, 'dtr_verification_request_id');
     }
 
     public function scopeCompleted(Builder $query): Builder

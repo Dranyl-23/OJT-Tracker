@@ -53,6 +53,19 @@ class AttendanceResource extends JsonResource
             'is_late' => (bool) $this->is_late,
             'is_self_corrected' => (bool) $this->is_self_corrected,
             'verification_status' => $this->verification_status,
+            'verified_at' => $this->verified_at?->toIso8601ZuluString(),
+            'verification' => $this->whenLoaded('verificationRequest', function () {
+                if (! $this->verificationRequest || $this->verification_status !== 'verified') {
+                    return null;
+                }
+
+                return [
+                    'reference_code' => $this->verificationRequest->reference_code,
+                    'reviewer_name' => $this->verificationRequest->reviewer_name,
+                    'reviewer_title' => $this->verificationRequest->reviewer_title,
+                    'reviewed_at' => $this->verificationRequest->reviewed_at?->toIso8601ZuluString(),
+                ];
+            }),
             'remarks' => $this->remarks,
             'policy_version' => $this->whenLoaded('policy', fn () => $this->policy?->version),
             'policy' => $this->whenLoaded('policy', fn () => new OjtPolicyResource($this->policy)),

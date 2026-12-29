@@ -304,6 +304,7 @@ class AccountDataService
             DB::table('attendance_corrections')->where('reviewed_by', $userId)->update(['reviewed_by' => null]);
             DB::table('activity_logs')->where('user_id', $userId)->delete();
             DB::table('attendance_records')->where('user_id', $userId)->delete();
+            DB::table('dtr_verification_requests')->where('user_id', $userId)->delete();
             DB::table('calendar_overrides')->where('user_id', $userId)->delete();
             DB::table('ojt_policies')->where('user_id', $userId)->delete();
             DB::table('ojt_terms')->where('user_id', $userId)->delete();

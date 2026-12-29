@@ -17,9 +17,11 @@ use App\Http\Controllers\Api\ConfigController;
 use App\Http\Controllers\Api\CorrectionController;
 use App\Http\Controllers\Api\CsrfCookieController;
 use App\Http\Controllers\Api\DashboardController;
+use App\Http\Controllers\Api\DtrVerificationController;
 use App\Http\Controllers\Api\GoogleAuthController;
 use App\Http\Controllers\Api\HealthController;
 use App\Http\Controllers\Api\ProfileController;
+use App\Http\Controllers\Api\PublicDtrVerificationController;
 use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\ReviewController;
 use App\Http\Controllers\Api\SettingsController;
@@ -65,6 +67,17 @@ Route::prefix('api')->group(function () {
         ShareErrorsFromSession::class,
         PreventRequestForgery::class,
     ]);
+    Route::get('/verify-dtr/{token}', [PublicDtrVerificationController::class, 'show'])
+        ->middleware('throttle:30,1')
+        ->withoutMiddleware([
+            EncryptCookies::class,
+            AddQueuedCookiesToResponse::class,
+            StartSession::class,
+            ShareErrorsFromSession::class,
+            PreventRequestForgery::class,
+        ]);
+    Route::post('/verify-dtr/{token}/decision', [PublicDtrVerificationController::class, 'decide'])
+        ->middleware('throttle:10,1');
     Route::get('/reviews/moderate/{review}/{decision}', [ReviewController::class, 'moderate'])
         ->middleware(['signed:relative', 'throttle:20,1'])
         ->name('reviews.moderate');
@@ -147,6 +160,9 @@ Route::prefix('api')->group(function () {
             Route::delete('/calendar/overrides/{override}', [CalendarOverrideController::class, 'destroy']);
             Route::get('/reports/summary', [ReportController::class, 'summary']);
             Route::get('/reports/export', [ReportController::class, 'export']);
+            Route::get('/verifications', [DtrVerificationController::class, 'index']);
+            Route::post('/verifications', [DtrVerificationController::class, 'store'])->middleware('throttle:15,1');
+            Route::post('/verifications/{verification}/revoke', [DtrVerificationController::class, 'revoke'])->middleware('throttle:20,1');
             Route::get('/audit-logs', [AuditLogController::class, 'index']);
 
             Route::prefix('admin')->middleware(EnsureUserIsAdmin::class)->group(function () {

@@ -168,6 +168,40 @@
         margin-top: 14px;
         page-break-inside: avoid;
     }
+    .verify-stamp {
+        border: 1px solid #047857;
+        background: #ecfdf5;
+        padding: 7px 9px;
+        margin-bottom: 12px;
+        page-break-inside: avoid;
+    }
+    .verify-stamp.partial {
+        border-color: #d97706;
+        background: #fffbeb;
+    }
+    .verify-stamp-head {
+        font-size: 8.5px;
+        font-weight: bold;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: #065f46;
+        margin: 0 0 3px;
+    }
+    .verify-stamp.partial .verify-stamp-head {
+        color: #92400e;
+    }
+    .verify-stamp-meta {
+        font-size: 8.5px;
+        color: #0f172a;
+        margin: 0;
+        line-height: 1.45;
+    }
+    .verify-stamp-remarks {
+        font-size: 8.5px;
+        color: #334155;
+        margin: 4px 0 0;
+        font-style: italic;
+    }
     .cert-text {
         font-size: 8.5px;
         color: #334155;

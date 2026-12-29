@@ -179,6 +179,8 @@ class AttendanceCorrectionService
                 'is_self_corrected' => true,
                 'verification_status' => 'unverified',
             ]));
+            $record->verified_at = null;
+            $record->dtr_verification_request_id = null;
             $record->save();
 
             if ($policy->break_policy === 'manual') {

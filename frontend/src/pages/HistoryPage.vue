@@ -416,6 +416,7 @@ onMounted(async () => {
                                 <td class="td">
                                     <div class="flex flex-wrap gap-1.5">
                                         <span class="badge" :class="record.status === 'open' ? 'badge-emerald' : 'badge-slate'">{{ statusLabel(record) }}</span>
+                                        <span v-if="record.verification_status === 'verified'" class="badge badge-emerald">Verified</span>
                                         <span v-if="record.is_late" class="badge badge-amber">Late</span>
                                         <span v-if="record.is_self_corrected" class="badge badge-sky">Self-corrected</span>
                                     </div>
@@ -450,6 +451,7 @@ onMounted(async () => {
                         </div>
                         <div class="mt-3 flex flex-wrap items-center gap-1.5">
                             <span class="badge" :class="record.status === 'open' ? 'badge-emerald' : 'badge-slate'">{{ statusLabel(record) }}</span>
+                            <span v-if="record.verification_status === 'verified'" class="badge badge-emerald">Verified</span>
                             <span v-if="record.is_late" class="badge badge-amber">Late</span>
                             <span v-if="record.is_self_corrected" class="badge badge-sky">Self-corrected</span>
                             <button type="button" class="btn btn-secondary btn-sm ml-auto" @click="openDetail(record.id)">View details</button>
@@ -492,6 +494,19 @@ onMounted(async () => {
                         <span v-if="detail.is_late" class="badge badge-amber">Late arrival</span>
                         <span v-if="detail.is_self_corrected" class="badge badge-sky">Self-corrected</span>
                         <span class="badge badge-indigo">Policy v{{ detail.policy_version }}</span>
+                    </div>
+
+                    <div
+                        v-if="detail.verification_status === 'verified' && detail.verification"
+                        class="mt-3 flex items-start gap-2.5 rounded-[14px] border border-success/30 bg-success-soft/75 px-3.5 py-2.5 text-xs text-fg"
+                    >
+                        <ShieldCheck class="mt-0.5 size-4 shrink-0 text-success" aria-hidden="true" />
+                        <span>
+                            Digitally verified by <strong class="font-medium">{{ detail.verification.reviewer_name }}</strong>
+                            <template v-if="detail.verification.reviewer_title"> ({{ detail.verification.reviewer_title }})</template>
+                            · Ref <span class="font-mono font-medium">{{ detail.verification.reference_code }}</span>
+                            <template v-if="detail.verification.reviewed_at"> · {{ formatDateTime(detail.verification.reviewed_at, tz) }}</template>.
+                        </span>
                     </div>
 
                     <div class="mt-4 grid gap-3 sm:grid-cols-2">

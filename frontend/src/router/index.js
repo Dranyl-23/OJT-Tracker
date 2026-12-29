@@ -186,6 +186,12 @@ const routes = [
         ],
     },
     {
+        path: '/verify/:token',
+        name: 'verify-dtr',
+        component: () => import('@/pages/VerifyDtrPage.vue'),
+        meta: { title: 'Supervisor DTR Verification' },
+    },
+    {
         path: '/privacy-policy',
         name: 'privacy-policy',
         component: () => import('@/pages/PrivacyPolicyPage.vue'),

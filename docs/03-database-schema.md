@@ -99,6 +99,8 @@ Index: `(user_id, version desc)`. Active policy = highest version for the user.
 | is_late | boolean default false | shift start + grace |
 | is_self_corrected | boolean default false | owner-applied correction |
 | verification_status | varchar(12) default `unverified` | `unverified` \| `pending` \| `verified` \| `rejected` |
+| verified_at | timestamp null | stamped when a supervisor signs off via `dtr_verification_requests` (cleared if later self-corrected) |
+| dtr_verification_request_id | FK dtr_verification_requests null, nullOnDelete | links verified rows to the sign-off certificate (cleared if later self-corrected) |
 | remarks | text null | |
 | reminder_sent_at | timestamp null | stamped atomically when open-session reminder is queued |
 | created_at / updated_at | timestamp | |
@@ -201,6 +203,29 @@ Indexes: `(status, moderated_at)`, `(status, is_featured, moderated_at)`. Public
 
 Index: `(is_active, starts_at, ends_at)`. Active banners are served statelessly and briefly cached via `GET /api/announcements/active`.
 
+## dtr_verification_requests
+| Column | Type | Notes |
+|---|---|---|
+| id | bigint PK | |
+| user_id | FK users, cascade | intern who generated the link |
+| ojt_term_id | FK ojt_terms null, nullOnDelete | term scope |
+| reference_code | varchar(24) unique | human-readable ID printed on PDFs & receipts (e.g. `VER-2026-8F3A2B`) |
+| token_hash | varchar(64) unique | SHA-256 hash of 256-bit random hex token (raw token never stored) |
+| from_date / to_date | date | covered period |
+| expected_supervisor_name / email | varchar(120/190) null | optional prefill / email invite target |
+| record_ids | json | frozen sorted list of covered completed `attendance_records.id` |
+| snapshot_hash | varchar(64) | SHA-256 digest of covered record timestamps/breaks/rendered minutes for tamper detection |
+| sessions_count / rendered_minutes | unsigned int | frozen summary totals |
+| status | varchar(16) default `pending` | `pending` \| `approved` \| `rejected` \| `revoked` |
+| expires_at | timestamp | link expiry (1–30 days, default 7) |
+| revoked_at / reviewed_at | timestamp null | lifecycle timestamps |
+| reviewer_name / reviewer_title / reviewer_email | varchar(120/120/190) null | supervisor sign-off identity |
+| reviewer_remarks | varchar(1000) null | optional approval feedback or required return remarks |
+| reviewer_ip / reviewer_user_agent | varchar(45/255) null | audit metadata (hidden from JSON) |
+| created_at / updated_at | timestamp | |
+
+Indexes: `(user_id, ojt_term_id, status)`, `(user_id, from_date, to_date)`, `(status, expires_at)`.
+
 ## audit_logs
 | Column | Type | Notes |
 |---|---|---|
@@ -230,7 +255,8 @@ users 1─N announcements (created_by, nullOnDelete)
 users 1─N ojt_terms ─┬─ 1─N ojt_policies
                      ├─ 1─N attendance_records 1─N attendance_breaks
                      ├─ 1─N activity_logs N─1 attendance_records (nullable)
-                     └─ 1─N calendar_overrides
+                     ├─ 1─N calendar_overrides
+                     └─ 1─N dtr_verification_requests (1─N verified attendance_records)
 attendance_records 1─N attendance_corrections
 users 1─N audit_logs (actor + owner context)
 ```

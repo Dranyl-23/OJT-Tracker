@@ -27,10 +27,7 @@ Authentication uses Laravel's session guard (cookies + CSRF). The SPA primes `XS
   attendance session keeps the policy it was recorded under. Defaults: 486 h (29,160 min),
   `Asia/Manila`, Mon–Fri, fixed 60-min deductible break, 480-min daily regular, no overtime/rounding.
 - **Ownership-scoped records** — every row carries `user_id`; policies and scoped queries enforce it.
-- **Corrections with audit trail** — the owner proposes corrections on completed sessions; applying
-  recomputes with the original policy, sets `is_self_corrected`, resets `verification_status` to
-  `unverified`, and keeps both the original snapshot and audit rows. (Supervisor verification is
-  schema-ready but deferred — self-applied corrections are labelled **not supervisor-verified**.)
+- **Corrections & Zero-Login Supervisor DTR Verification** — the owner proposes corrections on completed sessions; applying recomputes with the original policy, sets `is_self_corrected`, resets `verification_status` to `unverified`, and keeps both the original snapshot and audit rows. From **Reports**, interns can generate revocable, expiring, snapshot-locked verification links (`/verify/:token`) so host supervisors or OJT advisers can review AM/PM DTR logs and daily activities without logging in, click **Approve & Sign Off** (or return with remarks), flip covered sessions to `Verified`, log the sign-off in `audit_logs`, and print a digital verification stamp + reference ID onto exported PH DTR / Combined / Standard PDFs.
 - **Reports** — on-screen summary, CSV (UTF-8 BOM, quoted headers, totals row), 15-day cutoff presets, and PDF export templates (Standard landscape session ledger, **PH DTR** with AM/PM columns + trainee/supervisor signatures, **Weekly Narrative Journal** from `ActivityLog`, and **Combined** DTR + narrative packet).
 - **Multi-term tracking & calendar overrides** — organize practicums into separate OJT terms
   (switching terms scopes policies, sessions, activities, calendar, reports, and projections; archived

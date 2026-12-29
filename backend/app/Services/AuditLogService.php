@@ -15,7 +15,7 @@ class AuditLogService
      * @param  array<string, mixed>|null  $after
      */
     public function log(
-        User $actor,
+        ?User $actor,
         string $action,
         ?Model $subject = null,
         ?array $before = null,
@@ -25,8 +25,8 @@ class AuditLogService
         $request = request();
 
         return AuditLog::create([
-            'actor_id' => $actor->id,
-            'user_id' => $ownerId ?? $actor->id,
+            'actor_id' => $actor?->id,
+            'user_id' => $ownerId ?? $actor?->id,
             'action' => $action,
             'auditable_type' => $subject ? $subject::class : null,
             'auditable_id' => $subject?->getKey(),

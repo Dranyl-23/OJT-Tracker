@@ -354,6 +354,8 @@ class DashboardReportCalendarTest extends TestCase
             'is_late' => false,
             'is_self_corrected' => true,
             'verification_status' => 'unverified',
+            'verified_at' => null,
+            'verification_reference' => null,
             'policy_version' => 1,
         ], $report['rows'][0]);
 
@@ -370,6 +372,8 @@ class DashboardReportCalendarTest extends TestCase
             'is_late' => true,
             'is_self_corrected' => false,
             'verification_status' => 'unverified',
+            'verified_at' => null,
+            'verification_reference' => null,
             'policy_version' => 2,
         ], $report['rows'][1]);
 

@@ -25,6 +25,9 @@
         .badge { display: inline-block; padding: 1px 5px; border-radius: 3px; font-size: 9px; border: 1px solid #cbd5e1; }
         .badge-late { background: #fef3c7; border-color: #f59e0b; }
         .badge-corrected { background: #e0f2fe; border-color: #0284c7; }
+        .badge-verified { background: #ecfdf5; border-color: #059669; color: #065f46; }
+        .verify-box { border: 1px solid #047857; background: #ecfdf5; padding: 7px 10px; margin-top: 12px; font-size: 9.5px; }
+        .verify-box strong { color: #065f46; }
         .footer { margin-top: 14px; color: #64748b; font-size: 9px; }
         .empty { padding: 16px; text-align: center; color: #64748b; border: 1px dashed #cbd5e1; }
     </style>
@@ -90,12 +93,29 @@
                         <td>
                             @if ($row['is_late'])<span class="badge badge-late">Late</span>@endif
                             @if ($row['is_self_corrected'])<span class="badge badge-corrected">Self-corrected</span>@endif
-                            @if (! $row['is_late'] && ! $row['is_self_corrected'])<span class="badge">{{ ucfirst($row['verification_status']) }}</span>@endif
+                            @if ($row['verification_status'] === 'verified')
+                                <span class="badge badge-verified">Verified</span>
+                            @elseif (! $row['is_late'] && ! $row['is_self_corrected'])
+                                <span class="badge">Unverified</span>
+                            @endif
                         </td>
                     </tr>
                 @endforeach
             </tbody>
         </table>
+    @endif
+
+    @if (! empty($report['verification']['certificates']))
+        <div class="verify-box">
+            <strong>Supervisor Digital Sign-Off</strong>
+            ({{ $report['verification']['verified_sessions'] }}/{{ $report['verification']['total_sessions'] }} sessions verified):
+            @foreach ($report['verification']['certificates'] as $cert)
+                {{ $cert['reviewer_name'] }}@if (! empty($cert['reviewer_title'])) ({{ $cert['reviewer_title'] }})@endif
+                · Ref {{ $cert['reference_code'] }}@if (! empty($cert['reviewed_at_local'])) · {{ $cert['reviewed_at_local'] }}@endif
+                @if (! empty($cert['reviewer_remarks'])) — “{{ $cert['reviewer_remarks'] }}”@endif
+                @if (! $loop->last); @endif
+            @endforeach
+        </div>
     @endif
 
     <p class="footer">

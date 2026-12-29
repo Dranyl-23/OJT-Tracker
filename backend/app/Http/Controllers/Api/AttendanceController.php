@@ -84,7 +84,7 @@ class AttendanceController extends Controller
         $query = AttendanceRecord::query()
             ->where('user_id', $user->id)
             ->when($term, fn ($q) => $q->where('ojt_term_id', $term->id))
-            ->with(['breaks', 'policy'])
+            ->with(['breaks', 'policy', 'verificationRequest'])
             ->orderByDesc('attendance_date')
             ->orderByDesc('time_in_at');
 
@@ -128,7 +128,7 @@ class AttendanceController extends Controller
     {
         $this->authorize('view', $attendance);
 
-        $attendance->load(['breaks', 'policy', 'corrections.reviewer']);
+        $attendance->load(['breaks', 'policy', 'corrections.reviewer', 'verificationRequest']);
 
         $audits = AuditLog::query()
             ->where('user_id', $request->user()->id)

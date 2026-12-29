@@ -22,6 +22,7 @@ class AdminAuditController extends Controller
         'correction',
         'activity',
         'reports',
+        'verification',
         'settings',
         'term',
         'calendar',

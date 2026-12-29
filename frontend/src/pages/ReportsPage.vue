@@ -8,6 +8,7 @@ import PageHeader from '@/components/PageHeader.vue';
 import SavedPresetsBar from '@/components/SavedPresetsBar.vue';
 import SkeletonLoader from '@/components/SkeletonLoader.vue';
 import Spinner from '@/components/Spinner.vue';
+import SupervisorVerificationCard from '@/components/SupervisorVerificationCard.vue';
 import UiDatePicker from '@/components/UiDatePicker.vue';
 import UiSelect from '@/components/UiSelect.vue';
 import { reportsApi } from '@/services/endpoints';
@@ -146,9 +147,10 @@ function applySavedPreset(saved) {
 
 function flags(row) {
     const result = [];
+    if (row.verification_status === 'verified') result.push('Verified');
     if (row.is_late) result.push('Late');
     if (row.is_self_corrected) result.push('Self-corrected');
-    if (result.length === 0) result.push(row.verification_status === 'verified' ? 'Verified' : 'Unverified');
+    if (result.length === 0) result.push('Unverified');
     return result;
 }
 
@@ -319,6 +321,16 @@ onMounted(async () => {
                 </div>
             </section>
 
+            <!-- Supervisor zero-login DTR verification -->
+            <SupervisorVerificationCard
+                :from="from"
+                :to="to"
+                :sessions-count="report.totals.sessions"
+                :timezone="tz"
+                :disabled="ojt.isViewingArchived"
+                @changed="generate"
+            />
+
             <!-- Interactive analytics charts -->
             <AnalyticsCharts v-if="report.analytics" :analytics="report.analytics" context="reports" />
 
@@ -326,7 +338,24 @@ onMounted(async () => {
             <section class="card overflow-hidden">
                 <div class="flex items-center justify-between gap-3 px-5 py-4 sm:px-6">
                     <div>
-                        <h2 class="card-title">Session detail</h2>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <h2 class="card-title">Session detail</h2>
+                            <span
+                                v-if="report.verification?.state === 'verified'"
+                                class="badge badge-emerald"
+                            >
+                                All verified
+                                <template v-if="report.verification.certificates?.[0]?.reference_code">
+                                    · {{ report.verification.certificates[0].reference_code }}
+                                </template>
+                            </span>
+                            <span
+                                v-else-if="report.verification?.state === 'partial'"
+                                class="badge badge-amber"
+                            >
+                                {{ report.verification.verified_sessions }} / {{ report.verification.total_sessions }} verified
+                            </span>
+                        </div>
                         <p class="mt-1 text-xs leading-relaxed text-sub">
                             Times shown in {{ tz }}. Generated {{ formatDate(report.generated_at.slice(0, 10)) }}
                             (UTC {{ report.generated_at.slice(11, 16) }}).

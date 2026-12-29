@@ -123,6 +123,14 @@ export const reportsApi = {
     exportFile: (params) => api.get('/reports/export', { params, responseType: 'blob' }),
 };
 
+export const verificationsApi = {
+    list: () => api.get('/verifications'),
+    create: (payload) => api.post('/verifications', payload),
+    revoke: (id) => api.post(`/verifications/${id}/revoke`),
+    inspectPublic: (token) => api.get(`/verify-dtr/${encodeURIComponent(token)}`),
+    submitDecision: (token, payload) => api.post(`/verify-dtr/${encodeURIComponent(token)}/decision`, payload),
+};
+
 export const auditApi = {
     list: (params) => api.get('/audit-logs', { params }),
 };

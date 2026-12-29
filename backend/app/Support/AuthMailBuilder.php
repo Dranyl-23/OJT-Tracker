@@ -124,6 +124,78 @@ class AuthMailBuilder
         );
     }
 
+    public static function supervisorVerificationInvite(
+        string $traineeName,
+        ?string $supervisorName,
+        string $referenceCode,
+        string $fromDate,
+        string $toDate,
+        int $sessionsCount,
+        int $renderedMinutes,
+        string $verificationUrl,
+        string $expiresLabel,
+    ): MailMessage {
+        $hours = intdiv($renderedMinutes, 60).'h '.str_pad((string) ($renderedMinutes % 60), 2, '0', STR_PAD_LEFT).'m';
+        $recipient = $supervisorName && trim($supervisorName) !== '' ? trim($supervisorName) : 'Supervisor';
+
+        return self::build(
+            subject: "DTR verification request ({$fromDate} to {$toDate}) · ".config('app.name', 'OJT Duty Hours Tracker'),
+            preheader: "{$traineeName} shared their OJT Daily Time Record ({$hours}) for your review and sign-off.",
+            eyebrow: 'Supervisor DTR review',
+            headline: "Verify {$traineeName}'s DTR.",
+            recipientName: $recipient,
+            bodyLines: [
+                "{$traineeName} requested your sign-off on their OJT Daily Time Record for {$fromDate} to {$toDate} ({$sessionsCount} completed ".($sessionsCount === 1 ? 'session' : 'sessions').", {$hours} rendered).",
+                "Reference ID: {$referenceCode}. No account or login is required — open the link below to inspect their AM/PM attendance, self-correction flags, and daily activities before approving or returning with remarks.",
+            ],
+            actionText: 'Review & sign off DTR',
+            actionUrl: $verificationUrl,
+            callout: "This one-time verification link expires on {$expiresLabel}. If you did not expect this request, you can safely ignore this email.",
+        );
+    }
+
+    public static function dtrVerificationCompleted(
+        string $recipientName,
+        string $traineeName,
+        string $decision,
+        string $referenceCode,
+        string $fromDate,
+        string $toDate,
+        string $reviewerName,
+        string $reviewerTitle,
+        ?string $reviewerRemarks,
+        string $actionUrl,
+        bool $isSupervisorCopy = false,
+    ): MailMessage {
+        $approved = $decision === 'approve';
+        $statusWord = $approved ? 'verified & signed off' : 'returned for revision';
+
+        $lines = [
+            $isSupervisorCopy
+                ? "Confirmation copy: you {$statusWord} {$traineeName}'s OJT Daily Time Record for {$fromDate} to {$toDate} as {$reviewerName} ({$reviewerTitle})."
+                : "{$reviewerName} ({$reviewerTitle}) {$statusWord} your OJT Daily Time Record for {$fromDate} to {$toDate}.",
+            "Reference ID: {$referenceCode}.",
+        ];
+
+        if (is_string($reviewerRemarks) && trim($reviewerRemarks) !== '') {
+            $lines[] = 'Remarks: "'.trim($reviewerRemarks).'"';
+        }
+
+        return self::build(
+            subject: ($approved ? 'DTR verified' : 'DTR returned')." ({$referenceCode}) · ".config('app.name', 'OJT Duty Hours Tracker'),
+            preheader: "{$traineeName}'s DTR ({$fromDate} to {$toDate}) was {$statusWord}.",
+            eyebrow: $approved ? 'DTR verified' : 'DTR revision requested',
+            headline: $approved ? 'DTR signed off.' : 'DTR returned with remarks.',
+            recipientName: $recipientName,
+            bodyLines: $lines,
+            actionText: $isSupervisorCopy ? 'View verification receipt' : 'Open Reports & export PDF',
+            actionUrl: $actionUrl,
+            callout: $approved
+                ? 'Exporting the PH DTR or Combined PDF for this period now includes the verified digital sign-off stamp.'
+                : 'Review the supervisor remarks, apply any needed corrections, and generate a fresh verification link when ready.',
+        );
+    }
+
     /**
      * @param  array<int, string>  $bodyLines
      */
