@@ -370,6 +370,12 @@ onMounted(() => {
                                 >
                                     Featured
                                 </span>
+                                <span
+                                    v-if="review.show_avatar"
+                                    class="badge badge-sky"
+                                >
+                                    Photo opted in
+                                </span>
                                 <span class="text-xs text-mute">
                                     #{{ review.id }} · Updated {{ formatIsoDate(review.updated_at) }}
                                 </span>

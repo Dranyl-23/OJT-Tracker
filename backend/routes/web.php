@@ -60,6 +60,15 @@ Route::prefix('api')->group(function () {
         ShareErrorsFromSession::class,
         PreventRequestForgery::class,
     ]);
+    Route::get('/reviews/{review}/avatar', [ReviewController::class, 'publicAvatar'])
+        ->middleware('throttle:120,1')
+        ->withoutMiddleware([
+            EncryptCookies::class,
+            AddQueuedCookiesToResponse::class,
+            StartSession::class,
+            ShareErrorsFromSession::class,
+            PreventRequestForgery::class,
+        ]);
     Route::get('/announcements/active', [AnnouncementController::class, 'active'])->withoutMiddleware([
         EncryptCookies::class,
         AddQueuedCookiesToResponse::class,

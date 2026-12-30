@@ -6,14 +6,18 @@ use App\Models\UserReview;
 use App\Notifications\QueuedReviewSubmittedAlert;
 use App\Services\UserReviewService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 use ZipArchive;
 
 class UserReviewTest extends TestCase
 {
     use RefreshDatabase;
+
+    private const TINY_PNG_64 = 'iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAgElEQVR4nNXOMREAIBDAsNKRmRn/MhHxA9coyNrnUiZxEidxEidxEidxEidxEidxEidxEidxEidxEidxEidxEidxEidxEidxEidxEidxEidxEidxEidxEidxEidxEidxEidxEidxEidxEidxEidxEidxEidxEidxEidxEufvwNQDkA0AvIhWp7UAAAAASUVORK5CYII=';
 
     public function test_public_reviews_endpoint_is_stateless_and_only_exposes_approved_public_fields(): void
     {
@@ -309,5 +313,92 @@ class UserReviewTest extends TestCase
         $this->putJson('/api/profile/review', [])->assertUnauthorized();
         $this->deleteJson('/api/profile/review')->assertUnauthorized();
         $this->postJson('/api/profile/onboarding/complete')->assertUnauthorized();
+    }
+
+    public function test_public_review_avatar_requires_opt_in_and_approval_and_flushes_cache_on_avatar_changes(): void
+    {
+        Storage::fake('local');
+        config(['filesystems.avatar_disk' => 'local']);
+
+        $user = $this->actingAsStudent();
+        $pngBytes = base64_decode(self::TINY_PNG_64, true);
+        $this->assertIsString($pngBytes);
+
+        $this->post('/api/profile/avatar', [
+            'avatar' => UploadedFile::fake()->createWithContent('intern.png', $pngBytes),
+        ])->assertOk();
+
+        // 1. Default submission (show_avatar omitted -> false): even after approval, avatar stays private.
+        $reviewId = $this->putJson('/api/profile/review', [
+            'rating' => 5,
+            'headline' => 'Great tracker',
+            'body' => 'Super clean daily time log and effortless 15-day DTR PDF exports.',
+            'display_name' => 'Alfie P.',
+            'display_context' => 'BSIT · Cor Jesu College',
+        ])->assertCreated()
+            ->assertJsonPath('data.show_avatar', false)
+            ->json('data.id');
+
+        $review = UserReview::findOrFail($reviewId);
+        app(UserReviewService::class)->moderate($review, 'approve');
+
+        $this->getJson('/api/reviews')
+            ->assertOk()
+            ->assertJsonPath('data.0.avatar_url', null);
+        $this->get("/api/reviews/{$reviewId}/avatar")->assertNotFound();
+
+        // 2. Opting in resets to pending -> avatar endpoint remains 404 until approved.
+        $this->putJson('/api/profile/review', [
+            'rating' => 5,
+            'headline' => 'Great tracker',
+            'body' => 'Super clean daily time log and effortless 15-day DTR PDF exports.',
+            'display_name' => 'Alfie P.',
+            'display_context' => 'BSIT · Cor Jesu College',
+            'show_avatar' => true,
+        ])->assertOk()
+            ->assertJsonPath('data.show_avatar', true)
+            ->assertJsonPath('data.status', 'pending');
+
+        $this->get("/api/reviews/{$reviewId}/avatar")->assertNotFound();
+
+        // 3. Approve -> public reviews exposes review-scoped avatar_url and streams statelessly.
+        app(UserReviewService::class)->moderate($review->fresh(), 'approve');
+
+        $listing = $this->getJson('/api/reviews')->assertOk();
+        $avatarUrl = $listing->json('data.0.avatar_url');
+        $this->assertIsString($avatarUrl);
+        $this->assertStringStartsWith("/api/reviews/{$reviewId}/avatar?v=", $avatarUrl);
+        $this->assertArrayNotHasKey('user_id', $listing->json('data.0'));
+
+        auth()->logout();
+        $stream = $this->get($avatarUrl)->assertOk();
+        $this->assertStringStartsWith('image/', (string) $stream->headers->get('content-type'));
+        $this->assertSame('nosniff', $stream->headers->get('x-content-type-options'));
+        $this->assertStringContainsString("default-src 'none'", (string) $stream->headers->get('content-security-policy'));
+        $this->assertEmpty($stream->headers->getCookies());
+
+        // 4. Deleting profile photo flushes public cache and stops serving the review avatar immediately.
+        $this->actingAs($user->fresh(), 'web');
+        $this->deleteJson('/api/profile/avatar')->assertOk();
+
+        $this->getJson('/api/reviews')
+            ->assertOk()
+            ->assertJsonPath('data.0.avatar_url', null);
+        $this->get("/api/reviews/{$reviewId}/avatar")->assertNotFound();
+
+        // 5. Re-upload avatar, then hiding review or suspending author blocks avatar endpoint.
+        $this->post('/api/profile/avatar', [
+            'avatar' => UploadedFile::fake()->createWithContent('intern2.png', $pngBytes),
+        ])->assertOk();
+        $this->get("/api/reviews/{$reviewId}/avatar")->assertOk();
+
+        app(UserReviewService::class)->moderate($review->fresh(), 'reject');
+        $this->get("/api/reviews/{$reviewId}/avatar")->assertNotFound();
+
+        app(UserReviewService::class)->moderate($review->fresh(), 'approve');
+        $this->get("/api/reviews/{$reviewId}/avatar")->assertOk();
+
+        $user->forceFill(['suspended_at' => now()])->save();
+        $this->get("/api/reviews/{$reviewId}/avatar")->assertNotFound();
     }
 }

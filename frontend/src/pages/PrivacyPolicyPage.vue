@@ -42,7 +42,7 @@ const sections = [
             },
             {
                 lead: 'Uploaded Profile Photo',
-                text: 'Optional JPEG, PNG, or WebP avatar image (up to 5 MB). Uploaded images are resized/re-encoded server-side with EXIF camera metadata stripped and stored privately on the server.',
+                text: 'Optional JPEG, PNG, or WebP avatar image (up to 5 MB). Uploaded images are resized/re-encoded server-side with EXIF camera metadata stripped, stored privately on the server, and shown publicly only if you opt in to display it alongside an approved homepage review.',
             },
             {
                 lead: 'Attendance, Activities & OJT Settings',

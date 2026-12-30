@@ -261,6 +261,7 @@ class AccountDataService
                 'body' => $review->body,
                 'display_name' => $review->display_name,
                 'display_context' => $review->display_context,
+                'show_avatar' => (bool) $review->show_avatar,
                 'status' => $review->status,
                 'moderated_at' => $review->moderated_at?->toIso8601ZuluString(),
                 'created_at' => $review->created_at?->toIso8601ZuluString(),

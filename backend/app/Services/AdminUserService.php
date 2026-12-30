@@ -7,6 +7,7 @@ use App\Models\AttendanceRecord;
 use App\Models\OjtPolicy;
 use App\Models\OjtTerm;
 use App\Models\User;
+use App\Models\UserReview;
 use App\Support\SqlLike;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
@@ -212,6 +213,10 @@ class AdminUserService
             $actor->id,
         );
 
+        if ($target->review()->where('status', UserReview::STATUS_APPROVED)->where('show_avatar', true)->exists()) {
+            app(UserReviewService::class)->forgetPublicCache();
+        }
+
         return $this->hydrateSingle($target->fresh());
     }
 
@@ -238,6 +243,10 @@ class AdminUserService
             ['target_email' => $target->email, 'suspended_at' => null],
             $actor->id,
         );
+
+        if ($target->review()->where('status', UserReview::STATUS_APPROVED)->where('show_avatar', true)->exists()) {
+            app(UserReviewService::class)->forgetPublicCache();
+        }
 
         return $this->hydrateSingle($target->fresh());
     }

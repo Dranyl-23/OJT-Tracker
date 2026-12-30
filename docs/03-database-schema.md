@@ -180,6 +180,7 @@ Index `(attendance_record_id, status)`.
 | body | text | plain-text review body (12–600 chars) |
 | display_name | varchar(80) | public attribution chosen by user (e.g. `Alfie P.` or `OJT Intern`) |
 | display_context | varchar(120) null | optional public course/school label |
+| show_avatar | boolean default `false` | opt-in flag controlling whether the reviewer's profile photo is streamed on `/api/reviews/{review}/avatar` once approved |
 | status | varchar(16) default `pending` | `pending` \| `approved` \| `rejected` (not mass-assignable; edits reset to `pending`) |
 | is_featured | boolean default `false` | operator-only pin flag; featured reviews display first on `/` (not mass-assignable) |
 | admin_notes | varchar(500) null | operator-only internal moderation notes; never returned on public `/api/reviews` |

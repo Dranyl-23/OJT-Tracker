@@ -19,6 +19,7 @@ class UserReviewResource extends JsonResource
             'body' => $this->body,
             'display_name' => $this->display_name,
             'display_context' => $this->display_context,
+            'show_avatar' => (bool) $this->show_avatar,
             'status' => $this->status,
             'moderated_at' => $this->moderated_at?->toIso8601ZuluString(),
             'created_at' => $this->created_at?->toIso8601ZuluString(),

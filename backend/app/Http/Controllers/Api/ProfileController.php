@@ -13,9 +13,11 @@ use App\Http\Resources\StudentProfileResource;
 use App\Http\Resources\UserResource;
 use App\Models\StudentProfile;
 use App\Models\User;
+use App\Models\UserReview;
 use App\Services\AccountDataService;
 use App\Services\AuditLogService;
 use App\Services\AvatarImageService;
+use App\Services\UserReviewService;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -48,6 +50,7 @@ class ProfileController extends Controller
         private readonly AuditLogService $audit,
         private readonly AvatarImageService $avatarImages,
         private readonly AccountDataService $accountData,
+        private readonly UserReviewService $reviews,
     ) {}
 
     public function update(UpdateProfileRequest $request): UserResource
@@ -244,6 +247,8 @@ class ProfileController extends Controller
             $disk->delete($oldPath);
         }
 
+        $this->flushPublicReviewsIfApproved($user);
+
         return new UserResource($user->load('studentProfile'));
     }
 
@@ -269,6 +274,8 @@ class ProfileController extends Controller
             });
 
             Storage::disk($this->avatarDisk())->delete($oldPath);
+
+            $this->flushPublicReviewsIfApproved($user);
         }
 
         return new UserResource($user->load('studentProfile'));
@@ -304,6 +311,18 @@ class ProfileController extends Controller
         return response()->json([
             'message' => 'Your account and all associated OJT records have been permanently deleted.',
         ]);
+    }
+
+    private function flushPublicReviewsIfApproved(User $user): void
+    {
+        $hasPublicReview = $user->review()
+            ->where('status', UserReview::STATUS_APPROVED)
+            ->where('show_avatar', true)
+            ->exists();
+
+        if ($hasPublicReview) {
+            $this->reviews->forgetPublicCache();
+        }
     }
 
     private function avatarDisk(): string

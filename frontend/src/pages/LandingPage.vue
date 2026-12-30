@@ -14,6 +14,7 @@ import {
 import BrandMark from '@/components/BrandMark.vue';
 import GlobalAnnouncementBanner from '@/components/GlobalAnnouncementBanner.vue';
 import OfflineBanner from '@/components/OfflineBanner.vue';
+import UserAvatar from '@/components/UserAvatar.vue';
 import { useLandingMotion } from '@/composables/useLandingMotion';
 import { reviewsApi } from '@/services/endpoints';
 import { usePwa } from '@/services/pwa';
@@ -919,12 +920,19 @@ onBeforeUnmount(() => {
                                 </p>
                             </div>
 
-                            <div class="flex items-end justify-between gap-3 border-t border-line pt-4">
-                                <div class="min-w-0">
-                                    <p class="truncate text-sm font-medium text-fg">{{ review.display_name }}</p>
-                                    <p v-if="review.display_context" class="mt-0.5 truncate text-xs text-sub">
-                                        {{ review.display_context }}
-                                    </p>
+                            <div class="flex items-center justify-between gap-3 border-t border-line pt-4">
+                                <div class="flex min-w-0 items-center gap-3">
+                                    <UserAvatar
+                                        :src="review.avatar_url"
+                                        :name="review.display_name"
+                                        class="size-10 text-xs"
+                                    />
+                                    <div class="min-w-0">
+                                        <p class="truncate text-sm font-medium text-fg">{{ review.display_name }}</p>
+                                        <p v-if="review.display_context" class="mt-0.5 truncate text-xs text-sub">
+                                            {{ review.display_context }}
+                                        </p>
+                                    </div>
                                 </div>
                                 <span v-if="review.published_at" class="shrink-0 text-[11px] text-mute tabular-nums">
                                     {{ formatReviewDate(review.published_at) }}

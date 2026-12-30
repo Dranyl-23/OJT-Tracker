@@ -13,7 +13,7 @@ use Throwable;
 
 class UserReviewService
 {
-    public const PUBLIC_CACHE_KEY = 'ojt:reviews:public:v1';
+    public const PUBLIC_CACHE_KEY = 'ojt:reviews:public:v2';
 
     private const CACHE_TTL_SECONDS = 600;
 
@@ -62,6 +62,9 @@ class UserReviewService
         $review->body = (string) $attributes['body'];
         $review->display_name = (string) $attributes['display_name'];
         $review->display_context = ($attributes['display_context'] ?? null) !== '' ? $attributes['display_context'] : null;
+        $review->show_avatar = array_key_exists('show_avatar', $attributes)
+            ? (bool) $attributes['show_avatar']
+            : (bool) ($existing?->show_avatar ?? false);
         $review->status = UserReview::STATUS_PENDING;
         $review->moderated_at = null;
         $review->save();
@@ -282,6 +285,7 @@ class UserReviewService
 
         $rows = UserReview::query()
             ->where('status', UserReview::STATUS_APPROVED)
+            ->with(['user:id,avatar_path,avatar_updated_at,suspended_at'])
             ->orderByDesc('is_featured')
             ->orderByDesc('moderated_at')
             ->orderByDesc('updated_at')
@@ -308,6 +312,7 @@ class UserReviewService
             'body' => $review->body,
             'display_name' => $review->display_name,
             'display_context' => $review->display_context,
+            'show_avatar' => (bool) $review->show_avatar,
             'status' => $review->status,
         ];
     }

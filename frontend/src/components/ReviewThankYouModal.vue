@@ -3,11 +3,13 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { RouterLink } from 'vue-router';
 import { Star, X } from '@lucide/vue';
 import gsap from 'gsap';
+import UserAvatar from '@/components/UserAvatar.vue';
 import { useModalStack } from '@/composables/useModalStack';
 
 const props = defineProps({
     modelValue: { type: Boolean, default: false },
     review: { type: Object, default: null },
+    avatarUrl: { type: String, default: null },
     isUpdate: { type: Boolean, default: false },
 });
 
@@ -544,11 +546,18 @@ onBeforeUnmount(() => {
                                     “{{ review.body }}”
                                 </p>
 
-                                <div class="mt-3 flex items-center justify-between gap-2 border-t border-line pt-2.5 text-xs">
-                                    <span class="font-medium text-fg">{{ review.display_name }}</span>
-                                    <span v-if="review.display_context" class="truncate text-sub">
-                                        {{ review.display_context }}
-                                    </span>
+                                <div class="mt-3 flex items-center gap-2.5 border-t border-line pt-2.5 text-xs">
+                                    <UserAvatar
+                                        :src="avatarUrl"
+                                        :name="review.display_name"
+                                        class="size-8 text-[11px]"
+                                    />
+                                    <div class="min-w-0 flex-1">
+                                        <p class="truncate font-medium text-fg">{{ review.display_name }}</p>
+                                        <p v-if="review.display_context" class="truncate text-sub">
+                                            {{ review.display_context }}
+                                        </p>
+                                    </div>
                                 </div>
                             </div>
                         </div>

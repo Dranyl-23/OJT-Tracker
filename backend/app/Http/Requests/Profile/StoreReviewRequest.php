@@ -32,6 +32,7 @@ class StoreReviewRequest extends FormRequest
             'body' => ['required', 'string', 'min:12', 'max:600'],
             'display_name' => ['required', 'string', 'min:2', 'max:80'],
             'display_context' => ['nullable', 'string', 'max:120'],
+            'show_avatar' => ['sometimes', 'boolean'],
         ];
     }
 

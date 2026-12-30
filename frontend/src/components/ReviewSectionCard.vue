@@ -4,6 +4,7 @@ import { Star } from '@lucide/vue';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import ReviewThankYouModal from '@/components/ReviewThankYouModal.vue';
 import Spinner from '@/components/Spinner.vue';
+import UserAvatar from '@/components/UserAvatar.vue';
 import { errorMessage, fieldErrors } from '@/services/api';
 import { reviewsApi } from '@/services/endpoints';
 import { useAuthStore } from '@/stores/auth';
@@ -27,6 +28,7 @@ const form = reactive({
     body: '',
     display_name: '',
     display_context: '',
+    show_avatar: false,
 });
 
 const statusBadge = computed(() => {
@@ -58,12 +60,14 @@ function hydrateForm(review) {
         form.body = review.body || '';
         form.display_name = review.display_name || defaultDisplayName();
         form.display_context = review.display_context || '';
+        form.show_avatar = Boolean(review.show_avatar);
     } else {
         form.rating = 5;
         form.headline = '';
         form.body = '';
         form.display_name = defaultDisplayName();
         form.display_context = defaultDisplayContext();
+        form.show_avatar = Boolean(auth.user?.avatar_url);
     }
 }
 
@@ -92,6 +96,7 @@ async function submitReview() {
             body: form.body.trim(),
             display_name: form.display_name.trim(),
             display_context: form.display_context.trim() || null,
+            show_avatar: Boolean(form.show_avatar),
         });
         existingReview.value = response.data?.data || null;
         hydrateForm(existingReview.value);
@@ -258,6 +263,36 @@ onMounted(loadReview);
                 <p v-if="errors.body" class="field-error">{{ errors.body }}</p>
             </div>
 
+            <label class="flex cursor-pointer items-center gap-3.5 rounded-2xl border border-line bg-surface/35 px-4 py-3 transition hover:bg-surface/55">
+                <input
+                    v-model="form.show_avatar"
+                    type="checkbox"
+                    class="size-4 shrink-0 rounded border-line"
+                />
+                <UserAvatar
+                    :src="form.show_avatar ? auth.user?.avatar_url : null"
+                    :name="form.display_name || auth.user?.name || 'OJT Intern'"
+                    class="size-9 text-xs"
+                />
+                <span class="min-w-0 flex-1">
+                    <span class="block text-sm font-medium text-fg">
+                        Show my profile photo alongside this review
+                    </span>
+                    <span class="mt-0.5 block text-xs leading-relaxed text-sub">
+                        <template v-if="auth.user?.avatar_url">
+                            {{
+                                form.show_avatar
+                                    ? 'Your uploaded photo will appear next to your review on the homepage once approved.'
+                                    : 'Unchecked — your initials will appear instead of your photo.'
+                            }}
+                        </template>
+                        <template v-else>
+                            No profile photo uploaded yet — your initials will appear unless you upload one above.
+                        </template>
+                    </span>
+                </span>
+            </label>
+
             <div class="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
                 <p class="text-xs text-sub">
                     Edits return to pending until re-approved. You can delete your review anytime.
@@ -292,6 +327,7 @@ onMounted(loadReview);
         <ReviewThankYouModal
             v-model="thankYouOpen"
             :review="existingReview"
+            :avatar-url="existingReview?.show_avatar ? auth.user?.avatar_url : null"
             :is-update="wasUpdateSubmission"
             @edit="thankYouOpen = false"
         />

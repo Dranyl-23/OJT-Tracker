@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'body',
     'display_name',
     'display_context',
+    'show_avatar',
 ])]
 class UserReview extends Model
 {
@@ -24,6 +25,7 @@ class UserReview extends Model
     protected $attributes = [
         'status' => self::STATUS_PENDING,
         'is_featured' => false,
+        'show_avatar' => false,
     ];
 
     /**
@@ -34,6 +36,7 @@ class UserReview extends Model
         return [
             'rating' => 'integer',
             'is_featured' => 'boolean',
+            'show_avatar' => 'boolean',
             'moderated_at' => 'datetime',
         ];
     }
