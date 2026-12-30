@@ -11,6 +11,8 @@ import {
     Sun,
     Timer,
 } from '@lucide/vue';
+import walkthroughPoster from '@/assets/images/walkthrough-poster.jpg';
+import walkthroughVideo from '@/assets/video/Version2.mp4';
 import BrandMark from '@/components/BrandMark.vue';
 import GlobalAnnouncementBanner from '@/components/GlobalAnnouncementBanner.vue';
 import OfflineBanner from '@/components/OfflineBanner.vue';
@@ -47,6 +49,146 @@ const reviewsMeta = ref({ count: 0, average_rating: null });
 const activeFeature = ref(0);
 const openFaq = ref(0);
 const year = new Date().getFullYear();
+
+const walkthroughVideoRef = ref(null);
+const activeChapterIndex = ref(0);
+let walkthroughObserver = null;
+let walkthroughInView = false;
+let audioUnlocked = false;
+let pendingAudioUnlock = false;
+
+const walkthroughChapters = [
+    { num: '01', timeLabel: '0:00', start: 0, label: 'The cutoff problem' },
+    { num: '02', timeLabel: '0:10', start: 10.2, label: 'Prior hours carry-over' },
+    { num: '03', timeLabel: '0:18', start: 18.3, label: 'Clock & 486h ring' },
+    { num: '04', timeLabel: '0:28', start: 28.1, label: '15-day PH DTR PDF' },
+    { num: '05', timeLabel: '0:38', start: 38.1, label: 'Supervisor sign-off' },
+    { num: '06', timeLabel: '0:47', start: 46.9, label: 'Reviews & free start' },
+];
+
+function detachAudioUnlockListeners() {
+    if (!pendingAudioUnlock) return;
+    pendingAudioUnlock = false;
+    window.removeEventListener('click', handleFirstInteraction, true);
+    window.removeEventListener('keydown', handleFirstInteraction, true);
+}
+
+function attachAudioUnlockListeners() {
+    if (pendingAudioUnlock) return;
+    pendingAudioUnlock = true;
+    window.addEventListener('click', handleFirstInteraction, { capture: true, passive: true });
+    window.addEventListener('keydown', handleFirstInteraction, { capture: true, passive: true });
+}
+
+function handleFirstInteraction() {
+    audioUnlocked = true;
+    const el = walkthroughVideoRef.value;
+    if (!el || !walkthroughInView || document.hidden) {
+        detachAudioUnlockListeners();
+        return;
+    }
+    el.muted = false;
+    el.defaultMuted = false;
+    el.volume = 1;
+    const p = el.play();
+    if (p && typeof p.then === 'function') {
+        p.then(() => {
+            detachAudioUnlockListeners();
+        }).catch(() => {
+            el.muted = true;
+            el.defaultMuted = true;
+        });
+    } else {
+        detachAudioUnlockListeners();
+    }
+}
+
+async function playWalkthrough(preferUnmuted = true) {
+    const el = walkthroughVideoRef.value;
+    if (!el) return;
+
+    if (preferUnmuted) {
+        el.muted = false;
+        el.defaultMuted = false;
+        el.volume = 1;
+        try {
+            await el.play();
+            audioUnlocked = true;
+            detachAudioUnlockListeners();
+            return;
+        } catch {
+            // Browsers block unmuted autoplay before the first user interaction on the tab;
+            // start muted immediately so playback never stalls, then unmute on first interaction.
+        }
+    }
+
+    el.muted = true;
+    el.defaultMuted = true;
+    attachAudioUnlockListeners();
+    try {
+        await el.play();
+    } catch {
+        // Ignore if playback cannot start while off-screen or backgrounded.
+    }
+}
+
+function handleVisibilityChange() {
+    const el = walkthroughVideoRef.value;
+    if (!el) return;
+    if (document.hidden) {
+        el.pause();
+    } else if (walkthroughInView) {
+        playWalkthrough(true);
+    }
+}
+
+function jumpToWalkthrough(event) {
+    event?.preventDefault();
+    audioUnlocked = true;
+    detachAudioUnlockListeners();
+    const el = walkthroughVideoRef.value;
+    if (el) {
+        el.muted = false;
+        el.defaultMuted = false;
+        el.volume = 1;
+        const p = el.play();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+    }
+    motion.scrollToSelector('#walkthrough');
+}
+
+function jumpToChapter(startSeconds) {
+    audioUnlocked = true;
+    detachAudioUnlockListeners();
+    const el = walkthroughVideoRef.value;
+    if (!el) return;
+    const seekAndPlay = () => {
+        el.currentTime = startSeconds;
+        playWalkthrough(true);
+    };
+    if (el.readyState >= 1) {
+        seekAndPlay();
+    } else {
+        el.addEventListener('loadedmetadata', seekAndPlay, { once: true });
+        el.load();
+    }
+}
+
+function onWalkthroughTimeUpdate() {
+    const el = walkthroughVideoRef.value;
+    if (!el) return;
+    const t = el.currentTime || 0;
+    let idx = 0;
+    for (let i = walkthroughChapters.length - 1; i >= 0; i -= 1) {
+        if (t >= walkthroughChapters[i].start - 0.15) {
+            idx = i;
+            break;
+        }
+    }
+    if (activeChapterIndex.value !== idx) {
+        activeChapterIndex.value = idx;
+    }
+}
 
 const STAGGER_CLASSES = ['', 'st-d1', 'st-d2', 'st-d3', 'st-d4', 'st-d5'];
 function staggerClass(idx) {
@@ -231,10 +373,44 @@ onMounted(() => {
             elapsed.value += 1;
         }, 1000);
     }
+
+    const videoEl = walkthroughVideoRef.value;
+    if (videoEl) {
+        if (!reduceMotion && typeof window.IntersectionObserver !== 'undefined') {
+            walkthroughObserver = new window.IntersectionObserver(
+                (entries) => {
+                    for (const entry of entries) {
+                        const visibleEnough = entry.isIntersecting && entry.intersectionRatio >= 0.3;
+                        if (visibleEnough && !walkthroughInView) {
+                            walkthroughInView = true;
+                            if (!document.hidden && (videoEl.paused || (audioUnlocked && videoEl.muted))) {
+                                playWalkthrough(true);
+                            }
+                        } else if (!entry.isIntersecting && walkthroughInView) {
+                            walkthroughInView = false;
+                            videoEl.pause();
+                        }
+                    }
+                },
+                { threshold: [0, 0.3] },
+            );
+            walkthroughObserver.observe(videoEl);
+            document.addEventListener('visibilitychange', handleVisibilityChange);
+        }
+    }
 });
 
 onBeforeUnmount(() => {
     if (tickTimer) window.clearInterval(tickTimer);
+    if (walkthroughObserver) {
+        walkthroughObserver.disconnect();
+        walkthroughObserver = null;
+    }
+    detachAudioUnlockListeners();
+    document.removeEventListener('visibilitychange', handleVisibilityChange);
+    if (walkthroughVideoRef.value) {
+        walkthroughVideoRef.value.pause();
+    }
 });
 </script>
 
@@ -250,7 +426,7 @@ onBeforeUnmount(() => {
         <!-- ========== Floating Frosted Glass Pill Header (ScreenTune-inspired) ========== -->
         <div class="pointer-events-none fixed top-3.5 right-0 left-0 z-50 flex justify-center px-4">
             <nav
-                class="st-floating-pill flex w-full max-w-2xl items-center justify-between gap-3 rounded-full border px-3 py-1.5 sm:px-3.5"
+                class="st-floating-pill flex w-full max-w-3xl items-center justify-between gap-3 rounded-full border px-3 py-1.5 sm:px-3.5"
                 :class="[
                     motion.isFloatingHeader.value ? 'is-visible' : '',
                     motion.isHeaderOnDark.value ? 'st-floating-pill-dark' : 'st-floating-pill-light',
@@ -260,7 +436,7 @@ onBeforeUnmount(() => {
             >
                 <RouterLink
                     to="/"
-                    class="flex items-center gap-2 pl-1"
+                    class="flex shrink-0 items-center gap-2 pl-1 whitespace-nowrap"
                     :tabindex="motion.isFloatingHeader.value ? 0 : -1"
                     aria-label="OJT Duty Hours Tracker home"
                 >
@@ -268,11 +444,19 @@ onBeforeUnmount(() => {
                     <span class="text-[13.5px] font-medium tracking-[-0.02em]">OJT Tracker</span>
                 </RouterLink>
 
-                <div class="hidden items-center gap-1 md:flex">
+                <div class="hidden items-center gap-0.5 md:flex">
+                    <a
+                        href="#walkthrough"
+                        :tabindex="motion.isFloatingHeader.value ? 0 : -1"
+                        class="rounded-full px-2.5 py-1 text-xs font-medium whitespace-nowrap opacity-75 transition hover:opacity-100"
+                        @click="jumpToWalkthrough($event)"
+                    >
+                        Walkthrough
+                    </a>
                     <a
                         href="#features"
                         :tabindex="motion.isFloatingHeader.value ? 0 : -1"
-                        class="rounded-full px-3 py-1 text-xs font-medium opacity-75 transition hover:opacity-100"
+                        class="rounded-full px-2.5 py-1 text-xs font-medium whitespace-nowrap opacity-75 transition hover:opacity-100"
                         @click="jumpTo('#features', $event)"
                     >
                         Features
@@ -280,7 +464,7 @@ onBeforeUnmount(() => {
                     <a
                         href="#security"
                         :tabindex="motion.isFloatingHeader.value ? 0 : -1"
-                        class="rounded-full px-3 py-1 text-xs font-medium opacity-75 transition hover:opacity-100"
+                        class="rounded-full px-2.5 py-1 text-xs font-medium whitespace-nowrap opacity-75 transition hover:opacity-100"
                         @click="jumpTo('#security', $event)"
                     >
                         Security
@@ -289,7 +473,7 @@ onBeforeUnmount(() => {
                         v-if="publicReviews.length > 0"
                         href="#reviews"
                         :tabindex="motion.isFloatingHeader.value ? 0 : -1"
-                        class="rounded-full px-3 py-1 text-xs font-medium opacity-75 transition hover:opacity-100"
+                        class="rounded-full px-2.5 py-1 text-xs font-medium whitespace-nowrap opacity-75 transition hover:opacity-100"
                         @click="jumpTo('#reviews', $event)"
                     >
                         Reviews
@@ -297,18 +481,18 @@ onBeforeUnmount(() => {
                     <a
                         href="#faq"
                         :tabindex="motion.isFloatingHeader.value ? 0 : -1"
-                        class="rounded-full px-3 py-1 text-xs font-medium opacity-75 transition hover:opacity-100"
+                        class="rounded-full px-2.5 py-1 text-xs font-medium whitespace-nowrap opacity-75 transition hover:opacity-100"
                         @click="jumpTo('#faq', $event)"
                     >
                         FAQ
                     </a>
                 </div>
 
-                <div class="flex items-center gap-1.5">
+                <div class="flex shrink-0 items-center gap-1.5">
                     <button
                         type="button"
                         :tabindex="motion.isFloatingHeader.value ? 0 : -1"
-                        class="inline-flex size-8 cursor-pointer items-center justify-center rounded-full border border-current/15 transition hover:bg-current/10"
+                        class="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-current/15 transition hover:bg-current/10"
                         :aria-label="ui.theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'"
                         @click="ui.toggleTheme($event)"
                     >
@@ -318,7 +502,7 @@ onBeforeUnmount(() => {
                     <RouterLink
                         :to="primaryCta.to"
                         :tabindex="motion.isFloatingHeader.value ? 0 : -1"
-                        class="inline-flex h-8 items-center justify-center rounded-full px-3.5 text-xs font-medium transition active:scale-[0.97]"
+                        class="inline-flex h-8 shrink-0 items-center justify-center rounded-full px-3.5 text-xs font-medium whitespace-nowrap transition active:scale-[0.97]"
                         :class="
                             motion.isHeaderOnDark.value || ui.theme === 'dark'
                                 ? 'bg-[#00ec97] text-black hover:bg-[#31f49c]'
@@ -337,19 +521,20 @@ onBeforeUnmount(() => {
                 class="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-5 sm:px-8"
                 aria-label="Primary"
             >
-                <RouterLink to="/" class="group flex items-center gap-2.5" aria-label="OJT Duty Hours Tracker home">
+                <RouterLink to="/" class="group flex shrink-0 items-center gap-2.5 whitespace-nowrap" aria-label="OJT Duty Hours Tracker home">
                     <BrandMark class="size-8 shrink-0 transition duration-200 group-hover:scale-105" />
                     <span class="text-[15px] font-medium tracking-tight text-fg">OJT Tracker</span>
                 </RouterLink>
 
                 <div class="hidden items-center gap-1 md:flex">
-                    <a href="#features" class="nav-link py-1.5! text-[13.5px]" @click="jumpTo('#features', $event)">Features</a>
-                    <a href="#security" class="nav-link py-1.5! text-[13.5px]" @click="jumpTo('#security', $event)">Security</a>
-                    <a v-if="publicReviews.length > 0" href="#reviews" class="nav-link py-1.5! text-[13.5px]" @click="jumpTo('#reviews', $event)">Reviews</a>
-                    <a href="#faq" class="nav-link py-1.5! text-[13.5px]" @click="jumpTo('#faq', $event)">FAQ</a>
+                    <a href="#walkthrough" class="nav-link py-1.5! text-[13.5px] whitespace-nowrap" @click="jumpToWalkthrough($event)">Walkthrough</a>
+                    <a href="#features" class="nav-link py-1.5! text-[13.5px] whitespace-nowrap" @click="jumpTo('#features', $event)">Features</a>
+                    <a href="#security" class="nav-link py-1.5! text-[13.5px] whitespace-nowrap" @click="jumpTo('#security', $event)">Security</a>
+                    <a v-if="publicReviews.length > 0" href="#reviews" class="nav-link py-1.5! text-[13.5px] whitespace-nowrap" @click="jumpTo('#reviews', $event)">Reviews</a>
+                    <a href="#faq" class="nav-link py-1.5! text-[13.5px] whitespace-nowrap" @click="jumpTo('#faq', $event)">FAQ</a>
                 </div>
 
-                <div class="flex items-center gap-2">
+                <div class="flex shrink-0 items-center gap-2">
                     <button
                         v-if="pwa.canInstall"
                         type="button"
@@ -398,11 +583,18 @@ onBeforeUnmount(() => {
                             brought together in one private internship logbook.
                         </p>
 
-                        <div class="st-hero-enter-4 mt-8 flex flex-col items-start gap-4 sm:flex-row sm:items-center">
+                        <div class="st-hero-enter-4 mt-8 flex flex-col items-start gap-3 sm:flex-row sm:flex-wrap sm:items-center">
                             <RouterLink :to="primaryCta.to" class="btn btn-primary btn-lg w-full sm:w-auto">
                                 {{ primaryCta.label }}
                             </RouterLink>
-                            <p class="text-sm text-sub">
+                            <a
+                                href="#walkthrough"
+                                class="btn btn-secondary btn-lg w-full sm:w-auto"
+                                @click="jumpToWalkthrough($event)"
+                            >
+                                Watch walkthrough
+                            </a>
+                            <p class="text-sm text-sub sm:pl-1">
                                 No spreadsheets. Server-stamped. Ready in seconds.
                             </p>
                         </div>
@@ -566,6 +758,98 @@ onBeforeUnmount(() => {
                                 </div>
                             </div>
                         </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Crosshair architectural spacer -->
+            <div class="border-b border-line" aria-hidden="true">
+                <div class="swiss-crosshair mx-auto h-10 max-w-7xl border-x border-line"></div>
+            </div>
+
+            <!-- ========== Product Walkthrough Video Showcase ========== -->
+            <section id="walkthrough" class="scroll-mt-20 border-b border-line" aria-labelledby="walkthrough-heading">
+                <div class="mx-auto max-w-7xl border-x border-line">
+                    <div class="st-view-lift flex flex-col gap-4 border-b border-line px-5 py-14 sm:flex-row sm:items-end sm:justify-between sm:px-10 sm:py-16">
+                        <div>
+                            <p data-reveal class="st-reveal-line eyebrow">Product walkthrough</p>
+                            <h2
+                                id="walkthrough-heading"
+                                data-reveal
+                                class="st-reveal-line st-d1 mt-3 max-w-2xl text-[clamp(1.85rem,3.6vw,2.65rem)] leading-[1.06] font-medium tracking-[-0.03em] text-balance text-fg"
+                            >
+                                See the workflow in 56 seconds.
+                            </h2>
+                        </div>
+                        <p data-reveal class="st-reveal-line st-d2 max-w-sm text-sm leading-relaxed text-sub">
+                            From carrying over prior hours to exporting a 15-day PH DTR PDF and collecting zero-login supervisor sign-off.
+                        </p>
+                    </div>
+
+                    <!-- Framed 16:9 Video Stage -->
+                    <div class="bg-surface-2 px-5 py-8 sm:px-10 sm:py-12">
+                        <div data-reveal class="st-reveal-card vp-walkthrough-stage relative mx-auto max-w-5xl">
+                            <div
+                                class="mint-hero-aura pointer-events-none absolute -inset-x-6 -inset-y-4 -z-10 opacity-75"
+                                aria-hidden="true"
+                            ></div>
+
+                            <div class="relative aspect-video overflow-hidden rounded-2xl border border-line-strong bg-[#111513] shadow-(--float-shadow)">
+                                <video
+                                    ref="walkthroughVideoRef"
+                                    class="pointer-events-none block size-full object-cover select-none"
+                                    :src="walkthroughVideo"
+                                    :poster="walkthroughPoster"
+                                    loop
+                                    playsinline
+                                    disablepictureinpicture
+                                    preload="metadata"
+                                    aria-label="OJT Duty Hours Tracker 56-second narrated and captioned walkthrough video"
+                                    @timeupdate="onWalkthroughTimeUpdate"
+                                >
+                                    Your browser does not support embedded MP4 playback.
+                                </video>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Interactive 6-Chapter Swiss Hairline Jump Strip -->
+                    <div class="grid gap-px border-t border-line bg-line sm:grid-cols-2 lg:grid-cols-6">
+                        <button
+                            v-for="(chapter, idx) in walkthroughChapters"
+                            :key="chapter.num"
+                            type="button"
+                            class="group relative flex cursor-pointer flex-col justify-between gap-2 px-5 py-4 text-left transition-colors"
+                            :class="
+                                activeChapterIndex === idx
+                                    ? 'bg-surface-2'
+                                    : 'bg-card hover:bg-surface-2/70'
+                            "
+                            @click="jumpToChapter(chapter.start)"
+                        >
+                            <span
+                                class="pointer-events-none absolute inset-x-0 top-0 h-0.5 bg-[#00ec97] transition-opacity"
+                                :class="activeChapterIndex === idx ? 'opacity-100' : 'opacity-0 group-hover:opacity-40'"
+                                aria-hidden="true"
+                            ></span>
+                            <div class="flex items-center justify-between gap-2">
+                                <span
+                                    class="font-mono text-[11px] tabular-nums transition-colors"
+                                    :class="activeChapterIndex === idx ? 'font-semibold text-accent' : 'text-mute'"
+                                >
+                                    {{ chapter.num }}
+                                </span>
+                                <span class="font-mono text-[11px] text-mute tabular-nums">
+                                    {{ chapter.timeLabel }}
+                                </span>
+                            </div>
+                            <p
+                                class="text-[13px] leading-snug font-medium tracking-[-0.015em] transition-colors"
+                                :class="activeChapterIndex === idx ? 'text-fg' : 'text-sub group-hover:text-fg'"
+                            >
+                                {{ chapter.label }}
+                            </p>
+                        </button>
                     </div>
                 </div>
             </section>
@@ -1051,6 +1335,7 @@ onBeforeUnmount(() => {
                     <div>
                         <p class="text-[11px] font-medium tracking-[0.12em] text-[#a1a1a1] uppercase">Product</p>
                         <ul class="mt-3 space-y-2.5 text-sm text-[#d4d4d4]">
+                            <li><a href="#walkthrough" class="transition hover:text-white" @click="jumpToWalkthrough($event)">Walkthrough</a></li>
                             <li><a href="#features" class="transition hover:text-white" @click="jumpTo('#features', $event)">Features</a></li>
                             <li><a href="#security" class="transition hover:text-white" @click="jumpTo('#security', $event)">Security &amp; privacy</a></li>
                             <li v-if="publicReviews.length > 0"><a href="#reviews" class="transition hover:text-white" @click="jumpTo('#reviews', $event)">Verified reviews</a></li>

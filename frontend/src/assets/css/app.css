@@ -1088,6 +1088,12 @@
     }
 }
 
+@media (min-width: 768px) and (max-height: 780px) {
+    .vp-walkthrough-stage {
+        max-width: min(64rem, max(36rem, calc((100dvh - 14rem) * 16 / 9)));
+    }
+}
+
 @media (max-height: 670px) {
     /* Ultra-compact laptops (1280x720 / 1366x768 at 125% scaling -> ~580px–650px usable height) */
     .input,

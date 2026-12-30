@@ -59,6 +59,9 @@ self.addEventListener('fetch', (event) => {
     // Never intercept /api/* calls (authoritative timestamps, auth, OAuth redirects, exports, health checks).
     if (url.pathname.startsWith('/api/')) return;
 
+    // Never intercept HTTP Range requests or audio/video files so browser streaming and seeking stay native.
+    if (request.headers.has('range') || /\.(?:mp4|webm|ogg|mp3|wav|m4a)$/i.test(url.pathname)) return;
+
     if (request.mode === 'navigate') {
         event.respondWith(networkFirstNavigation(request));
         return;
@@ -98,7 +101,7 @@ async function cacheFirstAsset(request) {
     if (cached) return cached;
 
     const response = await fetch(request);
-    if (response.ok && response.type === 'basic') {
+    if (response.status === 200 && response.type === 'basic') {
         const cache = await caches.open(CACHE_NAME);
         cache.put(request, response.clone());
     }
