@@ -13,14 +13,14 @@ const route = useRoute();
 
 <template>
     <nav
-        class="ui-scroll flex-1 overflow-y-auto"
-        :class="collapsed ? 'space-y-1.5 px-3 py-3' : 'space-y-6 px-4 py-6'"
+        class="ui-scroll vp-sidebar-nav flex flex-1 flex-col overflow-y-auto"
+        :class="collapsed ? 'gap-1.5 px-3 py-3' : 'gap-5 px-3.5 py-5'"
         aria-label="Main navigation"
     >
         <div v-for="(group, groupIndex) in groups" :key="group.label">
             <p
                 v-if="!collapsed"
-                class="px-3.5 pb-2 text-[10.5px] font-medium tracking-[0.14em] text-mute uppercase"
+                class="vp-sidebar-group-title px-3 pb-1.5 text-[10.5px] font-medium tracking-[0.14em] text-mute uppercase"
             >
                 {{ group.label }}
             </p>
@@ -29,7 +29,7 @@ const route = useRoute();
                 class="mx-auto my-2.5 h-px w-6 bg-line"
                 aria-hidden="true"
             ></div>
-            <ul class="space-y-1">
+            <ul class="vp-sidebar-list flex flex-col gap-1">
                 <li v-for="item in group.items" :key="item.name">
                     <RouterLink
                         :to="{ name: item.name }"

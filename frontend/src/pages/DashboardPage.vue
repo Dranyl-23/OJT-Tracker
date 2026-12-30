@@ -191,14 +191,12 @@ onBeforeUnmount(() => {
 
 <template>
     <div>
-        <div class="mb-5 flex flex-col gap-3 sm:mb-6 sm:flex-row sm:items-end sm:justify-between">
+        <div class="vp-header mb-5 flex flex-col gap-2.5 sm:mb-6 sm:flex-row sm:items-end sm:justify-between">
             <div>
-                <h1
-                    class="text-[clamp(1.75rem,2.8vw,2.5rem)] leading-[1.06] font-medium tracking-[-0.045em] text-fg"
-                >
+                <h1 class="display-title">
                     {{ greeting }}, {{ auth.firstName || 'there' }}.
                 </h1>
-                <p class="mt-1.5 text-sm leading-relaxed text-sub">
+                <p class="mt-1 text-sm leading-relaxed text-sub">
                     Here is where your OJT hours stand today.
                 </p>
             </div>
@@ -219,7 +217,7 @@ onBeforeUnmount(() => {
             <ErrorState :message="error" @retry="load" />
         </div>
 
-        <div v-else-if="data" class="space-y-4 sm:space-y-5">
+        <div v-else-if="data" class="vp-stack flex flex-col gap-4 sm:gap-5">
             <!-- Guided first-time onboarding wizard -->
             <OnboardingWizard v-if="showOnboarding" @completed="load" />
 
@@ -230,7 +228,7 @@ onBeforeUnmount(() => {
                     aria-hidden="true"
                 ></div>
                 <div class="relative grid gap-0 lg:grid-cols-[1.24fr_0.76fr]">
-                    <div class="p-5 sm:p-6">
+                    <div class="card-pad">
                         <p id="duty-status-heading" class="eyebrow">Current duty status</p>
 
                         <div v-if="active" class="mt-4">
@@ -303,7 +301,7 @@ onBeforeUnmount(() => {
                         </div>
                     </div>
 
-                    <div class="relative border-t border-line bg-surface/35 p-5 sm:p-6 lg:border-t-0 lg:border-l">
+                    <div class="card-pad relative border-t border-line bg-surface/35 lg:border-t-0 lg:border-l">
                         <p class="eyebrow">Today</p>
                         <p
                             class="mt-3 text-[clamp(2rem,3.4vw,2.85rem)] leading-none font-medium tracking-[-0.05em] text-fg tabular-nums"

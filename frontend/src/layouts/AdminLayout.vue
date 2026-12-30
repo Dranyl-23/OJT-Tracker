@@ -216,14 +216,14 @@ onBeforeUnmount(() => {
         <aside
             id="admin-desktop-sidebar"
             class="sidebar-shell fixed inset-y-0 left-0 z-30 hidden flex-col overflow-hidden border-r border-white/11 transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] lg:flex"
-            :class="ui.sidebarCollapsed ? 'w-[80px]' : 'w-[264px]'"
+            :class="ui.sidebarCollapsed ? 'w-[80px]' : 'w-[236px] xl:w-[256px]'"
         >
             <div
-                class="flex border-b border-line/60"
+                class="vp-sidebar-head flex border-b border-line/60"
                 :class="
                     ui.sidebarCollapsed
                         ? 'flex-col items-center gap-2.5 px-3 pt-5 pb-3.5'
-                        : 'items-center justify-between gap-2 px-5 pt-6 pb-4'
+                        : 'items-center justify-between gap-2 px-4 pt-5 pb-4 xl:px-5'
                 "
             >
                 <RouterLink
@@ -235,7 +235,7 @@ onBeforeUnmount(() => {
                     @focus="showRailTooltip('Admin Console', $event)"
                     @blur="hideRailTooltip"
                 >
-                    <BrandMark class="size-10 shrink-0 transition duration-300 group-hover:scale-105" />
+                    <BrandMark class="vp-sidebar-brand size-9 shrink-0 transition duration-300 group-hover:scale-105" />
                     <span v-if="!ui.sidebarCollapsed" class="min-w-0">
                         <span class="flex items-center gap-1.5">
                             <span class="truncate text-[15px] leading-tight font-medium tracking-[-0.025em] text-fg">
@@ -277,11 +277,11 @@ onBeforeUnmount(() => {
                 @tooltip-hide="hideRailTooltip"
             />
 
-            <div class="border-t border-line" :class="ui.sidebarCollapsed ? 'p-3' : 'p-4'">
+            <div class="vp-sidebar-footer border-t border-line" :class="ui.sidebarCollapsed ? 'p-3' : 'p-3.5 xl:p-4'">
                 <!-- 1-click switch to Student app -->
                 <RouterLink
                     :to="{ name: 'dashboard' }"
-                    class="btn btn-secondary mb-3"
+                    class="btn btn-secondary mb-2.5"
                     :class="ui.sidebarCollapsed ? 'mx-auto flex size-9 !min-h-0 !p-0' : 'btn-sm w-full justify-center'"
                     :aria-label="ui.sidebarCollapsed ? 'Switch to Student app' : undefined"
                     @pointerenter="showRailTooltip('Switch to Student app', $event)"
@@ -320,7 +320,7 @@ onBeforeUnmount(() => {
                 </div>
 
                 <div
-                    class="mt-3"
+                    class="vp-sidebar-footer-actions mt-2.5"
                     :class="ui.sidebarCollapsed ? 'flex flex-col items-center gap-2' : 'grid grid-cols-2 gap-2'"
                 >
                     <button
@@ -449,7 +449,7 @@ onBeforeUnmount(() => {
 
         <div
             class="relative z-10 transition-[padding] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
-            :class="ui.sidebarCollapsed ? 'lg:pl-[80px]' : 'lg:pl-[264px]'"
+            :class="ui.sidebarCollapsed ? 'lg:pl-[80px]' : 'lg:pl-[236px] xl:pl-[256px]'"
         >
             <!-- Mobile header -->
             <header
@@ -473,7 +473,7 @@ onBeforeUnmount(() => {
                 </button>
             </header>
 
-            <main class="mx-auto w-full max-w-[1680px] px-4 py-5 sm:px-6 lg:px-7 lg:py-6 2xl:px-8">
+            <main class="vp-main mx-auto w-full max-w-[1680px] px-4 py-5 sm:px-6 lg:px-6 lg:py-6 xl:px-7 2xl:px-8">
                 <OfflineBanner variant="app" class="mb-4" />
                 <RouterView />
             </main>

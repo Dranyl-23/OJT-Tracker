@@ -6,10 +6,10 @@ defineProps({
 </script>
 
 <template>
-    <div class="mb-5 flex flex-col gap-3 sm:mb-6 sm:flex-row sm:items-end sm:justify-between">
+    <div class="vp-header mb-5 flex flex-col gap-2.5 sm:mb-6 sm:flex-row sm:items-end sm:justify-between">
         <div class="max-w-4xl">
             <h1 class="display-title">{{ title }}</h1>
-            <p v-if="subtitle" class="mt-2 max-w-3xl text-sm leading-relaxed text-sub">
+            <p v-if="subtitle" class="mt-1.5 max-w-3xl text-sm leading-relaxed text-sub">
                 {{ subtitle }}
             </p>
         </div>

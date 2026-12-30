@@ -380,7 +380,7 @@ onBeforeUnmount(() => {
         <main>
             <!-- ========== Hero (Left-Aligned Swiss Grid + Scroll-Scrubbed Dashboard Frame) ========== -->
             <section class="hero-mint-wash border-b border-line">
-                <div class="mx-auto max-w-7xl border-x border-line px-5 pt-12 sm:px-10 sm:pt-20">
+                <div class="vp-landing-hero mx-auto max-w-7xl border-x border-line px-5 pt-12 sm:px-10 sm:pt-16">
                     <OfflineBanner variant="public" class="mb-6 max-w-2xl" />
                     <GlobalAnnouncementBanner scope="public" class="mb-6 max-w-2xl" />
 
@@ -408,7 +408,7 @@ onBeforeUnmount(() => {
                     </div>
 
                     <!-- Framed App Preview (composed entrance + rAF scroll-scrubbed aperture settle) -->
-                    <div class="st-hero-frame-enter relative mt-14 sm:mt-16">
+                    <div class="st-hero-frame-enter vp-landing-preview relative mt-12 sm:mt-14">
                         <p class="mb-3 text-xs font-medium text-sub">
                             Live preview · Server-calculated minutes &amp; PH DTR export
                         </p>

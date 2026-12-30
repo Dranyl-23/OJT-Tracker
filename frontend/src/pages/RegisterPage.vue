@@ -62,9 +62,9 @@ async function submit() {
 </script>
 
 <template>
-    <div class="card p-7 sm:p-8">
-        <h1 class="text-[2rem] leading-[1.08] font-medium tracking-[-0.045em] text-fg">Create your account.</h1>
-        <p class="mt-2.5 text-sm leading-relaxed text-sub">
+    <div class="card vp-auth-card p-6 sm:p-7">
+        <h1 class="vp-auth-card-title text-[1.9rem] leading-[1.08] font-medium tracking-[-0.045em] text-fg">Create your account.</h1>
+        <p class="vp-auth-card-sub mt-2 text-sm leading-relaxed text-sub">
             Start tracking your OJT duty hours with a personal, auditable record.
         </p>
 
@@ -79,7 +79,7 @@ async function submit() {
 
         <GoogleSignInButton label="Sign up with Google" divider-label="or register with email" />
 
-        <form class="mt-6 space-y-4" novalidate @submit.prevent="submit">
+        <form class="vp-auth-form mt-5 space-y-3.5" novalidate @submit.prevent="submit">
             <div>
                 <label for="register-name" class="label">Full name</label>
                 <div class="relative">
@@ -190,7 +190,7 @@ async function submit() {
             </button>
         </form>
 
-        <p class="mt-7 border-t border-line pt-6 text-center text-sm text-sub">
+        <p class="vp-auth-card-footer mt-6 border-t border-line pt-5 text-center text-sm text-sub">
             Already have an account?
             <RouterLink :to="{ name: 'login' }" class="text-link ml-0.5">Sign in</RouterLink>
         </p>

@@ -63,7 +63,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-    <div v-if="googleEnabled" class="mt-6">
+    <div v-if="googleEnabled" class="vp-auth-google mt-5">
         <div
             v-if="inApp.isInApp"
             class="mb-3 rounded-[16px] border border-warning/35 bg-warning-soft/75 px-3.5 py-3 text-xs leading-relaxed text-fg"
@@ -97,7 +97,7 @@ onBeforeUnmount(() => {
             <span>{{ navigating ? 'Redirecting to Google…' : label }}</span>
         </a>
 
-        <div class="relative my-5 flex items-center">
+        <div class="vp-auth-google-divider relative my-4 flex items-center">
             <span class="flex-1 border-t border-line"></span>
             <span class="px-3 text-[11px] font-medium tracking-[0.08em] text-mute uppercase">{{ dividerLabel }}</span>
             <span class="flex-1 border-t border-line"></span>
