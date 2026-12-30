@@ -54,7 +54,11 @@ class TermController extends Controller
         foreach ($items as $term) {
             $row = $totalsByTerm->get($term->id);
             $policy = $policiesByTerm->get($term->id);
-            $term->setAttribute('rendered_minutes', (int) ($row->rendered_minutes ?? 0));
+            $logged = (int) ($row->rendered_minutes ?? 0);
+            $prior = (int) ($policy?->prior_rendered_minutes ?? 0);
+            $term->setAttribute('logged_rendered_minutes', $logged);
+            $term->setAttribute('prior_rendered_minutes', $prior);
+            $term->setAttribute('rendered_minutes', $logged + $prior);
             $term->setAttribute('sessions_count', (int) ($row->sessions_count ?? 0));
             $term->setAttribute('required_minutes', $policy?->required_minutes);
         }
@@ -76,7 +80,10 @@ class TermController extends Controller
         $term = $this->terms->createTerm($user, $request->validated(), $this->policies, $this->audit);
 
         $policy = $this->policies->activeFor($user, $term);
-        $term->setAttribute('rendered_minutes', 0);
+        $prior = (int) ($policy->prior_rendered_minutes ?? 0);
+        $term->setAttribute('logged_rendered_minutes', 0);
+        $term->setAttribute('prior_rendered_minutes', $prior);
+        $term->setAttribute('rendered_minutes', $prior);
         $term->setAttribute('sessions_count', 0);
         $term->setAttribute('required_minutes', $policy->required_minutes);
 

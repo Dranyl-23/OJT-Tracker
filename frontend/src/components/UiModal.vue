@@ -83,18 +83,18 @@ onBeforeUnmount(() => {
                 <div
                     ref="panel"
                     tabindex="-1"
-                    class="relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-[28px] border border-line bg-card shadow-[var(--float-shadow)] focus:outline-none sm:rounded-[28px]"
+                    class="relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-[28px] border border-line bg-card shadow-(--float-shadow) focus:outline-none sm:rounded-[28px]"
                     :class="sizeClass"
                 >
                     <div class="flex items-center justify-between gap-4 border-b border-line px-5 py-5 sm:px-7">
-                        <h2 :id="titleId" class="text-lg font-medium tracking-[-0.025em] text-fg">{{ title }}</h2>
+                        <h2 :id="titleId" class="text-lg font-medium tracking-tight text-fg">{{ title }}</h2>
                         <button
                             type="button"
                             class="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-sub transition hover:bg-surface hover:text-fg"
                             aria-label="Close dialog"
                             @click="close"
                         >
-                            <X class="size-[18px]" aria-hidden="true" />
+                            <X class="size-4.5" aria-hidden="true" />
                         </button>
                     </div>
                     <div class="overflow-y-auto px-5 py-5 sm:px-7 sm:py-6">

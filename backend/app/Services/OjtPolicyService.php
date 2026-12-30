@@ -34,6 +34,7 @@ class OjtPolicyService
     {
         return [
             'required_minutes' => self::DEFAULT_REQUIRED_HOURS * 60,
+            'prior_rendered_minutes' => 0,
             'start_date' => CarbonImmutable::now(self::DEFAULT_TIMEZONE)->toDateString(),
             'target_end_date' => null,
             'workdays' => [1, 2, 3, 4, 5],
@@ -129,6 +130,9 @@ class OjtPolicyService
             $this->terms->ensureWritable($targetTerm);
 
             $active = $this->activeFor($user, $targetTerm);
+            if (! array_key_exists('prior_rendered_minutes', $attributes)) {
+                $attributes['prior_rendered_minutes'] = (int) ($active->prior_rendered_minutes ?? 0);
+            }
             $normalized = $this->normalize($attributes);
 
             if ($this->snapshot($active) === $normalized) {
@@ -167,6 +171,7 @@ class OjtPolicyService
 
         return [
             'required_minutes' => (int) $attributes['required_minutes'],
+            'prior_rendered_minutes' => max(0, (int) ($attributes['prior_rendered_minutes'] ?? 0)),
             'start_date' => substr((string) $attributes['start_date'], 0, 10),
             'target_end_date' => ! empty($attributes['target_end_date']) ? substr((string) $attributes['target_end_date'], 0, 10) : null,
             'workdays' => $workdays,
@@ -193,6 +198,7 @@ class OjtPolicyService
     {
         return $this->normalize([
             'required_minutes' => $policy->required_minutes,
+            'prior_rendered_minutes' => (int) ($policy->prior_rendered_minutes ?? 0),
             'start_date' => $policy->start_date->format('Y-m-d'),
             'target_end_date' => $policy->target_end_date?->format('Y-m-d'),
             'workdays' => $policy->workdays ?? [],

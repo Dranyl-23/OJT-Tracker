@@ -228,7 +228,7 @@ onMounted(() => {
                                 v-model="searchQuery"
                                 type="search"
                                 maxlength="100"
-                                class="input !py-2 !pl-9 text-xs"
+                                class="input py-2! pl-9! text-xs"
                                 placeholder="Filter by email, name, action, or IP…"
                                 aria-label="Search audit events"
                             />

@@ -21,6 +21,7 @@ class SettingsTest extends TestCase
 
         $response->assertJsonPath('data.active.version', 1)
             ->assertJsonPath('data.active.required_minutes', 486 * 60)
+            ->assertJsonPath('data.active.prior_rendered_minutes', 0)
             ->assertJsonPath('data.active.start_date', CarbonImmutable::now('Asia/Manila')->toDateString())
             ->assertJsonPath('data.active.target_end_date', null)
             ->assertJsonPath('data.active.workdays', [1, 2, 3, 4, 5])
@@ -239,6 +240,9 @@ class SettingsTest extends TestCase
             'zero required minutes' => [['required_minutes' => 0], 'required_minutes'],
             'negative required minutes' => [['required_minutes' => -5], 'required_minutes'],
             'non numeric required minutes' => [['required_minutes' => 'abc'], 'required_minutes'],
+            'negative prior rendered minutes' => [['prior_rendered_minutes' => -1], 'prior_rendered_minutes'],
+            'prior rendered minutes above maximum' => [['prior_rendered_minutes' => 600001], 'prior_rendered_minutes'],
+            'non numeric prior rendered minutes' => [['prior_rendered_minutes' => 'abc'], 'prior_rendered_minutes'],
             'missing start date' => [['start_date' => null], 'start_date'],
             'bad start date format' => [['start_date' => '01-01-2026'], 'start_date'],
             'target end before start' => [['target_end_date' => '2025-12-31'], 'target_end_date'],
@@ -324,5 +328,36 @@ class SettingsTest extends TestCase
             ->assertJsonPath('data.active.version', 1)
             ->assertJsonPath('data.active.required_minutes', 486 * 60);
         $this->assertDatabaseCount('ojt_policies', 3);
+    }
+
+    public function test_prior_rendered_minutes_is_versioned_audited_and_preserved_when_omitted(): void
+    {
+        $user = $this->actingAsStudent();
+        $this->getJson('/api/settings')->assertOk();
+
+        $saved = $this->putJson('/api/settings', $this->payloadFromActive([
+            'prior_rendered_minutes' => 210 * 60 + 30,
+        ]))->assertOk();
+
+        $saved->assertJsonPath('meta.created', true)
+            ->assertJsonPath('data.active.version', 2)
+            ->assertJsonPath('data.active.prior_rendered_minutes', 12630);
+
+        $audit = AuditLog::where('action', 'settings.policy_version_created')->sole();
+        $this->assertSame(0, $audit->before['prior_rendered_minutes']);
+        $this->assertSame(12630, $audit->after['prior_rendered_minutes']);
+
+        // Subsequent update omitting prior_rendered_minutes preserves 12630 instead of resetting to 0.
+        $payloadWithoutPrior = $this->payloadFromActive(['grace_minutes' => 5]);
+        unset($payloadWithoutPrior['prior_rendered_minutes']);
+
+        $this->putJson('/api/settings', $payloadWithoutPrior)
+            ->assertOk()
+            ->assertJsonPath('meta.created', true)
+            ->assertJsonPath('data.active.version', 3)
+            ->assertJsonPath('data.active.prior_rendered_minutes', 12630)
+            ->assertJsonPath('data.active.grace_minutes', 5);
+
+        $this->assertSame(3, OjtPolicy::where('user_id', $user->id)->count());
     }
 }

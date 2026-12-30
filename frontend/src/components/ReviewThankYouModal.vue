@@ -416,7 +416,7 @@ onBeforeUnmount(() => {
                 <div
                     ref="panelRef"
                     tabindex="-1"
-                    class="celebrate-panel relative z-10 flex max-h-[92dvh] w-full max-w-xl flex-col overflow-hidden rounded-[30px] border border-line-strong/80 bg-card shadow-[var(--float-shadow)] focus:outline-none"
+                    class="celebrate-panel relative z-10 flex max-h-[92dvh] w-full max-w-xl flex-col overflow-hidden rounded-[30px] border border-line-strong/80 bg-card shadow-(--float-shadow) focus:outline-none"
                     @click="triggerAtEvent($event, 26)"
                 >
                     <!-- Soft ambient editorial bloom -->
@@ -450,7 +450,7 @@ onBeforeUnmount(() => {
 
                             <button
                                 type="button"
-                                class="seal-medallion relative z-10 flex size-[78px] cursor-pointer items-center justify-center rounded-full border border-accent/40 bg-card shadow-[var(--float-shadow)] transition hover:scale-105 active:scale-95"
+                                class="seal-medallion relative z-10 flex size-19.5 cursor-pointer items-center justify-center rounded-full border border-accent/40 bg-card shadow-(--float-shadow) transition hover:scale-105 active:scale-95"
                                 :class="badgeBouncing ? 'is-bouncing' : ''"
                                 aria-label="Celebrate with confetti burst"
                                 @click="onMedallionClick"

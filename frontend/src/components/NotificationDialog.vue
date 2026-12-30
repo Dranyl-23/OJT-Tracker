@@ -32,7 +32,7 @@ const meta = computed(() => TONES[ui.dialog?.tone] || TONES.info);
                 :class="meta.badge"
                 aria-hidden="true"
             >
-                <component :is="meta.icon" class="size-[18px]" :stroke-width="1.75" />
+                <component :is="meta.icon" class="size-4.5" :stroke-width="1.75" />
             </span>
             <div class="min-w-0 flex-1 pt-0.5">
                 <p class="text-sm leading-relaxed whitespace-pre-line text-sub">{{ ui.dialog.message }}</p>
@@ -45,7 +45,7 @@ const meta = computed(() => TONES[ui.dialog?.tone] || TONES.info);
                         :key="index"
                         class="flex items-start gap-2"
                     >
-                        <span class="mt-[7px] size-1 shrink-0 rounded-full bg-mute" aria-hidden="true"></span>
+                        <span class="mt-1.75 size-1 shrink-0 rounded-full bg-mute" aria-hidden="true"></span>
                         <span>{{ detail }}</span>
                     </li>
                 </ul>

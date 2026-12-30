@@ -66,7 +66,7 @@ onBeforeUnmount(() => {
     <div v-if="googleEnabled" class="vp-auth-google mt-5">
         <div
             v-if="inApp.isInApp"
-            class="mb-3 rounded-[16px] border border-warning/35 bg-warning-soft/75 px-3.5 py-3 text-xs leading-relaxed text-fg"
+            class="mb-3 rounded-2xl border border-warning/35 bg-warning-soft/75 px-3.5 py-3 text-xs leading-relaxed text-fg"
             role="status"
         >
             <div class="flex items-start gap-2.5">
@@ -93,7 +93,7 @@ onBeforeUnmount(() => {
             @click="onGoogleClick"
         >
             <Spinner v-if="navigating" />
-            <GoogleMark v-else class="size-[18px]" />
+            <GoogleMark v-else class="size-4.5" />
             <span>{{ navigating ? 'Redirecting to Google…' : label }}</span>
         </a>
 

@@ -393,7 +393,7 @@ onBeforeUnmount(() => {
                         </div>
 
                         <div
-                            class="mt-3 grid grid-cols-7 text-center text-[10px] font-medium tracking-[0.1em] text-sub uppercase"
+                            class="mt-3 grid grid-cols-7 text-center text-[10px] font-medium tracking-widest text-sub uppercase"
                         >
                             <span v-for="day in WEEKDAYS" :key="day" class="py-1.5">{{ day }}</span>
                         </div>
@@ -448,7 +448,7 @@ onBeforeUnmount(() => {
                                     :model-value="hourValue"
                                     :options="hourOptions"
                                     size="sm"
-                                    class="w-[76px]"
+                                    class="w-19"
                                     aria-label="Hour"
                                     :disabled="!selectedDate"
                                     :panel-z-index="75"
@@ -461,7 +461,7 @@ onBeforeUnmount(() => {
                                     :model-value="minuteValue"
                                     :options="minuteOptions"
                                     size="sm"
-                                    class="w-[76px]"
+                                    class="w-19"
                                     aria-label="Minute"
                                     :disabled="!selectedDate"
                                     :panel-z-index="75"

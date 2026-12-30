@@ -127,7 +127,7 @@ function submit() {
                     >
                         <button
                             type="button"
-                            class="max-w-[230px] truncate py-0.5 text-left font-medium"
+                            class="max-w-57.5 truncate py-0.5 text-left font-medium"
                             @click="applyTemplate(item)"
                         >
                             {{ item.title }}

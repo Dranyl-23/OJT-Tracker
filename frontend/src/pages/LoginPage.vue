@@ -76,7 +76,7 @@ async function submit() {
 
         <div
             v-if="generalError"
-            class="mt-6 flex items-start gap-2.5 rounded-[16px] border border-danger/25 bg-danger-soft px-4 py-3 text-sm text-danger"
+            class="mt-6 flex items-start gap-2.5 rounded-2xl border border-danger/25 bg-danger-soft px-4 py-3 text-sm text-danger"
             role="alert"
         >
             <AlertCircle class="mt-0.5 size-4 shrink-0" :stroke-width="1.75" aria-hidden="true" />
@@ -113,7 +113,7 @@ async function submit() {
 
             <div>
                 <div class="mb-1.5 flex items-center justify-between gap-2">
-                    <label for="login-password" class="label !mb-0">Password</label>
+                    <label for="login-password" class="label mb-0!">Password</label>
                     <RouterLink :to="{ name: 'forgot-password' }" class="text-xs font-medium text-sub transition hover:text-fg">
                         Forgot password?
                     </RouterLink>

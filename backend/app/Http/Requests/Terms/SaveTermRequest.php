@@ -22,6 +22,7 @@ class SaveTermRequest extends FormRequest
             'company' => ['nullable', 'string', 'max:160'],
             'supervisor_name' => ['nullable', 'string', 'max:160'],
             'required_minutes' => ['sometimes', 'integer', 'min:1', 'max:600000'],
+            'prior_rendered_minutes' => ['sometimes', 'integer', 'min:0', 'max:600000'],
             'start_date' => ['sometimes', 'date_format:Y-m-d'],
             'target_end_date' => ['nullable', 'date_format:Y-m-d'],
             'make_active' => ['sometimes', 'boolean'],

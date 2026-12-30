@@ -71,7 +71,7 @@ watch(
         <!-- Dark charcoal Swiss-grid brand panel (near.com-inspired) -->
         <aside
             data-auth-aside
-            class="sidebar-shell vp-auth-aside relative hidden w-[44%] max-w-[640px] shrink-0 flex-col justify-between overflow-hidden border-r border-white/11 px-10 py-10 lg:flex xl:px-14 xl:py-12"
+            class="sidebar-shell vp-auth-aside relative hidden w-[44%] max-w-160 shrink-0 flex-col justify-between overflow-hidden border-r border-white/11 px-10 py-10 lg:flex xl:px-14 xl:py-12"
         >
             <div
                 class="footer-mint-glow pointer-events-none absolute inset-x-0 top-0 h-72"
@@ -85,12 +85,12 @@ watch(
             >
                 <BrandMark class="size-9 shrink-0 transition duration-200 group-hover:scale-105" />
                 <span>
-                    <span class="block text-[15px] leading-tight font-medium tracking-[-0.025em] text-white">OJT Duty Hours</span>
+                    <span class="block text-[15px] leading-tight font-medium tracking-tight text-white">OJT Duty Hours</span>
                     <span class="mt-0.5 block text-xs text-[#a1a1a1]">Internship attendance log</span>
                 </span>
             </RouterLink>
 
-            <div class="vp-auth-aside-body relative max-w-[34rem] py-8">
+            <div class="vp-auth-aside-body relative max-w-136 py-8">
                 <span
                     data-auth-aside-item
                     class="inline-flex items-center rounded-[7px] border border-white/12 bg-white/5 px-3 py-1.5 text-xs font-medium text-[#d4d4d4]"
@@ -132,7 +132,7 @@ watch(
             </div>
 
             <div data-auth-aside-item class="relative flex items-end justify-between gap-4 text-xs leading-relaxed text-[#a1a1a1]">
-                <p class="max-w-[19rem]">Times are stored in UTC and displayed in your configured timezone.</p>
+                <p class="max-w-76">Times are stored in UTC and displayed in your configured timezone.</p>
                 <span class="hidden shrink-0 text-white/80 xl:inline">
                     Private by default
                 </span>
@@ -151,17 +151,17 @@ watch(
                     :aria-label="ui.theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'"
                     @click="ui.toggleTheme($event)"
                 >
-                    <Sun v-if="ui.theme === 'dark'" class="size-[18px]" :stroke-width="1.75" aria-hidden="true" />
-                    <Moon v-else class="size-[18px]" :stroke-width="1.75" aria-hidden="true" />
+                    <Sun v-if="ui.theme === 'dark'" class="size-4.5" :stroke-width="1.75" aria-hidden="true" />
+                    <Moon v-else class="size-4.5" :stroke-width="1.75" aria-hidden="true" />
                 </button>
             </div>
 
             <div class="vp-auth-stage-wrap flex flex-1 items-center justify-center px-5 pt-4 pb-8 sm:px-8 sm:pt-6">
-                <div data-auth-stage class="w-full max-w-[430px]">
+                <div data-auth-stage class="w-full max-w-107.5">
                     <RouterLink :to="{ name: 'landing' }" class="group mb-5 flex w-fit items-center gap-3 lg:hidden">
                         <BrandMark class="size-10 shrink-0 transition duration-300 group-hover:scale-105" />
                         <span>
-                            <span class="block text-[15px] leading-tight font-medium tracking-[-0.025em]">OJT Duty Hours</span>
+                            <span class="block text-[15px] leading-tight font-medium tracking-tight">OJT Duty Hours</span>
                             <span class="mt-0.5 block text-xs text-sub">Internship attendance log</span>
                         </span>
                     </RouterLink>

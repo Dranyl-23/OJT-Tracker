@@ -92,12 +92,16 @@ const termForm = reactive({
     company: '',
     supervisor_name: '',
     required_hours: '486',
+    prior_hours: 0,
+    prior_minutes: 0,
     start_date: '',
     make_active: true,
 });
 
 const form = reactive({
     required_hours: '',
+    prior_hours: 0,
+    prior_minutes: 0,
     start_date: '',
     target_end_date: '',
     workdays: [],
@@ -154,6 +158,9 @@ function workdaySummary(days) {
 
 function fillForm(policy) {
     form.required_hours = minutesToHoursInput(policy.required_minutes);
+    const priorTotal = Number(policy.prior_rendered_minutes ?? 0);
+    form.prior_hours = Math.floor(priorTotal / 60);
+    form.prior_minutes = priorTotal % 60;
     form.start_date = policy.start_date || '';
     form.target_end_date = policy.target_end_date || '';
     form.workdays = [...(policy.workdays || [])].map(Number).sort((a, b) => a - b);
@@ -200,6 +207,8 @@ function openCreateTerm() {
     termForm.company = '';
     termForm.supervisor_name = '';
     termForm.required_hours = active.value ? minutesToHoursInput(active.value.required_minutes) : '486';
+    termForm.prior_hours = 0;
+    termForm.prior_minutes = 0;
     termForm.start_date = active.value?.start_date || '';
     termForm.make_active = true;
     termModalOpen.value = true;
@@ -230,12 +239,25 @@ async function saveTerm() {
             });
             ui.success('OJT term details updated.');
         } else {
+            const rawTermPriorHours = termForm.prior_hours === '' || termForm.prior_hours === null ? 0 : Number(termForm.prior_hours);
+            const rawTermPriorMins = termForm.prior_minutes === '' || termForm.prior_minutes === null ? 0 : Number(termForm.prior_minutes);
+            if (!Number.isInteger(rawTermPriorHours) || rawTermPriorHours < 0 || rawTermPriorHours > 10000) {
+                termErrors.value = { prior_rendered_minutes: 'Enter whole prior hours (0 or more).' };
+                termSaving.value = false;
+                return;
+            }
+            if (!Number.isInteger(rawTermPriorMins) || rawTermPriorMins < 0 || rawTermPriorMins > 59) {
+                termErrors.value = { prior_rendered_minutes: 'Prior minutes must be between 0 and 59.' };
+                termSaving.value = false;
+                return;
+            }
             const payload = {
                 name: termForm.name,
                 code: termForm.code || null,
                 company: termForm.company || null,
                 supervisor_name: termForm.supervisor_name || null,
                 required_minutes: hoursToMinutes(termForm.required_hours || '486'),
+                prior_rendered_minutes: rawTermPriorHours * 60 + rawTermPriorMins,
                 make_active: Boolean(termForm.make_active),
             };
             if (termForm.start_date) {
@@ -314,6 +336,15 @@ function resetForm() {
 
 function validate() {
     const errors = {};
+    const rawPriorHours = form.prior_hours === '' || form.prior_hours === null ? 0 : Number(form.prior_hours);
+    const rawPriorMins = form.prior_minutes === '' || form.prior_minutes === null ? 0 : Number(form.prior_minutes);
+    if (!Number.isInteger(rawPriorHours) || rawPriorHours < 0 || rawPriorHours > 10000) {
+        errors.prior_rendered_minutes = 'Enter whole prior hours (0 or more).';
+    } else if (!Number.isInteger(rawPriorMins) || rawPriorMins < 0 || rawPriorMins > 59) {
+        errors.prior_rendered_minutes = 'Prior minutes must be between 0 and 59.';
+    } else if (rawPriorHours * 60 + rawPriorMins > 600000) {
+        errors.prior_rendered_minutes = 'Prior rendered hours exceed the maximum allowed.';
+    }
     if (!form.start_date) errors.start_date = 'Choose a start date.';
     if (form.workdays.length === 0) errors.workdays = 'Select at least one workday.';
     if (form.target_end_date && form.start_date && form.target_end_date < form.start_date) {
@@ -329,8 +360,11 @@ function validate() {
 }
 
 function formPayload() {
+    const priorHours = Math.max(0, Math.round(Number(form.prior_hours || 0)));
+    const priorMinutes = Math.max(0, Math.round(Number(form.prior_minutes || 0)));
     return {
         required_minutes: hoursToMinutes(form.required_hours),
+        prior_rendered_minutes: priorHours * 60 + priorMinutes,
         start_date: form.start_date,
         target_end_date: form.target_end_date || null,
         workdays: form.workdays.map(Number).sort((a, b) => a - b),
@@ -351,6 +385,7 @@ function formPayload() {
 function policyPayload(policy) {
     return {
         required_minutes: Number(policy.required_minutes ?? 0),
+        prior_rendered_minutes: Number(policy.prior_rendered_minutes ?? 0),
         start_date: policy.start_date || '',
         target_end_date: policy.target_end_date || null,
         workdays: [...(policy.workdays || [])].map(Number).sort((a, b) => a - b),
@@ -497,6 +532,10 @@ onMounted(load);
                                 <template v-if="term.required_minutes">
                                     of {{ minutesToHM(term.required_minutes) }} required
                                 </template>
+                                <template v-if="term.prior_rendered_minutes > 0">
+                                    <span class="text-mute">·</span>
+                                    incl. {{ minutesToShort(term.prior_rendered_minutes) }} prior
+                                </template>
                                 <span class="text-mute">·</span>
                                 {{ term.sessions_count ?? 0 }} session{{ (term.sessions_count ?? 0) === 1 ? '' : 's' }}
                             </p>
@@ -604,6 +643,48 @@ onMounted(load);
                                     />
                                     <p v-if="formErrors.daily_regular_minutes" class="field-error">{{ formErrors.daily_regular_minutes }}</p>
                                     <p v-else class="hint">Time beyond this in a day counts as overtime only if overtime is enabled.</p>
+                                </div>
+
+                                <div class="sm:col-span-2 rounded-2xl border border-line bg-surface/35 p-4">
+                                    <label for="settings-prior-hours" class="label">
+                                        Prior rendered hours
+                                        <span class="font-normal text-mute">optional · carried over before joining</span>
+                                    </label>
+                                    <div class="grid max-w-70 grid-cols-2 gap-3">
+                                        <div class="relative">
+                                            <input
+                                                id="settings-prior-hours"
+                                                v-model.number="form.prior_hours"
+                                                type="number"
+                                                min="0"
+                                                max="10000"
+                                                step="1"
+                                                inputmode="numeric"
+                                                class="input pr-10 tabular-nums"
+                                                :class="{ 'input-error': formErrors.prior_rendered_minutes }"
+                                            />
+                                            <span class="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs text-sub">hrs</span>
+                                        </div>
+                                        <div class="relative">
+                                            <input
+                                                id="settings-prior-minutes"
+                                                v-model.number="form.prior_minutes"
+                                                type="number"
+                                                min="0"
+                                                max="59"
+                                                step="1"
+                                                inputmode="numeric"
+                                                aria-label="Prior rendered minutes"
+                                                class="input pr-10 tabular-nums"
+                                                :class="{ 'input-error': formErrors.prior_rendered_minutes }"
+                                            />
+                                            <span class="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs text-sub">min</span>
+                                        </div>
+                                    </div>
+                                    <p v-if="formErrors.prior_rendered_minutes" class="field-error">{{ formErrors.prior_rendered_minutes }}</p>
+                                    <p v-else class="hint">
+                                        Hours already completed in a spreadsheet or paper logbook before using this tracker. Counted toward term progress and completion estimates, but kept separate from server-timestamped DTR sessions.
+                                    </p>
                                 </div>
 
                                 <div>
@@ -748,7 +829,7 @@ onMounted(load);
                                 </div>
                             </div>
 
-                            <label class="mt-4 flex cursor-pointer items-start gap-3 rounded-[16px] border border-line bg-surface/30 px-4 py-3.5 transition duration-200 hover:bg-surface/50">
+                            <label class="mt-4 flex cursor-pointer items-start gap-3 rounded-2xl border border-line bg-surface/30 px-4 py-3.5 transition duration-200 hover:bg-surface/50">
                                 <input v-model="form.breaks_deductible" type="checkbox" class="mt-0.5 size-4 shrink-0 rounded" />
                                 <span>
                                     <span class="block text-sm font-medium text-fg">Breaks reduce rendered duty hours</span>
@@ -803,7 +884,7 @@ onMounted(load);
                                 <p v-else class="hint">{{ roundingDisabled ? 'Ignored while rounding is set to “No rounding”.' : 'Rendered minutes are rounded to a multiple of this value. Default: 15.' }}</p>
                             </div>
 
-                            <label class="mt-5 flex cursor-pointer items-start gap-3 rounded-[16px] border border-line bg-surface/30 px-4 py-3.5 transition duration-200 hover:bg-surface/50">
+                            <label class="mt-5 flex cursor-pointer items-start gap-3 rounded-2xl border border-line bg-surface/30 px-4 py-3.5 transition duration-200 hover:bg-surface/50">
                                 <input v-model="form.overtime_enabled" type="checkbox" class="mt-0.5 size-4 shrink-0 rounded" />
                                 <span>
                                     <span class="block text-sm font-medium text-fg">Track overtime separately</span>
@@ -828,6 +909,12 @@ onMounted(load);
                                 <div class="flex items-center justify-between gap-3 py-2.5">
                                     <dt class="text-sub">Required hours</dt>
                                     <dd class="font-medium text-fg tabular-nums">{{ minutesToHM(active.required_minutes) }}</dd>
+                                </div>
+                                <div class="flex items-center justify-between gap-3 py-2.5">
+                                    <dt class="text-sub">Prior rendered</dt>
+                                    <dd class="font-medium text-fg tabular-nums">
+                                        {{ active.prior_rendered_minutes > 0 ? minutesToHM(active.prior_rendered_minutes) : 'None' }}
+                                    </dd>
                                 </div>
                                 <div class="flex items-start justify-between gap-3 py-2.5">
                                     <dt class="shrink-0 text-sub">Period</dt>
@@ -901,12 +988,13 @@ onMounted(load);
                 </div>
 
                 <div class="overflow-x-auto border-t border-line">
-                    <table class="w-full min-w-[980px]">
+                    <table class="w-full min-w-245">
                         <thead class="border-b border-line bg-surface/40">
                             <tr>
                                 <th class="th">Version</th>
                                 <th class="th">Saved</th>
                                 <th class="th text-right">Required</th>
+                                <th class="th text-right">Prior</th>
                                 <th class="th">Period</th>
                                 <th class="th">Workdays</th>
                                 <th class="th">Shift</th>
@@ -929,6 +1017,9 @@ onMounted(load);
                                 </td>
                                 <td class="td text-xs whitespace-nowrap">{{ formatDateTime(policy.created_at, policy.timezone || tz) }}</td>
                                 <td class="td text-right font-medium text-fg tabular-nums">{{ minutesToHM(policy.required_minutes) }}</td>
+                                <td class="td text-right text-xs text-sub tabular-nums">
+                                    {{ policy.prior_rendered_minutes > 0 ? minutesToShort(policy.prior_rendered_minutes) : '—' }}
+                                </td>
                                 <td class="td text-xs whitespace-nowrap">
                                     {{ formatDate(policy.start_date) }}
                                     <template v-if="policy.target_end_date"><br />→ {{ formatDate(policy.target_end_date) }}</template>
@@ -1063,7 +1154,42 @@ onMounted(load);
                             <UiDatePicker id="term-start-date" v-model="termForm.start_date" />
                         </div>
                     </div>
-                    <label class="flex cursor-pointer items-start gap-3 rounded-[16px] border border-line bg-surface/40 px-4 py-3 text-sm">
+                    <div>
+                        <label for="term-prior-hours" class="label">Prior hours already logged <span class="font-normal text-mute">optional</span></label>
+                        <div class="grid max-w-65 grid-cols-2 gap-3">
+                            <div class="relative">
+                                <input
+                                    id="term-prior-hours"
+                                    v-model.number="termForm.prior_hours"
+                                    type="number"
+                                    min="0"
+                                    max="10000"
+                                    step="1"
+                                    inputmode="numeric"
+                                    class="input pr-10 tabular-nums"
+                                    :class="{ 'input-error': termErrors.prior_rendered_minutes }"
+                                />
+                                <span class="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs text-sub">hrs</span>
+                            </div>
+                            <div class="relative">
+                                <input
+                                    id="term-prior-minutes"
+                                    v-model.number="termForm.prior_minutes"
+                                    type="number"
+                                    min="0"
+                                    max="59"
+                                    step="1"
+                                    inputmode="numeric"
+                                    aria-label="Prior rendered minutes"
+                                    class="input pr-10 tabular-nums"
+                                    :class="{ 'input-error': termErrors.prior_rendered_minutes }"
+                                />
+                                <span class="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs text-sub">min</span>
+                            </div>
+                        </div>
+                        <p v-if="termErrors.prior_rendered_minutes" class="field-error">{{ termErrors.prior_rendered_minutes }}</p>
+                    </div>
+                    <label class="flex cursor-pointer items-start gap-3 rounded-2xl border border-line bg-surface/40 px-4 py-3 text-sm">
                         <input v-model="termForm.make_active" type="checkbox" class="mt-0.5 size-4 rounded border-line" />
                         <span>
                             <span class="block font-medium text-fg">Switch to this term as active</span>

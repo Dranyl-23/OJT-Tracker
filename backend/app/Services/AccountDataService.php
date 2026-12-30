@@ -185,6 +185,7 @@ class AccountDataService
             'ojt_term_id' => $p->ojt_term_id,
             'version' => $p->version,
             'required_minutes' => $p->required_minutes,
+            'prior_rendered_minutes' => (int) ($p->prior_rendered_minutes ?? 0),
             'timezone' => $p->timezone,
             'start_date' => $p->start_date?->format('Y-m-d'),
             'workdays' => $p->workdays,

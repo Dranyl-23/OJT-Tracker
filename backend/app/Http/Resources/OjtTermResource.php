@@ -22,6 +22,8 @@ class OjtTermResource extends JsonResource
             'is_archived' => $this->isArchived(),
             'archived_at' => $this->archived_at?->toIso8601ZuluString(),
             'rendered_minutes' => isset($this->rendered_minutes) ? (int) $this->rendered_minutes : null,
+            'prior_rendered_minutes' => isset($this->prior_rendered_minutes) ? (int) $this->prior_rendered_minutes : null,
+            'logged_rendered_minutes' => isset($this->logged_rendered_minutes) ? (int) $this->logged_rendered_minutes : null,
             'required_minutes' => isset($this->required_minutes) ? (int) $this->required_minutes : null,
             'sessions_count' => isset($this->sessions_count) ? (int) $this->sessions_count : null,
             'created_at' => $this->created_at?->toIso8601ZuluString(),

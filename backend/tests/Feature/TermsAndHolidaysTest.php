@@ -204,4 +204,48 @@ class TermsAndHolidaysTest extends TestCase
             ->assertJsonPath('data.estimate.projected_date', '2026-01-07')
             ->assertJsonPath('data.estimate.skipped_overrides', 1);
     }
+
+    public function test_new_ojt_term_resets_prior_rendered_minutes_unless_explicitly_provided(): void
+    {
+        $this->actingAsStudent();
+
+        // Term 1 carries over 200h (12000m) prior rendered hours.
+        $this->putJson('/api/settings', $this->payloadFromActive([
+            'prior_rendered_minutes' => 12000,
+        ]))->assertOk();
+
+        // Creating Term 2 without prior_rendered_minutes must NOT copy Term 1's prior balance.
+        $term2 = $this->postJson('/api/terms', [
+            'name' => 'Practicum 2',
+            'required_minutes' => 300 * 60,
+            'make_active' => true,
+        ])->assertCreated();
+
+        $term2->assertJsonPath('data.prior_rendered_minutes', 0)
+            ->assertJsonPath('data.rendered_minutes', 0);
+
+        $this->getJson('/api/dashboard')
+            ->assertOk()
+            ->assertJsonPath('data.progress.prior_rendered_minutes', 0)
+            ->assertJsonPath('data.progress.rendered_minutes', 0);
+
+        // Creating Term 3 with explicit prior_rendered_minutes applies it cleanly on creation.
+        $term3 = $this->postJson('/api/terms', [
+            'name' => 'Practicum 3',
+            'required_minutes' => 240 * 60,
+            'prior_rendered_minutes' => 3000,
+            'make_active' => true,
+        ])->assertCreated();
+
+        $term3->assertJsonPath('data.prior_rendered_minutes', 3000)
+            ->assertJsonPath('data.rendered_minutes', 3000);
+
+        $termsList = $this->getJson('/api/terms')->assertOk()->json('data');
+        $byName = collect($termsList)->keyBy('name');
+        $this->assertSame(12000, $byName['OJT Term 1']['rendered_minutes']);
+        $this->assertSame(12000, $byName['OJT Term 1']['prior_rendered_minutes']);
+        $this->assertSame(0, $byName['Practicum 2']['rendered_minutes']);
+        $this->assertSame(3000, $byName['Practicum 3']['rendered_minutes']);
+        $this->assertSame(3000, $byName['Practicum 3']['prior_rendered_minutes']);
+    }
 }

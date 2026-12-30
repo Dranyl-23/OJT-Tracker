@@ -61,6 +61,7 @@ Indexes: `(user_id, archived_at)`, `(user_id, is_active)`.
 | ojt_term_id | FK ojt_terms null, cascade | isolates settings versions per term |
 | version | unsigned int | monotonically numbered per user (`(ojt_term_id, version)` indexed) |
 | required_minutes | unsigned int | default 29160 (486 h) |
+| prior_rendered_minutes | unsigned int | default 0; optional carried-over balance logged before using this tracker (counted in term progress & completion estimates; kept separate from server-timestamped DTR records) |
 | start_date | date | |
 | target_end_date | date null | informational |
 | workdays | json | ISO weekdays, default `[1,2,3,4,5]` |

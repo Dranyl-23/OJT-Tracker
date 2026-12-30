@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'ojt_term_id',
     'version',
     'required_minutes',
+    'prior_rendered_minutes',
     'start_date',
     'target_end_date',
     'workdays',
@@ -37,6 +38,7 @@ class OjtPolicy extends Model
         return [
             'version' => 'integer',
             'required_minutes' => 'integer',
+            'prior_rendered_minutes' => 'integer',
             'start_date' => 'date:Y-m-d',
             'target_end_date' => 'date:Y-m-d',
             'workdays' => 'array',

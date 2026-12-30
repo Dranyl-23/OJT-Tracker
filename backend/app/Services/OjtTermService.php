@@ -194,11 +194,15 @@ class OjtTermService
             if ($previousActive) {
                 $prevPolicy = $policies->activeFor($user, $previousActive);
                 $policyAttributes = $policies->snapshot($prevPolicy);
+                $policyAttributes['prior_rendered_minutes'] = 0;
                 $policyAttributes['start_date'] = CarbonImmutable::now($prevPolicy->timezone ?: OjtPolicyService::DEFAULT_TIMEZONE)->toDateString();
                 $policyAttributes['target_end_date'] = null;
             }
             if (! empty($attributes['required_minutes'])) {
                 $policyAttributes['required_minutes'] = (int) $attributes['required_minutes'];
+            }
+            if (array_key_exists('prior_rendered_minutes', $attributes)) {
+                $policyAttributes['prior_rendered_minutes'] = max(0, (int) $attributes['prior_rendered_minutes']);
             }
             if (! empty($attributes['start_date'])) {
                 $policyAttributes['start_date'] = substr((string) $attributes['start_date'], 0, 10);

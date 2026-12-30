@@ -124,14 +124,14 @@ onMounted(async () => {
         <template v-if="linkParams">
             <h1 class="text-[2rem] leading-[1.08] font-medium tracking-[-0.045em] text-fg">Email verification.</h1>
 
-            <div v-if="verifying" class="mt-6 flex items-center gap-3 rounded-[16px] border border-line bg-surface/40 px-4 py-4 text-sm text-sub">
+            <div v-if="verifying" class="mt-6 flex items-center gap-3 rounded-2xl border border-line bg-surface/40 px-4 py-4 text-sm text-sub">
                 <Spinner />
                 <span>Confirming your verification link…</span>
             </div>
 
             <div v-else-if="verified" class="mt-6 space-y-5">
                 <div
-                    class="flex items-start gap-2.5 rounded-[16px] border border-success/25 bg-success-soft px-4 py-3.5 text-sm leading-relaxed text-success"
+                    class="flex items-start gap-2.5 rounded-2xl border border-success/25 bg-success-soft px-4 py-3.5 text-sm leading-relaxed text-success"
                     role="status"
                 >
                     <CheckCircle2 class="mt-0.5 size-4 shrink-0" :stroke-width="1.9" aria-hidden="true" />
@@ -148,7 +148,7 @@ onMounted(async () => {
 
             <div v-else class="mt-6 space-y-5">
                 <div
-                    class="flex items-start gap-2.5 rounded-[16px] border border-danger/25 bg-danger-soft px-4 py-3.5 text-sm text-danger"
+                    class="flex items-start gap-2.5 rounded-2xl border border-danger/25 bg-danger-soft px-4 py-3.5 text-sm text-danger"
                     role="alert"
                 >
                     <AlertCircle class="mt-0.5 size-4 shrink-0" :stroke-width="1.75" aria-hidden="true" />
@@ -185,7 +185,7 @@ onMounted(async () => {
 
             <div
                 v-if="resendMessage"
-                class="mt-5 flex items-start gap-2.5 rounded-[16px] border border-success/25 bg-success-soft px-4 py-3 text-sm text-success"
+                class="mt-5 flex items-start gap-2.5 rounded-2xl border border-success/25 bg-success-soft px-4 py-3 text-sm text-success"
                 role="status"
             >
                 <CheckCircle2 class="mt-0.5 size-4 shrink-0" :stroke-width="1.9" aria-hidden="true" />
@@ -194,7 +194,7 @@ onMounted(async () => {
 
             <div
                 v-if="verifyError"
-                class="mt-5 flex items-start gap-2.5 rounded-[16px] border border-danger/25 bg-danger-soft px-4 py-3 text-sm text-danger"
+                class="mt-5 flex items-start gap-2.5 rounded-2xl border border-danger/25 bg-danger-soft px-4 py-3 text-sm text-danger"
                 role="alert"
             >
                 <AlertCircle class="mt-0.5 size-4 shrink-0" :stroke-width="1.75" aria-hidden="true" />

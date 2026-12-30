@@ -279,7 +279,7 @@
     }
 
     .input {
-        @apply block min-h-[42px] w-full rounded-[10px] border border-line bg-card px-3.5 py-2 text-sm text-fg transition duration-150 placeholder:text-mute focus:border-fg focus:ring-3 focus:ring-fg/10 focus:outline-none disabled:cursor-not-allowed disabled:bg-surface disabled:text-sub disabled:opacity-70;
+        @apply block min-h-10.5 w-full rounded-[10px] border border-line bg-card px-3.5 py-2 text-sm text-fg transition duration-150 placeholder:text-mute focus:border-fg focus:ring-3 focus:ring-fg/10 focus:outline-none disabled:cursor-not-allowed disabled:bg-surface disabled:text-sub disabled:opacity-70;
     }
 
     select.input {
@@ -291,7 +291,7 @@
     }
 
     .ui-control {
-        @apply flex min-h-[42px] w-full min-w-0 cursor-pointer items-center justify-between gap-2 rounded-[10px] border border-line bg-card px-3.5 py-2 text-left text-sm text-fg transition duration-150 focus:border-fg focus:ring-3 focus:ring-fg/10 focus:outline-none disabled:cursor-not-allowed disabled:bg-surface disabled:text-sub disabled:opacity-70;
+        @apply flex min-h-10.5 w-full min-w-0 cursor-pointer items-center justify-between gap-2 rounded-[10px] border border-line bg-card px-3.5 py-2 text-left text-sm text-fg transition duration-150 focus:border-fg focus:ring-3 focus:ring-fg/10 focus:outline-none disabled:cursor-not-allowed disabled:bg-surface disabled:text-sub disabled:opacity-70;
     }
 
     .ui-control[aria-expanded='true'] {
@@ -307,15 +307,15 @@
     }
 
     .ui-control-sm {
-        @apply min-h-[36px] rounded-[8px] px-3 py-1.5 text-xs;
+        @apply min-h-9 rounded-lg px-3 py-1.5 text-xs;
     }
 
     .ui-popover {
-        @apply overflow-hidden rounded-[12px] border border-line bg-card text-fg shadow-[var(--float-shadow)];
+        @apply overflow-hidden rounded-xl border border-line bg-card text-fg shadow-(--float-shadow);
     }
 
     .ui-option {
-        @apply flex w-full cursor-pointer items-center justify-between gap-3 rounded-[8px] px-3 py-2 text-left text-sm text-fg transition duration-150;
+        @apply flex w-full cursor-pointer items-center justify-between gap-3 rounded-lg px-3 py-2 text-left text-sm text-fg transition duration-150;
     }
 
     .ui-option-highlighted {
@@ -327,7 +327,7 @@
     }
 
     .ui-day {
-        @apply flex size-9 cursor-pointer items-center justify-center rounded-[8px] text-sm text-fg transition duration-150 hover:bg-surface focus-visible:ring-2 focus-visible:ring-fg/30 focus-visible:outline-none disabled:cursor-not-allowed disabled:text-mute disabled:opacity-40 disabled:hover:bg-transparent;
+        @apply flex size-9 cursor-pointer items-center justify-center rounded-lg text-sm text-fg transition duration-150 hover:bg-surface focus-visible:ring-2 focus-visible:ring-fg/30 focus-visible:outline-none disabled:cursor-not-allowed disabled:text-mute disabled:opacity-40 disabled:hover:bg-transparent;
     }
 
     .ui-day-selected {
@@ -343,7 +343,7 @@
     }
 
     .ui-time-option {
-        @apply flex h-8 cursor-pointer items-center justify-center rounded-[8px] text-sm text-sub tabular-nums transition duration-150 hover:bg-surface hover:text-fg;
+        @apply flex h-8 cursor-pointer items-center justify-center rounded-lg text-sm text-sub tabular-nums transition duration-150 hover:bg-surface hover:text-fg;
     }
 
     .ui-time-option.is-selected {
@@ -351,7 +351,7 @@
     }
 
     .ui-time-period {
-        @apply flex h-7 min-w-9 cursor-pointer items-center justify-center rounded-[7px] px-2.5 text-[11px] font-medium text-sub transition duration-150 select-none hover:text-fg has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-fg/30;
+        @apply flex h-7 min-w-9 cursor-pointer items-center justify-center rounded-[7px] px-2.5 text-[11px] font-medium text-sub transition duration-150 select-none hover:text-fg has-focus-visible:ring-2 has-focus-visible:ring-fg/30;
     }
 
     .ui-time-period.is-active {
@@ -359,7 +359,7 @@
     }
 
     .ui-radio-card {
-        @apply flex cursor-pointer items-start gap-3 rounded-[12px] border border-line bg-card px-4 py-3.5 transition duration-150 hover:bg-surface/50;
+        @apply flex cursor-pointer items-start gap-3 rounded-xl border border-line bg-card px-4 py-3.5 transition duration-150 hover:bg-surface/50;
     }
 
     .ui-radio-card.is-checked {
@@ -371,7 +371,7 @@
     }
 
     .ui-radio-dot {
-        @apply mt-0.5 flex size-[18px] shrink-0 items-center justify-center rounded-full border border-line-strong bg-card transition duration-150;
+        @apply mt-0.5 flex size-4.5 shrink-0 items-center justify-center rounded-full border border-line-strong bg-card transition duration-150;
     }
 
     .ui-radio-card.is-checked .ui-radio-dot {
@@ -404,7 +404,7 @@
     }
 
     .btn {
-        @apply inline-flex min-h-[42px] cursor-pointer items-center justify-center gap-2 rounded-[10px] px-4 py-2.5 text-sm font-medium tracking-[-0.01em] whitespace-nowrap transition duration-150 select-none active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50;
+        @apply inline-flex min-h-10.5 cursor-pointer items-center justify-center gap-2 rounded-[10px] px-4 py-2.5 text-sm font-medium tracking-[-0.01em] whitespace-nowrap transition duration-150 select-none active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50;
     }
 
     .btn-primary {
@@ -432,15 +432,15 @@
     }
 
     .btn-sm {
-        @apply min-h-[34px] gap-1.5 rounded-[8px] px-3 py-1.5 text-xs;
+        @apply min-h-8.5 gap-1.5 rounded-lg px-3 py-1.5 text-xs;
     }
 
     .btn-lg {
-        @apply min-h-[48px] rounded-[12px] px-6 py-3 text-[15px];
+        @apply min-h-12 rounded-xl px-6 py-3 text-[15px];
     }
 
     .badge {
-        @apply inline-flex items-center gap-1.5 rounded-[6px] px-2 py-1 text-[11px] leading-none font-medium whitespace-nowrap;
+        @apply inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[11px] leading-none font-medium whitespace-nowrap;
     }
 
     .badge-slate {
@@ -480,7 +480,7 @@
     }
 
     .th {
-        @apply px-4 py-2.5 text-left text-[11px] font-medium tracking-[0.1em] whitespace-nowrap text-sub uppercase;
+        @apply px-4 py-2.5 text-left text-[11px] font-medium tracking-widest whitespace-nowrap text-sub uppercase;
     }
 
     .td {
@@ -488,7 +488,7 @@
     }
 
     .notice {
-        @apply flex items-start gap-2.5 rounded-[12px] border border-line bg-surface-2 px-4 py-3 text-xs leading-relaxed text-sub;
+        @apply flex items-start gap-2.5 rounded-xl border border-line bg-surface-2 px-4 py-3 text-xs leading-relaxed text-sub;
     }
 
     .stat-label {

@@ -77,6 +77,8 @@ class DashboardController extends Controller
                 'active_session' => $active ? (new AttendanceResource($active))->resolve() : null,
                 'progress' => [
                     'required_minutes' => $summary['required_minutes'],
+                    'prior_rendered_minutes' => $summary['prior_rendered_minutes'],
+                    'logged_rendered_minutes' => $summary['logged_rendered_minutes'],
                     'rendered_minutes' => $summary['rendered_minutes'],
                     'remaining_minutes' => $summary['remaining_minutes'],
                     'excess_minutes' => $summary['excess_minutes'],

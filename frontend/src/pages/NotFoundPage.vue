@@ -11,17 +11,17 @@ const auth = useAuthStore();
     <div class="relative flex min-h-screen items-center justify-center overflow-hidden bg-bg px-6 py-16 text-fg">
         <div class="pointer-events-none absolute inset-0" aria-hidden="true">
             <div
-                class="glow-warm absolute -top-32 right-[8%] size-[440px] rounded-full opacity-70 blur-3xl"
+                class="glow-warm absolute -top-32 right-[8%] size-110 rounded-full opacity-70 blur-3xl"
             ></div>
             <div
-                class="glow-cool absolute bottom-[-25%] left-[12%] size-[440px] rounded-full opacity-60 blur-3xl"
+                class="glow-cool absolute bottom-[-25%] left-[12%] size-110 rounded-full opacity-60 blur-3xl"
             ></div>
         </div>
 
         <div class="relative w-full max-w-lg text-center">
             <OfflineBanner variant="public" class="mb-6 text-left" />
             <div
-                class="mx-auto flex size-14 items-center justify-center rounded-full border border-line bg-card text-accent shadow-[var(--card-shadow)]"
+                class="mx-auto flex size-14 items-center justify-center rounded-full border border-line bg-card text-accent shadow-(--card-shadow)"
             >
                 <Compass class="size-6" :stroke-width="1.75" aria-hidden="true" />
             </div>

@@ -48,7 +48,7 @@ function onModelUpdate(value) {
                 :class="meta.badge"
                 aria-hidden="true"
             >
-                <component :is="iconComponent" class="size-[18px]" :stroke-width="1.75" />
+                <component :is="iconComponent" class="size-4.5" :stroke-width="1.75" />
             </span>
             <div class="min-w-0 flex-1 pt-0.5 text-sm leading-relaxed text-sub">
                 <slot>{{ message }}</slot>

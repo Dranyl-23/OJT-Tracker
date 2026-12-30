@@ -242,7 +242,7 @@ onBeforeUnmount(() => {
         <!-- Hair-thin compositor-driven scroll progress indicator -->
         <div
             ref="progressBarRef"
-            class="st-progress-bar pointer-events-none fixed top-0 right-0 left-0 z-[60] h-[2px] bg-[#00ec97]"
+            class="st-progress-bar pointer-events-none fixed top-0 right-0 left-0 z-60 h-0.5 bg-[#00ec97]"
             aria-hidden="true"
         ></div>
 
@@ -338,14 +338,14 @@ onBeforeUnmount(() => {
             >
                 <RouterLink to="/" class="group flex items-center gap-2.5" aria-label="OJT Duty Hours Tracker home">
                     <BrandMark class="size-8 shrink-0 transition duration-200 group-hover:scale-105" />
-                    <span class="text-[15px] font-medium tracking-[-0.025em] text-fg">OJT Tracker</span>
+                    <span class="text-[15px] font-medium tracking-tight text-fg">OJT Tracker</span>
                 </RouterLink>
 
                 <div class="hidden items-center gap-1 md:flex">
-                    <a href="#features" class="nav-link !py-1.5 text-[13.5px]" @click="jumpTo('#features', $event)">Features</a>
-                    <a href="#security" class="nav-link !py-1.5 text-[13.5px]" @click="jumpTo('#security', $event)">Security</a>
-                    <a v-if="publicReviews.length > 0" href="#reviews" class="nav-link !py-1.5 text-[13.5px]" @click="jumpTo('#reviews', $event)">Reviews</a>
-                    <a href="#faq" class="nav-link !py-1.5 text-[13.5px]" @click="jumpTo('#faq', $event)">FAQ</a>
+                    <a href="#features" class="nav-link py-1.5! text-[13.5px]" @click="jumpTo('#features', $event)">Features</a>
+                    <a href="#security" class="nav-link py-1.5! text-[13.5px]" @click="jumpTo('#security', $event)">Security</a>
+                    <a v-if="publicReviews.length > 0" href="#reviews" class="nav-link py-1.5! text-[13.5px]" @click="jumpTo('#reviews', $event)">Reviews</a>
+                    <a href="#faq" class="nav-link py-1.5! text-[13.5px]" @click="jumpTo('#faq', $event)">FAQ</a>
                 </div>
 
                 <div class="flex items-center gap-2">
@@ -364,8 +364,8 @@ onBeforeUnmount(() => {
                         :aria-label="ui.theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'"
                         @click="ui.toggleTheme($event)"
                     >
-                        <Sun v-if="ui.theme === 'dark'" class="size-[17px]" :stroke-width="1.75" aria-hidden="true" />
-                        <Moon v-else class="size-[17px]" :stroke-width="1.75" aria-hidden="true" />
+                        <Sun v-if="ui.theme === 'dark'" class="size-4.25" :stroke-width="1.75" aria-hidden="true" />
+                        <Moon v-else class="size-4.25" :stroke-width="1.75" aria-hidden="true" />
                     </button>
                     <RouterLink v-if="!auth.isAuthenticated" :to="{ name: 'login' }" class="btn btn-ghost btn-sm">
                         Log in
@@ -392,7 +392,7 @@ onBeforeUnmount(() => {
                             <span class="st-hero-enter-2 block">verified &amp; accounted for.</span>
                         </h1>
 
-                        <p class="st-hero-enter-3 mt-5 max-w-[35rem] text-base leading-relaxed font-normal text-sub sm:text-lg sm:leading-7">
+                        <p class="st-hero-enter-3 mt-5 max-w-140 text-base leading-relaxed font-normal text-sub sm:text-lg sm:leading-7">
                             Time In, breaks, daily activities, PH DTR PDFs, and zero-login supervisor verification —
                             brought together in one private internship logbook.
                         </p>
@@ -420,7 +420,7 @@ onBeforeUnmount(() => {
                             ></div>
 
                             <div
-                                class="st-hero-frame-scrub overflow-hidden rounded-t-[20px] border-x border-t border-line-strong bg-[#171717] shadow-[var(--float-shadow)]"
+                                class="st-hero-frame-scrub overflow-hidden rounded-t-[20px] border-x border-t border-line-strong bg-[#171717] shadow-(--float-shadow)"
                                 aria-hidden="true"
                             >
                                 <div class="grid lg:grid-cols-[240px_1fr]">
@@ -432,7 +432,7 @@ onBeforeUnmount(() => {
                                                 <span class="text-sm font-medium tracking-[-0.02em]">OJT Tracker</span>
                                             </div>
 
-                                            <div class="mt-5 flex items-center justify-between rounded-[8px] border border-white/11 bg-white/[0.04] px-3 py-2 text-xs text-[#a1a1a1]">
+                                            <div class="mt-5 flex items-center justify-between rounded-lg border border-white/11 bg-white/4 px-3 py-2 text-xs text-[#a1a1a1]">
                                                 <span>OJT Term 1</span>
                                                 <span class="rounded border border-white/12 px-1.5 py-0.5 font-mono text-[10px]">600h</span>
                                             </div>
@@ -446,7 +446,7 @@ onBeforeUnmount(() => {
                                             </div>
 
                                             <ul class="mt-5 space-y-1 text-xs">
-                                                <li class="flex items-center gap-2.5 rounded-[8px] bg-[#262626] px-3 py-2 font-medium text-white ring-1 ring-white/10">
+                                                <li class="flex items-center gap-2.5 rounded-lg bg-[#262626] px-3 py-2 font-medium text-white ring-1 ring-white/10">
                                                     <Clock class="size-3.5 text-[#00ec97]" />
                                                     Dashboard
                                                 </li>
@@ -483,10 +483,10 @@ onBeforeUnmount(() => {
                                                 <span class="rounded-[7px] bg-[#ecfdf5] px-2.5 py-1 text-xs font-medium text-[#047857]">
                                                     On duty
                                                 </span>
-                                                <span class="rounded-[8px] border border-black/15 px-3 py-1.5 text-xs font-medium text-[#171717]">
+                                                <span class="rounded-lg border border-black/15 px-3 py-1.5 text-xs font-medium text-[#171717]">
                                                     Start break
                                                 </span>
-                                                <span class="rounded-[8px] bg-[#171717] px-3 py-1.5 text-xs font-medium text-white">
+                                                <span class="rounded-lg bg-[#171717] px-3 py-1.5 text-xs font-medium text-white">
                                                     Time Out
                                                 </span>
                                             </div>
@@ -494,7 +494,7 @@ onBeforeUnmount(() => {
 
                                         <div class="mt-5 grid gap-5 md:grid-cols-[1fr_1.35fr]">
                                             <!-- Live duty card -->
-                                            <div class="rounded-[12px] border border-black/11 bg-[#fafafa] p-4">
+                                            <div class="rounded-xl border border-black/11 bg-[#fafafa] p-4">
                                                 <p class="text-[11px] font-medium tracking-[0.08em] text-[#666666] uppercase">
                                                     Live elapsed session
                                                 </p>
@@ -507,7 +507,7 @@ onBeforeUnmount(() => {
                                             </div>
 
                                             <!-- Multi-segment breakdown bar (near.com portfolio strip aesthetic) -->
-                                            <div class="rounded-[12px] border border-black/11 bg-white p-4">
+                                            <div class="rounded-xl border border-black/11 bg-white p-4">
                                                 <div class="flex items-center justify-between gap-2">
                                                     <p class="text-xs font-medium text-[#171717]">Term progress breakdown</p>
                                                     <span class="font-mono text-xs font-medium text-[#047857] tabular-nums">
@@ -530,7 +530,7 @@ onBeforeUnmount(() => {
                                         </div>
 
                                         <!-- Recent records preview -->
-                                        <div class="mt-5 overflow-hidden rounded-[12px] border border-black/11">
+                                        <div class="mt-5 overflow-hidden rounded-xl border border-black/11">
                                             <div class="flex items-center justify-between border-b border-black/10 bg-[#fafafa] px-4 py-2.5 text-[11px] font-medium tracking-[0.08em] text-[#666666] uppercase">
                                                 <span>Recent duty sessions</span>
                                                 <span>Ref VER-2026-8F3A</span>
@@ -626,7 +626,7 @@ onBeforeUnmount(() => {
                                         aria-hidden="true"
                                     />
                                 </button>
-                                <div v-if="activeFeature === idx" class="px-5 pb-6 pl-12 sm:px-8 sm:pb-6 sm:pl-[62px]">
+                                <div v-if="activeFeature === idx" class="px-5 pb-6 pl-12 sm:px-8 sm:pb-6 sm:pl-15.5">
                                     <p class="text-sm leading-relaxed text-sub">
                                         {{ feat.summary }}
                                     </p>
@@ -640,7 +640,7 @@ onBeforeUnmount(() => {
                                 <Transition name="st-card-swap" mode="out-in">
                                     <div
                                         :key="activeFeature"
-                                        class="w-full rounded-[16px] border border-black/15 bg-[#171717] p-6 text-white shadow-[0_28px_60px_-24px_rgba(0,0,0,0.45)]"
+                                        class="w-full rounded-2xl border border-black/15 bg-[#171717] p-6 text-white shadow-[0_28px_60px_-24px_rgba(0,0,0,0.45)]"
                                     >
                                 <!-- Showcase 0: Server Time Clock -->
                                 <template v-if="activeFeature === 0">
@@ -720,11 +720,11 @@ onBeforeUnmount(() => {
                                         <span class="font-mono text-[11px] text-[#00ec97]">OJT Term 1</span>
                                     </div>
                                     <div class="mt-6 flex items-center gap-2">
-                                        <span class="flex size-10 items-center justify-center rounded-[8px] border border-white/15 bg-[#222222] font-mono text-xs text-[#a1a1a1]">v1</span>
+                                        <span class="flex size-10 items-center justify-center rounded-lg border border-white/15 bg-[#222222] font-mono text-xs text-[#a1a1a1]">v1</span>
                                         <span class="h-px flex-1 bg-white/15"></span>
-                                        <span class="flex size-10 items-center justify-center rounded-[8px] border border-white/15 bg-[#222222] font-mono text-xs text-[#a1a1a1]">v2</span>
+                                        <span class="flex size-10 items-center justify-center rounded-lg border border-white/15 bg-[#222222] font-mono text-xs text-[#a1a1a1]">v2</span>
                                         <span class="h-px flex-1 bg-[#00ec97]"></span>
-                                        <span class="flex size-10 items-center justify-center rounded-[8px] bg-[#00ec97] font-mono text-xs font-semibold text-black">v3</span>
+                                        <span class="flex size-10 items-center justify-center rounded-lg bg-[#00ec97] font-mono text-xs font-semibold text-black">v3</span>
                                     </div>
                                     <div class="mt-5 rounded-[10px] border border-white/10 bg-[#222222] p-3.5 text-xs text-[#d4d4d4]">
                                         <p class="font-medium text-white">Active · 486h target · Mon–Fri</p>
@@ -774,7 +774,7 @@ onBeforeUnmount(() => {
             <section
                 id="security"
                 ref="securityBandRef"
-                class="st-chapter-sheet-dark scroll-mt-20 rounded-t-[24px] bg-[#262626] text-white sm:rounded-t-[36px]"
+                class="st-chapter-sheet-dark scroll-mt-20 rounded-t-3xl bg-[#262626] text-white sm:rounded-t-[36px]"
             >
                 <div class="mx-auto max-w-7xl border-x border-white/11">
                     <div class="border-b border-white/11 px-5 py-16 sm:px-10 sm:py-24">
@@ -816,7 +816,7 @@ onBeforeUnmount(() => {
                             v-for="(item, idx) in infraCards"
                             :key="item.title"
                             data-reveal
-                            class="st-reveal-card bg-[#262626] p-6 transition-colors hover:bg-white/[0.03] sm:p-7"
+                            class="st-reveal-card bg-[#262626] p-6 transition-colors hover:bg-white/3 sm:p-7"
                             :class="staggerClass(idx)"
                         >
                             <h3 class="text-base font-medium tracking-[-0.02em] text-white">{{ item.title }}</h3>
@@ -864,7 +864,7 @@ onBeforeUnmount(() => {
                         <div
                             v-if="reviewsMeta.average_rating"
                             data-reveal
-                            class="st-reveal-card st-d2 inline-flex w-fit items-center gap-2 rounded-[8px] border border-line bg-surface-2 px-3.5 py-2 text-xs font-medium text-fg"
+                            class="st-reveal-card st-d2 inline-flex w-fit items-center gap-2 rounded-lg border border-line bg-surface-2 px-3.5 py-2 text-xs font-medium text-fg"
                         >
                             <Star class="size-3.5 fill-current text-accent" aria-hidden="true" />
                             <span class="tabular-nums">{{ Number(reviewsMeta.average_rating).toFixed(1) }} / 5</span>
@@ -1008,14 +1008,14 @@ onBeforeUnmount(() => {
                     <div data-reveal class="st-reveal-card st-d2 flex flex-wrap items-center gap-3">
                         <RouterLink
                             :to="primaryCta.to"
-                            class="inline-flex min-h-[48px] items-center justify-center rounded-[12px] bg-[#171717] px-6 py-3 text-[15px] font-medium text-white transition hover:bg-[#363636] active:scale-[0.97]"
+                            class="inline-flex min-h-12 items-center justify-center rounded-xl bg-[#171717] px-6 py-3 text-[15px] font-medium text-white transition hover:bg-[#363636] active:scale-[0.97]"
                         >
                             {{ primaryCta.label }}
                         </RouterLink>
                         <RouterLink
                             v-if="!auth.isAuthenticated"
                             :to="{ name: 'login' }"
-                            class="inline-flex min-h-[48px] items-center justify-center rounded-[12px] border border-black/25 bg-black/5 px-5 py-3 text-[15px] font-medium text-black transition hover:bg-black/10"
+                            class="inline-flex min-h-12 items-center justify-center rounded-xl border border-black/25 bg-black/5 px-5 py-3 text-[15px] font-medium text-black transition hover:bg-black/10"
                         >
                             Sign in
                         </RouterLink>
@@ -1089,7 +1089,7 @@ onBeforeUnmount(() => {
                 <!-- Architectural low-contrast watermark -->
                 <p
                     data-reveal
-                    class="st-reveal-watermark pointer-events-none mt-6 -mb-4 overflow-hidden text-center text-[clamp(3.2rem,14vw,11rem)] leading-[0.86] font-medium tracking-[-0.06em] whitespace-nowrap text-white/[0.045] select-none"
+                    class="st-reveal-watermark pointer-events-none mt-6 -mb-4 overflow-hidden text-center text-[clamp(3.2rem,14vw,11rem)] leading-[0.86] font-medium tracking-[-0.06em] whitespace-nowrap text-white/4.5 select-none"
                     aria-hidden="true"
                 >
                     ojt tracker

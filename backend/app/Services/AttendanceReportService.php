@@ -219,17 +219,20 @@ class AttendanceReportService
 
         $narrative = $this->buildWeeklyNarrative($activities, $recordsByDate, $fromDate, $toDate);
 
-        $cumulativeMinutes = (int) AttendanceRecord::query()
+        $loggedCumulativeMinutes = (int) AttendanceRecord::query()
             ->where('user_id', $user->id)
             ->when($term, fn ($q) => $q->where('ojt_term_id', $term->id))
             ->where('status', AttendanceRecord::STATUS_COMPLETED)
             ->sum('rendered_minutes');
+        $priorMinutes = (int) ($policy->prior_rendered_minutes ?? 0);
 
         return [
             'term_id' => $term?->id,
             'term_name' => $term?->name,
             'required_minutes' => (int) $policy->required_minutes,
-            'cumulative_rendered_minutes' => $cumulativeMinutes,
+            'prior_rendered_minutes' => $priorMinutes,
+            'logged_cumulative_minutes' => $loggedCumulativeMinutes,
+            'cumulative_rendered_minutes' => $loggedCumulativeMinutes + $priorMinutes,
             'from' => $from,
             'to' => $to,
             'cutoff_label' => $this->cutoffLabel($fromDate, $toDate),

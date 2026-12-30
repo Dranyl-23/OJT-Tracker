@@ -354,15 +354,19 @@ class AdminUserService
             }
 
             $required = (int) ($policy?->required_minutes ?? (OjtPolicyService::DEFAULT_REQUIRED_HOURS * 60));
-            $rendered = $activeTerm
+            $prior = (int) ($policy?->prior_rendered_minutes ?? 0);
+            $logged = $activeTerm
                 ? (int) ($renderedMap["{$user->id}:{$activeTerm->id}"] ?? 0)
                 : (int) ($renderedFallbackByUser[$user->id] ?? 0);
+            $rendered = $logged + $prior;
 
             $percent = $required > 0 ? round(($rendered / $required) * 100, 1) : 0.0;
 
             $user->setAttribute('admin_term_progress', [
                 'name' => $activeTerm?->name ?? 'Default term',
                 'is_archived' => $activeTerm ? $activeTerm->archived_at !== null : false,
+                'prior_rendered_minutes' => $prior,
+                'logged_rendered_minutes' => $logged,
                 'rendered_minutes' => $rendered,
                 'required_minutes' => $required,
                 'progress_percent' => $percent,

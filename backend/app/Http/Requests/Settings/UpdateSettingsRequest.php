@@ -19,6 +19,7 @@ class UpdateSettingsRequest extends FormRequest
     {
         return [
             'required_minutes' => ['required', 'integer', 'min:1', 'max:600000'],
+            'prior_rendered_minutes' => ['sometimes', 'integer', 'min:0', 'max:600000'],
             'start_date' => ['required', 'date_format:Y-m-d'],
             'target_end_date' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:start_date'],
             'workdays' => ['required', 'array', 'min:1', 'max:7'],

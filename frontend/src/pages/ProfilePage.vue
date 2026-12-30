@@ -775,7 +775,7 @@ onMounted(async () => {
                     </div>
                     <div>
                         <div class="mb-1.5 flex items-center justify-between gap-2">
-                            <label for="profile-email" class="label !mb-0">Email address</label>
+                            <label for="profile-email" class="label mb-0!">Email address</label>
                             <span
                                 v-if="auth.user?.email_verified"
                                 class="rounded-full bg-success-soft px-2 py-0.5 text-[11px] font-medium text-success"
@@ -952,7 +952,7 @@ onMounted(async () => {
                                         </button>
                                     </div>
                                     <form class="flex flex-wrap items-end gap-2 pt-1" novalidate @submit.prevent="confirmTwoFactorSetup">
-                                        <div class="min-w-[160px] flex-1">
+                                        <div class="min-w-40 flex-1">
                                             <label for="two-factor-code" class="label">2. Enter 6-digit code</label>
                                             <input
                                                 id="two-factor-code"

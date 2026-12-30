@@ -224,7 +224,7 @@ onMounted(async () => {
                     PDF template (PH DTR with AM/PM &amp; supervisor sign-off, Weekly Narrative Journal, or Combined).
                 </p>
                 <div class="flex flex-wrap items-end gap-2.5">
-                    <div class="w-full min-w-0 sm:w-[240px]">
+                    <div class="w-full min-w-0 sm:w-60">
                         <label for="report-pdf-template" class="label">PDF template</label>
                         <UiSelect
                             id="report-pdf-template"
@@ -267,13 +267,13 @@ onMounted(async () => {
 
             <!-- Summary ledger -->
             <section
-                class="overflow-hidden rounded-[22px] border border-line bg-line shadow-[var(--card-shadow)]"
+                class="overflow-hidden rounded-[22px] border border-line bg-line shadow-(--card-shadow)"
                 aria-label="Report totals"
             >
                 <div class="grid grid-cols-2 gap-px xl:grid-cols-4">
                     <div class="bg-card p-4 sm:p-5">
                         <p class="stat-label">Period</p>
-                        <p class="mt-3 text-base leading-snug font-medium tracking-[-0.025em] text-fg">
+                        <p class="mt-3 text-base leading-snug font-medium tracking-tight text-fg">
                             {{ formatDate(report.from, { month: 'short', day: 'numeric' }) }} – {{ formatDate(report.to) }}
                         </p>
                         <p class="mt-2 text-xs leading-relaxed text-sub">
@@ -363,7 +363,7 @@ onMounted(async () => {
 
                 <template v-else>
                     <div class="hidden overflow-x-auto border-t border-line md:block">
-                        <table class="w-full min-w-[820px]">
+                        <table class="w-full min-w-205">
                             <thead class="border-b border-line bg-surface/40">
                                 <tr>
                                     <th class="th">Date</th>

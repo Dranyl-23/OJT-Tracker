@@ -179,7 +179,7 @@ onMounted(loadReview);
             <div class="grid gap-4 sm:grid-cols-2">
                 <div>
                     <div class="mb-1.5 flex items-center justify-between gap-2">
-                        <label for="review-display-name" class="label !mb-0">Display name</label>
+                        <label for="review-display-name" class="label mb-0!">Display name</label>
                         <button
                             type="button"
                             class="text-[11px] font-medium text-sub underline decoration-line underline-offset-4 transition hover:text-fg"
@@ -203,7 +203,7 @@ onMounted(loadReview);
 
                 <div>
                     <div class="mb-1.5 flex items-center justify-between gap-2">
-                        <label for="review-display-context" class="label !mb-0">Course / school <span class="font-normal text-sub">(optional)</span></label>
+                        <label for="review-display-context" class="label mb-0!">Course / school <span class="font-normal text-sub">(optional)</span></label>
                         <button
                             v-if="form.display_context"
                             type="button"
@@ -242,7 +242,7 @@ onMounted(loadReview);
 
             <div>
                 <div class="mb-1.5 flex items-center justify-between gap-2">
-                    <label for="review-body" class="label !mb-0">Your experience</label>
+                    <label for="review-body" class="label mb-0!">Your experience</label>
                     <span class="text-[11px] text-sub tabular-nums">{{ form.body.length }} / 600</span>
                 </div>
                 <textarea

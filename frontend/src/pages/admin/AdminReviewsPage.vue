@@ -261,7 +261,7 @@ onMounted(() => {
                                 v-model="searchQuery"
                                 type="search"
                                 maxlength="100"
-                                class="input !py-2 !pl-9 text-xs"
+                                class="input py-2! pl-9! text-xs"
                                 placeholder="Search name, school, text, email…"
                                 aria-label="Search reviews"
                             />
@@ -379,7 +379,7 @@ onMounted(() => {
                                 {{ review.headline }}
                             </h3>
 
-                            <p class="mt-2 rounded-[16px] border border-line bg-surface/40 px-4 py-3 text-sm leading-relaxed whitespace-pre-line text-fg">
+                            <p class="mt-2 rounded-2xl border border-line bg-surface/40 px-4 py-3 text-sm leading-relaxed whitespace-pre-line text-fg">
                                 “{{ review.body }}”
                             </p>
 
@@ -437,9 +437,9 @@ onMounted(() => {
                             <!-- Inline internal note editor -->
                             <div
                                 v-if="openNoteIds.has(review.id)"
-                                class="mt-3 rounded-[16px] border border-line bg-surface/50 p-3.5"
+                                class="mt-3 rounded-2xl border border-line bg-surface/50 p-3.5"
                             >
-                                <label :for="`review-note-${review.id}`" class="label !mb-1 text-xs">
+                                <label :for="`review-note-${review.id}`" class="label mb-1! text-xs">
                                     Internal moderation note (admin-only, never public)
                                 </label>
                                 <textarea
@@ -478,7 +478,7 @@ onMounted(() => {
                         </div>
 
                         <!-- Right: independent moderation controls -->
-                        <div class="flex shrink-0 flex-wrap items-center gap-2 lg:min-w-[178px] lg:flex-col lg:items-stretch">
+                        <div class="flex shrink-0 flex-wrap items-center gap-2 lg:min-w-44.5 lg:flex-col lg:items-stretch">
                             <button
                                 v-if="review.status !== 'approved'"
                                 type="button"

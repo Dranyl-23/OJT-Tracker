@@ -330,7 +330,7 @@ onBeforeUnmount(() => {
                                 aria-label="Hour"
                                 tabindex="0"
                                 :aria-activedescendant="`${panelId}-hour-${draftHour}`"
-                                class="ui-scroll h-[176px] overflow-y-auto rounded-[14px] border border-line bg-surface/25 p-1 focus-visible:ring-2 focus-visible:ring-fg/30 focus-visible:outline-none"
+                                class="ui-scroll h-44 overflow-y-auto rounded-[14px] border border-line bg-surface/25 p-1 focus-visible:ring-2 focus-visible:ring-fg/30 focus-visible:outline-none"
                                 @keydown="onHourKeydown"
                             >
                                 <div
@@ -359,7 +359,7 @@ onBeforeUnmount(() => {
                                 aria-label="Minute"
                                 tabindex="0"
                                 :aria-activedescendant="`${panelId}-minute-${draftMinute}`"
-                                class="ui-scroll h-[176px] overflow-y-auto rounded-[14px] border border-line bg-surface/25 p-1 focus-visible:ring-2 focus-visible:ring-fg/30 focus-visible:outline-none"
+                                class="ui-scroll h-44 overflow-y-auto rounded-[14px] border border-line bg-surface/25 p-1 focus-visible:ring-2 focus-visible:ring-fg/30 focus-visible:outline-none"
                                 @keydown="onMinuteKeydown"
                             >
                                 <div

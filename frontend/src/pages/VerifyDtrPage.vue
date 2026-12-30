@@ -178,8 +178,8 @@ onMounted(load);
                         :aria-label="ui.theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'"
                         @click="ui.toggleTheme($event)"
                     >
-                        <Sun v-if="ui.theme === 'dark'" class="size-[18px]" :stroke-width="1.75" aria-hidden="true" />
-                        <Moon v-else class="size-[18px]" :stroke-width="1.75" aria-hidden="true" />
+                        <Sun v-if="ui.theme === 'dark'" class="size-4.5" :stroke-width="1.75" aria-hidden="true" />
+                        <Moon v-else class="size-4.5" :stroke-width="1.75" aria-hidden="true" />
                     </button>
                 </div>
             </div>
@@ -228,7 +228,7 @@ onMounted(load);
                             </span>
                             <div class="min-w-0">
                                 <div class="flex flex-wrap items-center gap-2">
-                                    <h1 class="text-lg font-medium tracking-[-0.025em] text-fg">
+                                    <h1 class="text-lg font-medium tracking-tight text-fg">
                                         DTR Digitally Verified &amp; Signed Off
                                     </h1>
                                     <span class="badge badge-emerald font-mono">{{ data.reference_code }}</span>
@@ -272,7 +272,7 @@ onMounted(load);
                         </span>
                         <div class="min-w-0">
                             <div class="flex flex-wrap items-center gap-2">
-                                <h1 class="text-lg font-medium tracking-[-0.025em] text-fg">Returned for Revision</h1>
+                                <h1 class="text-lg font-medium tracking-tight text-fg">Returned for Revision</h1>
                                 <span class="badge badge-amber font-mono">{{ data.reference_code }}</span>
                             </div>
                             <p class="mt-1.5 text-sm text-fg">
@@ -456,7 +456,7 @@ onMounted(load);
 
                     <!-- Desktop table -->
                     <div class="hidden overflow-x-auto md:block">
-                        <table class="w-full min-w-[720px]">
+                        <table class="w-full min-w-180">
                             <thead class="border-b border-line bg-surface/40">
                                 <tr>
                                     <th class="th">Date</th>
@@ -564,7 +564,7 @@ onMounted(load);
                     aria-labelledby="sign-off-heading"
                 >
                     <div>
-                        <h2 id="sign-off-heading" class="text-lg font-medium tracking-[-0.025em] text-fg">
+                        <h2 id="sign-off-heading" class="text-lg font-medium tracking-tight text-fg">
                             Supervisor sign-off
                         </h2>
                         <p class="mt-1 text-xs leading-relaxed text-sub">
@@ -576,7 +576,7 @@ onMounted(load);
 
                     <div
                         v-if="generalError"
-                        class="mt-4 flex items-start gap-2.5 rounded-[16px] border border-danger/25 bg-danger-soft px-4 py-3 text-sm text-danger"
+                        class="mt-4 flex items-start gap-2.5 rounded-2xl border border-danger/25 bg-danger-soft px-4 py-3 text-sm text-danger"
                         role="alert"
                     >
                         <AlertTriangle class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
@@ -646,7 +646,7 @@ onMounted(load);
                             <p v-if="formErrors.reviewer_remarks" class="field-error">{{ formErrors.reviewer_remarks }}</p>
                         </div>
 
-                        <label class="flex cursor-pointer items-start gap-2.5 rounded-[16px] border border-line bg-surface/40 px-4 py-3 text-xs leading-relaxed text-fg">
+                        <label class="flex cursor-pointer items-start gap-2.5 rounded-2xl border border-line bg-surface/40 px-4 py-3 text-xs leading-relaxed text-fg">
                             <input
                                 v-model="form.attested"
                                 type="checkbox"
@@ -658,7 +658,7 @@ onMounted(load);
                                 and that this sign-off may be logged in the trainee's audit trail.
                             </span>
                         </label>
-                        <p v-if="formErrors.attested" class="field-error !mt-1">{{ formErrors.attested }}</p>
+                        <p v-if="formErrors.attested" class="field-error mt-1!">{{ formErrors.attested }}</p>
 
                         <TurnstileWidget
                             ref="turnstileRef"

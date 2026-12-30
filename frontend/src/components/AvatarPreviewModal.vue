@@ -54,7 +54,7 @@ function handleChange() {
                     v-if="resolvedSrc && !imageError"
                     :src="resolvedSrc"
                     :alt="imageAlt"
-                    class="max-h-[60vh] min-h-[220px] w-auto max-w-full min-w-[220px] rounded-[16px] object-contain shadow-sm sm:min-h-[280px] sm:min-w-[280px]"
+                    class="max-h-[60vh] min-h-55 w-auto max-w-full min-w-55 rounded-2xl object-contain shadow-sm sm:min-h-70 sm:min-w-70"
                     @error="imageError = true"
                 />
                 <UserAvatar

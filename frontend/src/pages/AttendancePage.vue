@@ -209,7 +209,7 @@ onBeforeUnmount(() => {
                             </div>
                         </div>
 
-                        <div class="flex w-full shrink-0 flex-col gap-2.5 sm:w-auto sm:min-w-[220px]">
+                        <div class="flex w-full shrink-0 flex-col gap-2.5 sm:w-auto sm:min-w-55">
                             <button
                                 v-if="manualBreaks && !openBreak"
                                 type="button"
@@ -258,7 +258,7 @@ onBeforeUnmount(() => {
                     <!-- Manual break list -->
                     <div v-if="manualBreaks && active.breaks?.length" class="relative mt-6">
                         <h2 class="text-sm font-medium text-fg">Breaks this session</h2>
-                        <ul class="mt-3 divide-y divide-line overflow-hidden rounded-[16px] border border-line">
+                        <ul class="mt-3 divide-y divide-line overflow-hidden rounded-2xl border border-line">
                             <li
                                 v-for="item in active.breaks"
                                 :key="item.id"

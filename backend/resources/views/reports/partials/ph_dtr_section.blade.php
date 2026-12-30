@@ -16,7 +16,13 @@
         <td><div class="meta-label">Period Rendered</div><div class="meta-value">{{ $mins($t['rendered_minutes']) }}</div></td>
         <td><div class="meta-label">Regular / Overtime</div><div class="meta-value">{{ $mins($t['regular_minutes']) }} / {{ $mins($t['overtime_minutes']) }}</div></td>
         <td><div class="meta-label">Breaks Deducted</div><div class="meta-value">{{ $mins($t['break_minutes']) }}</div></td>
-        <td><div class="meta-label">Term Progress</div><div class="meta-value">{{ $mins($packet['cumulative_rendered_minutes']) }} / {{ intdiv($packet['required_minutes'], 60) }}h</div></td>
+        <td>
+            <div class="meta-label">Term Progress</div>
+            <div class="meta-value">{{ $mins($packet['cumulative_rendered_minutes']) }} / {{ intdiv($packet['required_minutes'], 60) }}h</div>
+            @if (! empty($packet['prior_rendered_minutes']))
+                <div class="muted" style="font-size: 8px; margin-top: 2px;">Incl. {{ $mins($packet['prior_rendered_minutes']) }} prior (self-declared)</div>
+            @endif
+        </td>
     </tr>
 </table>
 

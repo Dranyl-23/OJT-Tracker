@@ -85,7 +85,7 @@ function removeSaved(id) {
                 v-model.trim="presetName"
                 type="text"
                 maxlength="40"
-                class="input min-h-[34px] max-w-xs py-1 text-xs"
+                class="input min-h-8.5 max-w-xs py-1 text-xs"
                 placeholder="Name this filter view (e.g. Late sessions)"
                 aria-label="Preset name"
             />

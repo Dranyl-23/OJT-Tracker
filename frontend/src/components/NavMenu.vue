@@ -36,7 +36,7 @@ const route = useRoute();
                         class="nav-link relative"
                         :class="[
                             route.name === item.name ? 'nav-link-active' : '',
-                            collapsed ? 'mx-auto size-10 justify-center !px-0 !py-0' : '',
+                            collapsed ? 'mx-auto size-10 justify-center px-0! py-0!' : '',
                         ]"
                         :aria-label="collapsed ? (item.badge ? `${item.label} (${item.badge} pending)` : item.label) : undefined"
                         :aria-current="route.name === item.name ? 'page' : undefined"
@@ -45,7 +45,7 @@ const route = useRoute();
                         @focus="collapsed && emit('tooltip-show', item.badge ? `${item.label} (${item.badge})` : item.label, $event)"
                         @blur="emit('tooltip-hide')"
                     >
-                        <component :is="item.icon" class="size-[18px] shrink-0" :stroke-width="1.75" aria-hidden="true" />
+                        <component :is="item.icon" class="size-4.5 shrink-0" :stroke-width="1.75" aria-hidden="true" />
                         <span :class="collapsed ? 'sr-only' : 'flex-1 truncate'">{{ item.label }}</span>
                         <span
                             v-if="item.badge > 0 && !collapsed"

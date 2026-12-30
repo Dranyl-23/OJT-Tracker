@@ -330,7 +330,7 @@ onMounted(() => fetchUsers(1));
                             v-model="searchQuery"
                             type="search"
                             maxlength="100"
-                            class="input !pl-9 !py-2 text-xs"
+                            class="input pl-9! py-2! text-xs"
                             placeholder="Search name or email…"
                             aria-label="Search users"
                         />
@@ -454,7 +454,7 @@ onMounted(() => fetchUsers(1));
 
                                 <p
                                     v-if="user.is_suspended && user.suspended_reason"
-                                    class="mt-2 rounded-[12px] border border-danger/25 bg-danger-soft/50 px-3 py-1.5 text-xs text-danger"
+                                    class="mt-2 rounded-xl border border-danger/25 bg-danger-soft/50 px-3 py-1.5 text-xs text-danger"
                                 >
                                     Suspension reason: {{ user.suspended_reason }}
                                 </p>
@@ -485,7 +485,7 @@ onMounted(() => fetchUsers(1));
                     </div>
 
                     <!-- Support & safety action buttons -->
-                    <div class="flex shrink-0 flex-wrap items-center gap-2 xl:max-w-[380px] xl:justify-end">
+                    <div class="flex shrink-0 flex-wrap items-center gap-2 xl:max-w-95 xl:justify-end">
                         <template v-if="!user.email_verified">
                             <button
                                 type="button"

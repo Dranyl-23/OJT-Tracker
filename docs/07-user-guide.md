@@ -6,7 +6,7 @@ This guide is for the student using the OJT Duty Hours Tracker. The app is a web
 
 1. Open the app (`/` displays the landing page) and choose **Get started** or **Create your account** (or **Sign in** if you already have an account; sign-in/registration pages also include a **Back to home** link to return to `/`, and footer links open the public **Privacy Policy** at `/privacy-policy` and **Terms of Service** at `/terms`). You can register with email/password or click **Continue with Google** when Google OAuth is enabled by the host.
 2. Enter your name, email, and a password of at least 8 characters containing letters and numbers. Confirm the password (Google Sign-In accounts start passwordless and can optionally set a local password later in **Profile**).
-3. After registering you are signed in automatically. New accounts start with the default policy: **486 required hours**, timezone **Asia/Manila**, **Monday–Friday** workdays, a **fixed 60-minute deductible break**, no overtime, no rounding, and a skippable **3-step Quick Start wizard** on the Dashboard to set up your school details, required hours/schedule, and Time Out reminders in under a minute.
+3. After registering you are signed in automatically. New accounts start with the default policy: **486 required hours**, timezone **Asia/Manila**, **Monday–Friday** workdays, a **fixed 60-minute deductible break**, no overtime, no rounding, and a skippable **3-step Quick Start wizard** on the Dashboard starting with **Hours & prior log** (so interns switching mid-term can enter hours already logged in a spreadsheet or paper logbook right away), followed by school/host details and Time Out reminders.
 4. Use **Sign in** with your email/password (or Google) on later visits. If two-factor authentication (2FA) is enabled on your account, you will complete the 6-digit authenticator or single-use recovery code step at `/two-factor`. If you forget your password, click **Forgot password?** on Sign in (`/forgot-password`) to receive a password reset link pointing to `/reset-password`. If your deployment requires email verification (`AUTH_REQUIRE_EMAIL_VERIFICATION=true`), confirm the link sent to your inbox at `/verify-email` before using the dashboard. **Log out** is in the sidebar/profile menu; it ends the server session.
 
 If you see “Your session expired” (HTTP 419), refresh the page and try again. Sessions last 120 minutes by default.
@@ -38,6 +38,7 @@ Fields:
 | Field | What it means |
 |---|---|
 | Required hours | Total internship hours (shown in minutes on the API). Default 486 h. |
+| Prior rendered hours | Optional carried-over hours already completed before using this tracker (e.g., from a spreadsheet or paper logbook). Counted toward Dashboard term progress, completion estimates, and the PH DTR cumulative progress note, while kept clearly separate from server-timestamped DTR sessions and supervisor sign-off. Default 0 h. |
 | Start date / target end date | Internship start and optional target finish date (informational). |
 | Workdays | Days you are scheduled to work (Mon–Sun). Used for the completion estimate. |
 | Shift start / shift end | Optional scheduled shift in your timezone. End earlier than start means an overnight shift. Used for the late flag and completion estimate. |

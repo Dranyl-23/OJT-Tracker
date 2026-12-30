@@ -125,7 +125,7 @@ onBeforeUnmount(removeWidget);
 
 <template>
     <div v-if="enabled" class="space-y-1.5">
-        <div ref="container" class="min-h-[65px] overflow-x-auto"></div>
+        <div ref="container" class="min-h-16.25 overflow-x-auto"></div>
         <p v-if="error || loadError" class="field-error" role="alert">{{ error || loadError }}</p>
     </div>
 </template>

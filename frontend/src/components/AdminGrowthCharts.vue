@@ -193,7 +193,7 @@ const activeDaySummary = computed(() => {
             <div class="mt-4">
                 <svg
                     :viewBox="`0 0 ${WEEKLY_W} ${WEEKLY_H}`"
-                    class="h-[205px] w-full overflow-visible"
+                    class="h-51.25 w-full overflow-visible"
                     role="img"
                     :aria-label="`Weekly signups and active interns over the last 8 weeks: ${totalSignups8w} signups total`"
                     @mouseleave="hoveredWeekIndex = null"
@@ -306,7 +306,7 @@ const activeDaySummary = computed(() => {
             <div class="mt-4">
                 <svg
                     :viewBox="`0 0 ${DAILY_W} ${DAILY_H}`"
-                    class="h-[205px] w-full overflow-visible"
+                    class="h-51.25 w-full overflow-visible"
                     role="img"
                     :aria-label="`Daily completed duty sessions over the last 14 days: ${totalSessions14d} total`"
                     @mouseleave="hoveredDayIndex = null"

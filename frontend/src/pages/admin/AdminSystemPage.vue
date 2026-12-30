@@ -413,19 +413,19 @@ onMounted(refreshAll);
 
                     <!-- Live queue & activity counters -->
                     <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                        <div class="rounded-[16px] border border-line bg-card px-4 py-3">
+                        <div class="rounded-2xl border border-line bg-card px-4 py-3">
                             <p class="text-[11px] text-mute uppercase">Open sessions</p>
                             <p class="mt-1 text-xl font-medium tracking-[-0.03em] text-fg tabular-nums">
                                 {{ system.counts.open_sessions }}
                             </p>
                         </div>
-                        <div class="rounded-[16px] border border-line bg-card px-4 py-3">
+                        <div class="rounded-2xl border border-line bg-card px-4 py-3">
                             <p class="text-[11px] text-mute uppercase">Pending jobs</p>
                             <p class="mt-1 text-xl font-medium tracking-[-0.03em] text-fg tabular-nums">
                                 {{ system.counts.pending_jobs }}
                             </p>
                         </div>
-                        <div class="rounded-[16px] border border-line bg-card px-4 py-3">
+                        <div class="rounded-2xl border border-line bg-card px-4 py-3">
                             <p class="text-[11px] text-mute uppercase">Failed jobs</p>
                             <p
                                 class="mt-1 text-xl font-medium tracking-[-0.03em] tabular-nums"
@@ -434,7 +434,7 @@ onMounted(refreshAll);
                                 {{ system.counts.failed_jobs }}
                             </p>
                         </div>
-                        <div class="rounded-[16px] border border-line bg-card px-4 py-3">
+                        <div class="rounded-2xl border border-line bg-card px-4 py-3">
                             <p class="text-[11px] text-mute uppercase">Live banners</p>
                             <p class="mt-1 text-xl font-medium tracking-[-0.03em] text-fg tabular-nums">
                                 {{ system.counts.active_announcements }}
@@ -711,7 +711,7 @@ onMounted(refreshAll);
                         placeholder="Short, clear details so interns know what to expect."
                     ></textarea>
                     <div class="mt-1 flex items-center justify-between gap-2">
-                        <p v-if="formErrors.body" class="field-error !mt-0">{{ formErrors.body }}</p>
+                        <p v-if="formErrors.body" class="field-error mt-0!">{{ formErrors.body }}</p>
                         <span class="ml-auto text-[11px] text-mute tabular-nums">{{ form.body.length }} / 600</span>
                     </div>
                 </div>

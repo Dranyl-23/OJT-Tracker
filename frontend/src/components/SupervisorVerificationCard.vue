@@ -235,7 +235,7 @@ onMounted(fetchList);
 
                         <p
                             v-if="item.reviewer_remarks"
-                            class="mt-2 rounded-[12px] border border-line bg-surface/45 px-3 py-2 text-xs leading-relaxed whitespace-pre-line text-sub"
+                            class="mt-2 rounded-xl border border-line bg-surface/45 px-3 py-2 text-xs leading-relaxed whitespace-pre-line text-sub"
                         >
                             Supervisor remarks: “{{ item.reviewer_remarks }}”
                         </p>
@@ -269,7 +269,7 @@ onMounted(fetchList);
         >
             <!-- Step 2: Created link copy box -->
             <div v-if="createdResult" class="space-y-4">
-                <div class="rounded-[16px] border border-success/30 bg-success-soft/75 p-4 text-xs text-fg">
+                <div class="rounded-2xl border border-success/30 bg-success-soft/75 p-4 text-xs text-fg">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <span class="font-medium text-success">Link active · Ref {{ createdResult.request?.reference_code }}</span>
                         <span v-if="createdResult.email_dispatched" class="badge badge-emerald">Emailed to supervisor</span>

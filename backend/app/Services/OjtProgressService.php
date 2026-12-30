@@ -61,7 +61,9 @@ class OjtProgressService
         });
 
         $required = (int) $policy->required_minutes;
-        $rendered = $totals['rendered_minutes'];
+        $prior = (int) ($policy->prior_rendered_minutes ?? 0);
+        $logged = $totals['rendered_minutes'];
+        $rendered = $prior + $logged;
         $remaining = max(0, $required - $rendered);
         $excess = max(0, $rendered - $required);
         $percent = $required > 0 ? round(min(1, $rendered / $required) * 100, 1) : 0.0;
@@ -90,6 +92,8 @@ class OjtProgressService
         return [
             'policy' => $policy,
             'required_minutes' => $required,
+            'prior_rendered_minutes' => $prior,
+            'logged_rendered_minutes' => $logged,
             'rendered_minutes' => $rendered,
             'remaining_minutes' => $remaining,
             'excess_minutes' => $excess,
@@ -206,6 +210,10 @@ class OjtProgressService
             $assumptions[] = 'Skips '.$skippedOverrides.' marked holiday / suspended-workday override(s) on your calendar.';
         } else {
             $assumptions[] = 'Unmarked public holidays and company closures are not reserved unless added on your Calendar.';
+        }
+        $priorMinutes = (int) ($policy->prior_rendered_minutes ?? 0);
+        if ($priorMinutes > 0) {
+            $assumptions[] = 'Includes '.$this->formatMinutes($priorMinutes).' of prior carried-over hours declared in policy v'.$policy->version.'.';
         }
 
         return [

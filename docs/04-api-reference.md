@@ -135,8 +135,8 @@ Public signup/recovery endpoints (`POST /api/register`, `POST /api/forgot-passwo
 
 | Method | Path | Description |
 |---|---|---|
-| GET | `/api/terms` | **`200`** `{ "data": [OjtTerm (with rendered_minutes, required_minutes, sessions_count), ...], "meta": { "active_term_id": int\|null } }`. Creates default `OJT Term 1` lazily if none exist. |
-| POST | `/api/terms` | Create a new OJT term (`name` required ≤120, optional `code`, `company`, `supervisor_name`, `required_minutes`, `start_date`, `target_end_date`, `make_active` bool). Rejects switching while an open session exists (`409 term_has_open_session`). Logs `term.created`. **`201`** `{ "data": OjtTerm }`. |
+| GET | `/api/terms` | **`200`** `{ "data": [OjtTerm (with rendered_minutes, prior_rendered_minutes, logged_rendered_minutes, required_minutes, sessions_count), ...], "meta": { "active_term_id": int\|null } }`. Creates default `OJT Term 1` lazily if none exist. |
+| POST | `/api/terms` | Create a new OJT term (`name` required ≤120, optional `code`, `company`, `supervisor_name`, `required_minutes`, `prior_rendered_minutes`, `start_date`, `target_end_date`, `make_active` bool). Resets `prior_rendered_minutes` to `0` unless explicitly provided. Rejects switching while an open session exists (`409 term_has_open_session`). Logs `term.created`. **`201`** `{ "data": OjtTerm }`. |
 | PUT | `/api/terms/{term}` | Owner only. Update metadata (`name`, `code`, `company`, `supervisor_name`). Logs `term.updated`. **`200`** |
 | POST | `/api/terms/{term}/activate` | Owner only, non-archived terms. Sets active term (`term.activated`). **`200`** |
 | POST | `/api/terms/{term}/archive` | Owner only. Blocks if an open session exists in that term (`409 term_has_open_session`). Marks read-only (`archived_at`) and switches active term if needed. Logs `term.archived`. **`200`** |
@@ -155,6 +155,7 @@ Public signup/recovery endpoints (`POST /api/register`, `POST /api/forgot-passwo
 | Field | Rules | Default on registration |
 |---|---|---|
 | `required_minutes` | integer 1–600000 | `29160` (486 h) |
+| `prior_rendered_minutes` | optional integer 0–600000 (preserved when omitted) | `0` |
 | `start_date` | `date_format:Y-m-d` | registration date in policy timezone |
 | `target_end_date` | nullable `date_format:Y-m-d`, after_or_equal:start_date | `null` |
 | `workdays` | required array, 1–7 items, each integer 1–7 distinct (ISO: 1=Mon … 7=Sun) | `[1,2,3,4,5]` |
@@ -169,7 +170,7 @@ Public signup/recovery endpoints (`POST /api/register`, `POST /api/forgot-passwo
 | `daily_regular_minutes` | integer 1–1440 | `480` |
 | `overtime_enabled` | boolean | `false` |
 
-`Policy` resource: `id`, `version`, `required_minutes`, `start_date`, `target_end_date`, `workdays`, `shift_start` (`HH:MM` or null), `shift_end`, `timezone`, `break_policy`, `fixed_break_minutes`, `breaks_deductible`, `grace_minutes`, `rounding_mode`, `rounding_increment_minutes`, `daily_regular_minutes`, `overtime_enabled`, `created_at`.
+`Policy` resource: `id`, `version`, `required_minutes`, `prior_rendered_minutes`, `start_date`, `target_end_date`, `workdays`, `shift_start` (`HH:MM` or null), `shift_end`, `timezone`, `break_policy`, `fixed_break_minutes`, `breaks_deductible`, `grace_minutes`, `rounding_mode`, `rounding_increment_minutes`, `daily_regular_minutes`, `overtime_enabled`, `created_at`.
 
 ## Attendance and breaks
 
@@ -223,6 +224,8 @@ Calculation rules are in [02-architecture.md](02-architecture.md#5-attendance-do
     "active_session": null,
     "progress": {
       "required_minutes": 29160,
+      "prior_rendered_minutes": 0,
+      "logged_rendered_minutes": 0,
       "rendered_minutes": 0,
       "remaining_minutes": 29160,
       "excess_minutes": 0,
@@ -254,7 +257,7 @@ Calculation rules are in [02-architecture.md](02-architecture.md#5-attendance-do
 }
 ```
 
-`progress` sums only `completed` sessions. `remaining` never goes below zero; over-target minutes appear in `excess_minutes` and `progress_percent` may exceed 100. `estimate.assumptions` always lists its basis when a projection is available; if `already_met` is true, `available` is true with no projection.
+`progress.logged_rendered_minutes` sums only `completed` sessions, while `progress.rendered_minutes` adds `prior_rendered_minutes + logged_rendered_minutes`. Period report totals and supervisor DTR sign-offs strictly count logged completed sessions only. `remaining` never goes below zero; over-target minutes appear in `excess_minutes` and `progress_percent` may exceed 100. `estimate.assumptions` always lists its basis when a projection is available; if `already_met` is true, `available` is true with no projection.
 
 ## Calendar & Non-Duty Overrides
 

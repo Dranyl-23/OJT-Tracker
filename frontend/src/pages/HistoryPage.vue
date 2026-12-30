@@ -383,7 +383,7 @@ onMounted(async () => {
             <template v-else>
                 <!-- Desktop table -->
                 <div class="hidden overflow-x-auto md:block">
-                    <table class="w-full min-w-[760px]">
+                    <table class="w-full min-w-190">
                         <thead class="border-b border-line bg-surface/40">
                             <tr>
                                 <th class="th">Date</th>
@@ -499,11 +499,11 @@ onMounted(async () => {
                     </div>
 
                     <div class="mt-4 grid gap-3 sm:grid-cols-2">
-                        <div class="rounded-[16px] border border-line bg-surface/35 px-4 py-3.5">
+                        <div class="rounded-2xl border border-line bg-surface/35 px-4 py-3.5">
                             <p class="text-xs text-sub">Business date</p>
                             <p class="mt-1 text-sm font-medium text-fg">{{ formatDate(detail.attendance_date, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) }}</p>
                         </div>
-                        <div class="rounded-[16px] border border-line bg-surface/35 px-4 py-3.5">
+                        <div class="rounded-2xl border border-line bg-surface/35 px-4 py-3.5">
                             <p class="text-xs text-sub">Time in – time out ({{ tz }})</p>
                             <p class="mt-1 text-sm font-medium text-fg tabular-nums">
                                 {{ formatTime(detail.time_in_at, tz) }}
@@ -552,7 +552,7 @@ onMounted(async () => {
 
                     <div v-if="detail.breaks?.length" class="mt-4">
                         <h3 class="text-sm font-medium text-fg">Breaks</h3>
-                        <ul class="mt-2 divide-y divide-line rounded-[16px] border border-line text-sm">
+                        <ul class="mt-2 divide-y divide-line rounded-2xl border border-line text-sm">
                             <li v-for="item in detail.breaks" :key="item.id" class="flex justify-between gap-3 px-4 py-2.5">
                                 <span class="text-sub tabular-nums">
                                     {{ formatTime(item.break_start_at, tz) }} – {{ item.break_end_at ? formatTime(item.break_end_at, tz) : 'in progress' }}
@@ -711,7 +711,7 @@ onMounted(async () => {
                     <h3 class="card-title">Audit trail for this record</h3>
                     <EmptyState v-if="detailMeta.audit_logs.length === 0" title="No audit entries" />
                     <ol v-else class="mt-4 space-y-3">
-                        <li v-for="entry in detailMeta.audit_logs" :key="entry.id" class="rounded-[16px] border border-line bg-card px-4 py-3.5">
+                        <li v-for="entry in detailMeta.audit_logs" :key="entry.id" class="rounded-2xl border border-line bg-card px-4 py-3.5">
                             <div class="flex flex-wrap items-center justify-between gap-2">
                                 <p class="text-sm font-medium text-fg">{{ actionLabel(entry.action) }}</p>
                                 <p class="text-xs text-sub tabular-nums">{{ formatDateTime(entry.created_at, tz) }} <span class="text-mute">·</span> IP {{ entry.ip || '—' }}</p>

@@ -133,8 +133,8 @@ class UserReviewTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.has_review', true);
 
-        $approveUrl = null;
-        $rejectUrl = null;
+        $approveUrl = '';
+        $rejectUrl = '';
         Notification::assertSentOnDemand(
             QueuedReviewSubmittedAlert::class,
             function (QueuedReviewSubmittedAlert $notification, array $channels, AnonymousNotifiable $notifiable) use (&$approveUrl, &$rejectUrl): bool {
@@ -151,8 +151,8 @@ class UserReviewTest extends TestCase
                 return true;
             },
         );
-        $this->assertNotNull($approveUrl);
-        $this->assertNotNull($rejectUrl);
+        $this->assertNotSame('', $approveUrl);
+        $this->assertNotSame('', $rejectUrl);
 
         // Pending review is not yet visible publicly.
         $this->getJson('/api/reviews')->assertOk()->assertJsonCount(0, 'data');

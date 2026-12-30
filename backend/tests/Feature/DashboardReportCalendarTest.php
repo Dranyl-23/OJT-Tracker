@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\AuditLog;
+use App\Services\AttendanceReportService;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -225,6 +226,75 @@ class DashboardReportCalendarTest extends TestCase
         $this->assertSame('2026-04-14', $estimate['projected_date']);
         $this->assertCount(4, $estimate['assumptions']);
         $this->assertStringContainsString('policy version v2', $estimate['assumptions'][2]);
+    }
+
+    public function test_prior_rendered_minutes_counts_toward_progress_and_estimate_without_inflating_period_reports(): void
+    {
+        $student = $this->actingAsStudent();
+
+        // Wed Jan 7, 10:00 Manila.
+        $this->setNow('2026-01-07 02:00:00');
+
+        // 20h required (1200m), 7h prior (420m), 09:00-17:00 fixed 60m break = 420m/day.
+        $this->putJson('/api/settings', $this->payloadFromActive([
+            'required_minutes' => 1200,
+            'prior_rendered_minutes' => 420,
+            'shift_start' => '09:00',
+            'shift_end' => '17:00',
+            'workdays' => [1, 2, 3, 4, 5],
+            'break_policy' => 'fixed',
+            'fixed_break_minutes' => 60,
+            'breaks_deductible' => true,
+        ]))->assertOk();
+
+        // One logged session on Jan 6: 09:00-16:00 Manila = 420 gross - 60 fixed break = 360 logged rendered.
+        $this->completeSession('2026-01-06 01:00:00', '2026-01-06 08:00:00');
+
+        $this->setNow('2026-01-07 02:00:00');
+
+        $dashboard = $this->getJson('/api/dashboard')->assertOk()->json('data');
+
+        // Progress combines 420 prior + 360 logged = 780 rendered, 420 remaining (1 workday -> Thu Jan 8).
+        $this->assertSame(1200, $dashboard['progress']['required_minutes']);
+        $this->assertSame(420, $dashboard['progress']['prior_rendered_minutes']);
+        $this->assertSame(360, $dashboard['progress']['logged_rendered_minutes']);
+        $this->assertSame(780, $dashboard['progress']['rendered_minutes']);
+        $this->assertSame(420, $dashboard['progress']['remaining_minutes']);
+        $this->assertSame(0, $dashboard['progress']['excess_minutes']);
+        $this->assertEquals(65.0, $dashboard['progress']['progress_percent']);
+        $this->assertSame(1, $dashboard['progress']['sessions']);
+        $this->assertSame(1, $dashboard['estimate']['workdays_needed']);
+        $this->assertSame('2026-01-08', $dashboard['estimate']['projected_date']);
+        $this->assertStringContainsString('7h of prior carried-over hours', $dashboard['estimate']['assumptions'][4]);
+
+        // Period report totals strictly reflect logged sessions within [from, to], never inflated by prior hours.
+        $this->getJson('/api/reports/summary?from=2026-01-01&to=2026-01-15')
+            ->assertOk()
+            ->assertJsonPath('data.totals.rendered_minutes', 360)
+            ->assertJsonPath('data.totals.sessions', 1);
+
+        // PH DTR packet keeps period total at 360 while reporting transparent cumulative term progress of 780.
+        $packet = app(AttendanceReportService::class)->documentPacket($student, '2026-01-01', '2026-01-15');
+        $this->assertSame(360, $packet['totals']['rendered_minutes']);
+        $this->assertSame(420, $packet['prior_rendered_minutes']);
+        $this->assertSame(360, $packet['logged_cumulative_minutes']);
+        $this->assertSame(780, $packet['cumulative_rendered_minutes']);
+
+        // PH DTR PDF renders cleanly with prior hours included in cumulative header.
+        $this->get('/api/reports/export?format=pdf&template=ph_dtr&from=2026-01-01&to=2026-01-15')
+            ->assertOk()
+            ->assertHeader('content-type', 'application/pdf');
+
+        // Prior + logged meeting or exceeding required hours sets remaining=0, excess>0, already_met=true.
+        $this->putJson('/api/settings', $this->payloadFromActive([
+            'prior_rendered_minutes' => 1000,
+        ]))->assertOk();
+
+        $met = $this->getJson('/api/dashboard')->assertOk()->json('data');
+        $this->assertSame(1360, $met['progress']['rendered_minutes']);
+        $this->assertSame(0, $met['progress']['remaining_minutes']);
+        $this->assertSame(160, $met['progress']['excess_minutes']);
+        $this->assertTrue($met['estimate']['already_met']);
     }
 
     public function test_calendar_groups_attendance_by_business_date_and_month(): void

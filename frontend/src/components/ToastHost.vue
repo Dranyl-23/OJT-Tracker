@@ -14,7 +14,7 @@ const tones = {
 
 <template>
     <div
-        class="pointer-events-none fixed inset-x-0 bottom-4 z-[80] flex flex-col items-center gap-2 px-4 sm:inset-x-auto sm:right-6 sm:bottom-6 sm:items-end"
+        class="pointer-events-none fixed inset-x-0 bottom-4 z-80 flex flex-col items-center gap-2 px-4 sm:inset-x-auto sm:right-6 sm:bottom-6 sm:items-end"
         role="status"
         aria-live="polite"
     >
@@ -22,7 +22,7 @@ const tones = {
             <div
                 v-for="toast in ui.toasts"
                 :key="toast.id"
-                class="pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-[18px] border border-line bg-card px-4 py-3.5 text-fg shadow-[var(--float-shadow)]"
+                class="pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-[18px] border border-line bg-card px-4 py-3.5 text-fg shadow-(--float-shadow)"
             >
                 <span
                     class="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full"

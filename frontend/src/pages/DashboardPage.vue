@@ -35,6 +35,7 @@ const error = ref('');
 const acting = ref(false);
 const confirmTimeOut = ref(false);
 const reviewPromptDismissed = ref(false);
+const wizardLatched = ref(false);
 const now = ref(Date.now());
 let timer = null;
 
@@ -64,7 +65,7 @@ const progress = computed(() => data.value?.progress || null);
 const estimate = computed(() => data.value?.estimate || null);
 const tz = computed(() => data.value?.policy?.timezone || ojt.timezone);
 
-const showOnboarding = computed(() =>
+const shouldOfferOnboarding = computed(() =>
     Boolean(
         auth.user &&
             !auth.user.onboarding_completed &&
@@ -75,6 +76,21 @@ const showOnboarding = computed(() =>
             !ojt.isViewingArchived,
     ),
 );
+
+watch(
+    shouldOfferOnboarding,
+    (ready) => {
+        if (ready) wizardLatched.value = true;
+    },
+    { immediate: true },
+);
+
+const showOnboarding = computed(() => !ojt.isViewingArchived && (wizardLatched.value || shouldOfferOnboarding.value));
+
+function onOnboardingCompleted() {
+    wizardLatched.value = false;
+    load();
+}
 
 const showReviewPrompt = computed(() =>
     Boolean(
@@ -136,6 +152,7 @@ async function timeIn() {
     acting.value = true;
     try {
         const response = await attendanceApi.timeIn();
+        wizardLatched.value = false;
         if (auth.user && !auth.user.onboarding_completed) {
             auth.setUser({ ...auth.user, onboarding_completed: true });
         }
@@ -219,7 +236,7 @@ onBeforeUnmount(() => {
 
         <div v-else-if="data" class="vp-stack flex flex-col gap-4 sm:gap-5">
             <!-- Guided first-time onboarding wizard -->
-            <OnboardingWizard v-if="showOnboarding" @completed="load" />
+            <OnboardingWizard v-if="showOnboarding" @policy-saved="load" @completed="onOnboardingCompleted" />
 
             <!-- Primary status & action -->
             <section class="card relative overflow-hidden" aria-labelledby="duty-status-heading">
@@ -304,7 +321,7 @@ onBeforeUnmount(() => {
                     <div class="card-pad relative border-t border-line bg-surface/35 lg:border-t-0 lg:border-l">
                         <p class="eyebrow">Today</p>
                         <p
-                            class="mt-3 text-[clamp(2rem,3.4vw,2.85rem)] leading-none font-medium tracking-[-0.05em] text-fg tabular-nums"
+                            class="mt-3 text-[clamp(2rem,3.4vw,2.85rem)] leading-none font-medium tracking-tighter text-fg tabular-nums"
                         >
                             {{ minutesToHM(data.today.rendered_minutes) }}
                         </p>
@@ -348,7 +365,7 @@ onBeforeUnmount(() => {
 
             <!-- Hour totals ledger -->
             <section
-                class="overflow-hidden rounded-[22px] border border-line bg-line shadow-[var(--card-shadow)]"
+                class="overflow-hidden rounded-[22px] border border-line bg-line shadow-(--card-shadow)"
                 aria-label="Hour totals"
             >
                 <div class="grid grid-cols-2 gap-px xl:grid-cols-4">
@@ -367,7 +384,14 @@ onBeforeUnmount(() => {
                             {{ minutesToHM(progress.rendered_minutes) }}
                         </p>
                         <p class="mt-2 text-xs leading-relaxed text-sub">
-                            {{ progress.sessions }} completed session{{ progress.sessions === 1 ? '' : 's' }}
+                            <template v-if="progress.prior_rendered_minutes > 0">
+                                {{ minutesToHM(progress.prior_rendered_minutes) }} prior
+                                <span class="text-mute">·</span>
+                                {{ minutesToHM(progress.logged_rendered_minutes) }} logged ({{ progress.sessions }} session{{ progress.sessions === 1 ? '' : 's' }})
+                            </template>
+                            <template v-else>
+                                {{ progress.sessions }} completed session{{ progress.sessions === 1 ? '' : 's' }}
+                            </template>
                         </p>
                     </div>
                     <div class="bg-card p-4 sm:p-5">
@@ -407,6 +431,14 @@ onBeforeUnmount(() => {
                         </ProgressRing>
 
                         <dl class="w-full flex-1 divide-y divide-line border-y border-line text-sm">
+                            <div v-if="progress.prior_rendered_minutes > 0" class="flex items-center justify-between gap-3 py-2">
+                                <dt class="text-sub">Prior hours (carried over)</dt>
+                                <dd class="font-medium text-fg tabular-nums">{{ minutesToHM(progress.prior_rendered_minutes) }}</dd>
+                            </div>
+                            <div v-if="progress.prior_rendered_minutes > 0" class="flex items-center justify-between gap-3 py-2">
+                                <dt class="text-sub">Logged sessions</dt>
+                                <dd class="font-medium text-fg tabular-nums">{{ minutesToHM(progress.logged_rendered_minutes) }}</dd>
+                            </div>
                             <div class="flex items-center justify-between gap-3 py-2">
                                 <dt class="text-sub">Regular rendered</dt>
                                 <dd class="font-medium text-fg">{{ minutesToHM(progress.regular_minutes) }}</dd>
@@ -431,8 +463,23 @@ onBeforeUnmount(() => {
                     </div>
 
                     <p class="mt-4 border-t border-line pt-3.5 text-xs leading-relaxed text-sub">
-                        All totals are calculated by the server from completed sessions using each record's own
-                        policy version. Open sessions never count.
+                        <template v-if="progress.prior_rendered_minutes > 0">
+                            Total rendered combines your declared prior hours with server-calculated completed sessions.
+                            Open sessions never count, and supervisor DTR verification certifies logged sessions only.
+                        </template>
+                        <template v-else>
+                            All totals are calculated by the server from completed sessions using each record's own
+                            policy version. Open sessions never count.
+                            <template v-if="progress.sessions === 0 && !showOnboarding && !ojt.isViewingArchived">
+                                Already logged hours elsewhere?
+                                <RouterLink
+                                    :to="{ name: 'settings' }"
+                                    class="font-medium text-fg underline decoration-line underline-offset-4 transition hover:decoration-fg"
+                                >
+                                    Add prior hours in Settings
+                                </RouterLink>.
+                            </template>
+                        </template>
                     </p>
                 </div>
 
@@ -442,7 +489,7 @@ onBeforeUnmount(() => {
                         <p class="mt-1 text-xs text-sub">A projection from your remaining hours and schedule.</p>
                     </div>
 
-                    <div v-if="estimate?.already_met" class="mt-5 rounded-[16px] border border-line bg-surface/50 p-4">
+                    <div v-if="estimate?.already_met" class="mt-5 rounded-2xl border border-line bg-surface/50 p-4">
                         <p class="text-[1.4rem] leading-tight font-medium tracking-[-0.035em] text-success">
                             Requirement already met
                         </p>
@@ -463,13 +510,13 @@ onBeforeUnmount(() => {
                         </p>
                         <ul class="mt-4 space-y-1.5 border-t border-line pt-3.5 text-xs leading-relaxed text-sub">
                             <li v-for="(assumption, index) in estimate.assumptions" :key="index" class="flex items-start gap-2.5">
-                                <span class="mt-[7px] size-1 shrink-0 rounded-full bg-mute" aria-hidden="true"></span>
+                                <span class="mt-1.75 size-1 shrink-0 rounded-full bg-mute" aria-hidden="true"></span>
                                 <span>{{ assumption }}</span>
                             </li>
                         </ul>
                     </div>
 
-                    <div v-else class="mt-5 rounded-[16px] border border-line bg-surface/50 p-4">
+                    <div v-else class="mt-5 rounded-2xl border border-line bg-surface/50 p-4">
                         <p class="text-sm leading-relaxed text-sub">{{ estimate?.reason }}</p>
                         <RouterLink :to="{ name: 'settings' }" class="btn btn-secondary btn-sm mt-3.5">
                             Update schedule in Settings

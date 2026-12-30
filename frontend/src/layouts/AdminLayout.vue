@@ -216,7 +216,7 @@ onBeforeUnmount(() => {
         <aside
             id="admin-desktop-sidebar"
             class="sidebar-shell fixed inset-y-0 left-0 z-30 hidden flex-col overflow-hidden border-r border-white/11 transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] lg:flex"
-            :class="ui.sidebarCollapsed ? 'w-[80px]' : 'w-[236px] xl:w-[256px]'"
+            :class="ui.sidebarCollapsed ? 'w-20' : 'w-59 xl:w-[256px]'"
         >
             <div
                 class="vp-sidebar-head flex border-b border-line/60"
@@ -238,7 +238,7 @@ onBeforeUnmount(() => {
                     <BrandMark class="vp-sidebar-brand size-9 shrink-0 transition duration-300 group-hover:scale-105" />
                     <span v-if="!ui.sidebarCollapsed" class="min-w-0">
                         <span class="flex items-center gap-1.5">
-                            <span class="truncate text-[15px] leading-tight font-medium tracking-[-0.025em] text-fg">
+                            <span class="truncate text-[15px] leading-tight font-medium tracking-tight text-fg">
                                 OJT Tracker
                             </span>
                         </span>
@@ -262,11 +262,11 @@ onBeforeUnmount(() => {
                 >
                     <PanelLeftOpen
                         v-if="ui.sidebarCollapsed"
-                        class="size-[17px]"
+                        class="size-4.25"
                         :stroke-width="1.75"
                         aria-hidden="true"
                     />
-                    <PanelLeftClose v-else class="size-[17px]" :stroke-width="1.75" aria-hidden="true" />
+                    <PanelLeftClose v-else class="size-4.25" :stroke-width="1.75" aria-hidden="true" />
                 </button>
             </div>
 
@@ -282,7 +282,7 @@ onBeforeUnmount(() => {
                 <RouterLink
                     :to="{ name: 'dashboard' }"
                     class="btn btn-secondary mb-2.5"
-                    :class="ui.sidebarCollapsed ? 'mx-auto flex size-9 !min-h-0 !p-0' : 'btn-sm w-full justify-center'"
+                    :class="ui.sidebarCollapsed ? 'mx-auto flex size-9 min-h-0! p-0!' : 'btn-sm w-full justify-center'"
                     :aria-label="ui.sidebarCollapsed ? 'Switch to Student app' : undefined"
                     @pointerenter="showRailTooltip('Switch to Student app', $event)"
                     @pointerleave="hideRailTooltip"
@@ -326,7 +326,7 @@ onBeforeUnmount(() => {
                     <button
                         type="button"
                         class="btn btn-secondary"
-                        :class="ui.sidebarCollapsed ? 'size-9 !min-h-0 !p-0' : 'btn-sm w-full'"
+                        :class="ui.sidebarCollapsed ? 'size-9 min-h-0! p-0!' : 'btn-sm w-full'"
                         :aria-label="ui.theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'"
                         @click="ui.toggleTheme($event)"
                         @pointerenter="
@@ -345,7 +345,7 @@ onBeforeUnmount(() => {
                     <button
                         type="button"
                         class="btn btn-secondary"
-                        :class="ui.sidebarCollapsed ? 'size-9 !min-h-0 !p-0' : 'btn-sm w-full'"
+                        :class="ui.sidebarCollapsed ? 'size-9 min-h-0! p-0!' : 'btn-sm w-full'"
                         :disabled="signingOut"
                         :aria-label="ui.sidebarCollapsed ? 'Sign out' : undefined"
                         @click="requestSignOut"
@@ -366,7 +366,7 @@ onBeforeUnmount(() => {
             <div
                 v-if="railTooltip && ui.sidebarCollapsed"
                 role="tooltip"
-                class="pointer-events-none fixed z-50 -translate-y-1/2 rounded-[8px] border border-white/15 bg-[#171717] px-2.5 py-1.5 text-xs font-medium whitespace-nowrap text-white shadow-[var(--float-shadow)]"
+                class="pointer-events-none fixed z-50 -translate-y-1/2 rounded-lg border border-white/15 bg-[#171717] px-2.5 py-1.5 text-xs font-medium whitespace-nowrap text-white shadow-(--float-shadow)"
                 :style="{ left: `${railTooltip.left}px`, top: `${railTooltip.top}px` }"
             >
                 {{ railTooltip.label }}
@@ -379,13 +379,13 @@ onBeforeUnmount(() => {
                 <div v-if="mobileOpen" class="fixed inset-0 z-50 lg:hidden">
                     <div class="absolute inset-0 bg-black/50 backdrop-blur-xs dark:bg-black/70" @click="mobileOpen = false"></div>
                     <div
-                        class="sidebar-shell safe-bottom relative flex h-full w-[300px] max-w-[86vw] flex-col border-r border-white/11 shadow-[var(--float-shadow)]"
+                        class="sidebar-shell safe-bottom relative flex h-full w-75 max-w-[86vw] flex-col border-r border-white/11 shadow-(--float-shadow)"
                     >
                         <div class="flex items-center justify-between border-b border-line/60 px-5 py-4">
                             <span class="flex items-center gap-3">
                                 <BrandMark class="size-9 shrink-0" />
                                 <span class="min-w-0">
-                                    <span class="block text-[15px] leading-tight font-medium tracking-[-0.025em]">OJT Tracker</span>
+                                    <span class="block text-[15px] leading-tight font-medium tracking-tight">OJT Tracker</span>
                                     <span class="mt-0.5 inline-flex items-center gap-1 text-[11px] font-medium text-accent">
                                         <Shield class="size-3" :stroke-width="2" aria-hidden="true" />
                                         Admin Console
@@ -449,14 +449,14 @@ onBeforeUnmount(() => {
 
         <div
             class="relative z-10 transition-[padding] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
-            :class="ui.sidebarCollapsed ? 'lg:pl-[80px]' : 'lg:pl-[236px] xl:pl-[256px]'"
+            :class="ui.sidebarCollapsed ? 'lg:pl-20' : 'lg:pl-59 xl:pl-64'"
         >
             <!-- Mobile header -->
             <header
                 class="sticky top-0 z-20 flex h-15 items-center justify-between gap-3 border-b border-line bg-bg/92 px-4 backdrop-blur-md sm:px-6 lg:hidden"
             >
                 <button type="button" class="icon-btn" aria-label="Open admin navigation" @click="mobileOpen = true">
-                    <Menu class="size-[18px]" :stroke-width="1.75" aria-hidden="true" />
+                    <Menu class="size-4.5" :stroke-width="1.75" aria-hidden="true" />
                 </button>
                 <span class="flex items-center gap-2">
                     <BrandMark class="size-7 shrink-0" />
@@ -468,8 +468,8 @@ onBeforeUnmount(() => {
                     :aria-label="ui.theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'"
                     @click="ui.toggleTheme($event)"
                 >
-                    <Sun v-if="ui.theme === 'dark'" class="size-[18px]" :stroke-width="1.75" aria-hidden="true" />
-                    <Moon v-else class="size-[18px]" :stroke-width="1.75" aria-hidden="true" />
+                    <Sun v-if="ui.theme === 'dark'" class="size-4.5" :stroke-width="1.75" aria-hidden="true" />
+                    <Moon v-else class="size-4.5" :stroke-width="1.75" aria-hidden="true" />
                 </button>
             </header>
 

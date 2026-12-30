@@ -67,7 +67,7 @@ async function submit() {
 
         <div
             v-if="!token"
-            class="mt-6 flex items-start gap-2.5 rounded-[16px] border border-danger/25 bg-danger-soft px-4 py-3.5 text-sm text-danger"
+            class="mt-6 flex items-start gap-2.5 rounded-2xl border border-danger/25 bg-danger-soft px-4 py-3.5 text-sm text-danger"
             role="alert"
         >
             <AlertCircle class="mt-0.5 size-4 shrink-0" :stroke-width="1.75" aria-hidden="true" />
@@ -81,7 +81,7 @@ async function submit() {
 
         <div
             v-if="generalError"
-            class="mt-6 flex items-start gap-2.5 rounded-[16px] border border-danger/25 bg-danger-soft px-4 py-3 text-sm text-danger"
+            class="mt-6 flex items-start gap-2.5 rounded-2xl border border-danger/25 bg-danger-soft px-4 py-3 text-sm text-danger"
             role="alert"
         >
             <AlertCircle class="mt-0.5 size-4 shrink-0" :stroke-width="1.75" aria-hidden="true" />

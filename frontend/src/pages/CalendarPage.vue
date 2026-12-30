@@ -200,7 +200,7 @@ onMounted(load);
                         <span class="sr-only sm:not-sr-only">Previous</span>
                     </button>
                     <h2
-                        class="text-base font-medium tracking-[-0.025em] text-fg sm:text-lg"
+                        class="text-base font-medium tracking-tight text-fg sm:text-lg"
                         aria-live="polite"
                     >
                         {{ monthLabel }}
@@ -227,11 +227,11 @@ onMounted(load);
 
                 <div v-else class="grid grid-cols-7 gap-px bg-line p-px">
                     <template v-for="(cell, index) in cells" :key="cell ? cell.date : `empty-${index}`">
-                        <div v-if="!cell" class="min-h-[4.75rem] bg-surface/25 sm:min-h-[5.5rem]"></div>
+                        <div v-if="!cell" class="min-h-19 bg-surface/25 sm:min-h-22"></div>
                         <button
                             v-else
                             type="button"
-                            class="group flex min-h-[4.75rem] cursor-pointer flex-col items-stretch gap-1 bg-card p-2 text-left transition duration-150 hover:bg-surface/40 focus-visible:z-10 sm:min-h-[5.5rem] sm:p-2.5"
+                            class="group flex min-h-19 cursor-pointer flex-col items-stretch gap-1 bg-card p-2 text-left transition duration-150 hover:bg-surface/40 focus-visible:z-10 sm:min-h-22 sm:p-2.5"
                             :class="{
                                 'bg-surface ring-1 ring-fg ring-inset hover:bg-surface': selectedDate === cell.date,
                             }"

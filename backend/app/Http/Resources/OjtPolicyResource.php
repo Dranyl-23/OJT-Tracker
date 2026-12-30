@@ -16,6 +16,7 @@ class OjtPolicyResource extends JsonResource
             'id' => $this->id,
             'version' => $this->version,
             'required_minutes' => $this->required_minutes,
+            'prior_rendered_minutes' => (int) ($this->prior_rendered_minutes ?? 0),
             'start_date' => $this->start_date?->format('Y-m-d'),
             'target_end_date' => $this->target_end_date?->format('Y-m-d'),
             'workdays' => $this->workdays ?? [],

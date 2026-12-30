@@ -54,7 +54,7 @@ defineProps({
                         <div class="skeleton-block h-5 w-44 rounded-full"></div>
                         <div class="skeleton-block h-8 w-40 rounded-full"></div>
                     </div>
-                    <div class="skeleton-block h-52 w-full rounded-[16px]"></div>
+                    <div class="skeleton-block h-52 w-full rounded-2xl"></div>
                 </div>
                 <div class="card card-pad space-y-4 xl:col-span-5">
                     <div class="skeleton-block h-5 w-40 rounded-full"></div>
@@ -63,7 +63,7 @@ defineProps({
                         <div class="skeleton-block h-14 rounded-[14px]"></div>
                         <div class="skeleton-block h-14 rounded-[14px]"></div>
                     </div>
-                    <div class="skeleton-block h-36 w-full rounded-[16px]"></div>
+                    <div class="skeleton-block h-36 w-full rounded-2xl"></div>
                 </div>
             </div>
         </div>
@@ -79,15 +79,15 @@ defineProps({
             </div>
             <div class="grid gap-4 sm:gap-5 xl:grid-cols-12">
                 <div class="card card-pad xl:col-span-7">
-                    <div class="skeleton-block h-56 w-full rounded-[16px]"></div>
+                    <div class="skeleton-block h-56 w-full rounded-2xl"></div>
                 </div>
                 <div class="card card-pad xl:col-span-5">
-                    <div class="skeleton-block h-56 w-full rounded-[16px]"></div>
+                    <div class="skeleton-block h-56 w-full rounded-2xl"></div>
                 </div>
             </div>
             <div class="card overflow-hidden p-5 sm:p-6">
                 <div class="space-y-3">
-                    <div v-for="n in rows" :key="n" class="skeleton-block h-10 w-full rounded-[12px]"></div>
+                    <div v-for="n in rows" :key="n" class="skeleton-block h-10 w-full rounded-xl"></div>
                 </div>
             </div>
         </div>

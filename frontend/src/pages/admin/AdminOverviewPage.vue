@@ -72,7 +72,7 @@ onMounted(loadOverview);
         <div v-else-if="overview" class="space-y-4 sm:space-y-5">
             <!-- Aggregate KPI strip -->
             <section
-                class="overflow-hidden rounded-[22px] border border-line bg-line shadow-[var(--card-shadow)]"
+                class="overflow-hidden rounded-[22px] border border-line bg-line shadow-(--card-shadow)"
                 aria-label="Platform metrics"
             >
                 <div class="grid grid-cols-2 gap-px xl:grid-cols-4">

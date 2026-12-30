@@ -548,7 +548,7 @@ const activeSession = computed(() => punctuality.value.recent_sessions?.[activeS
                     <!-- Readout strip -->
                     <div
                         v-if="punctualityMode === 'weekly' && activeRateNode"
-                        class="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-[12px] border border-line bg-surface/40 px-3 py-2 text-xs"
+                        class="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-surface/40 px-3 py-2 text-xs"
                     >
                         <span class="font-medium text-fg">{{ activeRateNode.week.label }}</span>
                         <span class="text-sub tabular-nums">
@@ -562,7 +562,7 @@ const activeSession = computed(() => punctuality.value.recent_sessions?.[activeS
 
                     <div
                         v-else-if="punctualityMode === 'sessions' && activeSession"
-                        class="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-[12px] border border-line bg-surface/40 px-3 py-2 text-xs"
+                        class="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-surface/40 px-3 py-2 text-xs"
                     >
                         <span class="font-medium text-fg">
                             {{ formatDate(activeSession.date, { month: 'short', day: 'numeric' }) }} · {{ activeSession.time_in }}

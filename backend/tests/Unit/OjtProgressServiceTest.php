@@ -213,6 +213,19 @@ class OjtProgressServiceTest extends TestCase
         $this->assertStringContainsString('Skips 2 marked holiday', $estimate['assumptions'][3]);
     }
 
+    public function test_projection_notes_prior_carried_over_hours_when_present(): void
+    {
+        $this->freeze('2026-01-02 10:00:00');
+        $policy = $this->policy(['prior_rendered_minutes' => 12630, 'version' => 2]);
+
+        $estimate = $this->progress->estimate($policy, 420);
+
+        $this->assertTrue($estimate['available']);
+        $this->assertCount(5, $estimate['assumptions']);
+        $this->assertStringContainsString('210h 30m of prior carried-over hours', $estimate['assumptions'][4]);
+        $this->assertStringContainsString('policy v2', $estimate['assumptions'][4]);
+    }
+
     private function freeze(string $utcDateTime): void
     {
         $now = CarbonImmutable::parse($utcDateTime, 'UTC');

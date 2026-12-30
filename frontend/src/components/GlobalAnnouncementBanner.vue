@@ -102,7 +102,7 @@ onBeforeUnmount(() => {
         <div
             v-for="item in visibleAnnouncements"
             :key="item.id"
-            class="flex items-start justify-between gap-3 rounded-[18px] border px-4 py-3 text-left text-sm shadow-[var(--card-shadow)] backdrop-blur-sm"
+            class="flex items-start justify-between gap-3 rounded-[18px] border px-4 py-3 text-left text-sm shadow-(--card-shadow) backdrop-blur-sm"
             :class="toneClasses(item.tone).shell"
             role="status"
         >

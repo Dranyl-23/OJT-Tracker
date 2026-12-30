@@ -41,13 +41,13 @@ const primaryCta = computed(() =>
 <template>
     <div class="relative min-h-screen overflow-x-clip bg-bg text-fg">
         <div class="pointer-events-none fixed inset-0 -z-10 overflow-hidden" aria-hidden="true">
-            <div class="glow-warm absolute -top-36 right-[6%] size-[32rem] rounded-full opacity-55 blur-3xl"></div>
-            <div class="glow-cool absolute -bottom-40 left-[8%] size-[30rem] rounded-full opacity-45 blur-3xl"></div>
+            <div class="glow-warm absolute -top-36 right-[6%] size-128 rounded-full opacity-55 blur-3xl"></div>
+            <div class="glow-cool absolute -bottom-40 left-[8%] size-120 rounded-full opacity-45 blur-3xl"></div>
         </div>
 
         <header class="sticky top-0 z-40 border-b border-line bg-bg/85 backdrop-blur-xl">
             <nav
-                class="mx-auto flex max-w-[1120px] items-center justify-between gap-3 px-5 py-3 sm:px-8"
+                class="mx-auto flex max-w-280 items-center justify-between gap-3 px-5 py-3 sm:px-8"
                 aria-label="Legal navigation"
             >
                 <div class="flex items-center gap-3">
@@ -57,7 +57,7 @@ const primaryCta = computed(() =>
                         aria-label="OJT Duty Hours Tracker home"
                     >
                         <BrandMark class="size-9 shrink-0 transition duration-300 group-hover:scale-105" />
-                        <span class="hidden text-[15px] font-medium tracking-[-0.025em] sm:block">
+                        <span class="hidden text-[15px] font-medium tracking-tight sm:block">
                             OJT Duty Hours Tracker
                         </span>
                     </RouterLink>
@@ -76,24 +76,24 @@ const primaryCta = computed(() =>
                         :aria-label="ui.theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'"
                         @click="ui.toggleTheme($event)"
                     >
-                        <Sun v-if="ui.theme === 'dark'" class="size-[18px]" :stroke-width="1.75" aria-hidden="true" />
-                        <Moon v-else class="size-[18px]" :stroke-width="1.75" aria-hidden="true" />
+                        <Sun v-if="ui.theme === 'dark'" class="size-4.5" :stroke-width="1.75" aria-hidden="true" />
+                        <Moon v-else class="size-4.5" :stroke-width="1.75" aria-hidden="true" />
                     </button>
                     <RouterLink
                         v-if="!auth.isAuthenticated"
                         :to="{ name: 'login' }"
-                        class="btn btn-ghost btn-sm !min-h-[40px]"
+                        class="btn btn-ghost btn-sm min-h-10!"
                     >
                         Sign in
                     </RouterLink>
-                    <RouterLink :to="primaryCta.to" class="btn btn-primary btn-sm !min-h-[40px]">
+                    <RouterLink :to="primaryCta.to" class="btn btn-primary btn-sm min-h-10!">
                         {{ primaryCta.label }}
                     </RouterLink>
                 </div>
             </nav>
         </header>
 
-        <main class="mx-auto max-w-[960px] px-5 pt-10 pb-20 sm:px-8 sm:pt-14 sm:pb-24">
+        <main class="mx-auto max-w-240 px-5 pt-10 pb-20 sm:px-8 sm:pt-14 sm:pb-24">
             <OfflineBanner variant="public" class="mb-6" />
             <div class="border-b border-line pb-8">
                 <div class="flex flex-wrap items-center justify-between gap-3">
@@ -140,7 +140,7 @@ const primaryCta = computed(() =>
                 <div
                     v-for="item in highlights"
                     :key="item.label"
-                    class="rounded-[20px] border border-line bg-card p-5 shadow-[var(--card-shadow)]"
+                    class="rounded-[20px] border border-line bg-card p-5 shadow-(--card-shadow)"
                 >
                     <p class="text-[11px] font-medium tracking-[0.12em] uppercase text-sub">{{ item.label }}</p>
                     <p class="mt-2 text-sm leading-relaxed font-medium text-fg">{{ item.value }}</p>
@@ -171,13 +171,13 @@ const primaryCta = computed(() =>
                     v-for="(section, idx) in sections"
                     :id="section.id"
                     :key="section.id"
-                    class="scroll-mt-24 rounded-[24px] border border-line bg-card p-6 shadow-[var(--card-shadow)] sm:p-8"
+                    class="scroll-mt-24 rounded-3xl border border-line bg-card p-6 shadow-(--card-shadow) sm:p-8"
                 >
                     <div class="flex items-baseline gap-3">
                         <span class="font-mono text-xs font-medium text-accent">
                             {{ String(idx + 1).padStart(2, '0') }}
                         </span>
-                        <h2 class="text-lg font-medium tracking-[-0.025em] text-fg sm:text-xl">
+                        <h2 class="text-lg font-medium tracking-tight text-fg sm:text-xl">
                             {{ section.title }}
                         </h2>
                     </div>
@@ -200,7 +200,7 @@ const primaryCta = computed(() =>
 
         <footer class="border-t border-line px-5 py-8 sm:px-8">
             <div
-                class="mx-auto flex max-w-[1120px] flex-col items-center justify-between gap-4 text-xs text-sub sm:flex-row"
+                class="mx-auto flex max-w-280 flex-col items-center justify-between gap-4 text-xs text-sub sm:flex-row"
             >
                 <div class="flex items-center gap-2.5">
                     <BrandMark class="size-7 shrink-0" />
